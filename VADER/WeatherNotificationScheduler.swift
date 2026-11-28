@@ -71,8 +71,8 @@ enum WeatherNotificationScheduler {
         let defaults = UserDefaults.standard
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
-        guard let registryData = defaults.data(forKey: forecastRegistryKey),
-              let registry = try? JSONDecoder().decode([String: StoredForecast].self, from: registryData),
+        let registryData = defaults.data(forKey: forecastRegistryKey)
+        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData),
               !registry.isEmpty else { return false }
         return await reconcileGlobally(
             registry: registry,
@@ -118,16 +118,9 @@ enum WeatherNotificationScheduler {
         let defaults = UserDefaults.standard
         let locationKey = String(format: "%.4f,%.4f", latitude, longitude)
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
-        var registry: [String: StoredForecast]
-        if let existingRegistryData {
-            // A corrupt registry must never be treated as an empty one: doing so
-            // would silently discard every other monitored place on the next save.
-            guard let decoded = try? JSONDecoder().decode([String: StoredForecast].self, from: existingRegistryData) else {
-                return nil
-            }
-            registry = decoded
-        } else {
-            registry = [:]
+        guard var registry = WeatherWatchRules.decodeForecastRegistry(existingRegistryData) else {
+            // Corrupt persisted state must never be treated as an empty registry.
+            return nil
         }
         registry[locationKey] = StoredForecast(place: place, locationID: locationKey, hours: hours, currentTemperature: currentTemperature, savedAt: Date())
         guard let registryData = try? JSONEncoder().encode(registry) else { return nil }
@@ -160,17 +153,9 @@ enum WeatherNotificationScheduler {
 
         let defaults = UserDefaults.standard
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
-        var registry: [String: StoredForecast]
-        if let existingRegistryData {
-            // Fail closed on malformed persisted state instead of overwriting
-            // the complete multi-place registry with only this batch.
-            guard let decoded = try? JSONDecoder().decode(
-                [String: StoredForecast].self,
-                from: existingRegistryData
-            ) else { return nil }
-            registry = decoded
-        } else {
-            registry = [:]
+        guard var registry = WeatherWatchRules.decodeForecastRegistry(existingRegistryData) else {
+            // Fail closed rather than overwriting a malformed multi-place registry.
+            return nil
         }
         let savedAt = Date()
 
@@ -214,8 +199,7 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        guard let registryData,
-              let registry = try? JSONDecoder().decode([String: StoredForecast].self, from: registryData),
+        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData),
               !registry.isEmpty else { return false }
         return await reconcileGlobally(
             registry: registry,
@@ -233,18 +217,9 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        let registry: [String: StoredForecast]
-        if let registryData {
-            // An unreadable existing registry is not an empty registry. Stop
-            // before legacy fallback or orphan cleanup could remove valid alerts.
-            guard let decoded = try? JSONDecoder().decode(
-                [String: StoredForecast].self,
-                from: registryData
-            ) else { return }
-            registry = decoded
-        } else {
-            registry = [:]
-        }
+        // Missing data means a new/migrating installation; corrupt data must stop
+        // before legacy fallback or orphan cleanup can remove valid alerts.
+        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData) else { return }
 
         if !registry.isEmpty {
             Task {
