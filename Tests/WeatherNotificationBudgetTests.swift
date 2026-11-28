@@ -63,6 +63,76 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         XCTAssertFalse(WeatherWatchRules.isCurrentMonitoringGeneration(expected: nil, current: "generation-after-first-toggle"))
     }
 
+    func testMonitoredForecastValidationAcceptsSameActivePlaceAndGeneration() {
+        let placeID = UUID()
+        XCTAssertTrue(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
+            expectedPlaceID: placeID,
+            currentPlaceID: placeID,
+            isMonitored: true,
+            expectedLatitude: 61.7,
+            expectedLongitude: 17.1,
+            currentLatitude: 61.7,
+            currentLongitude: 17.1,
+            expectedGeneration: "generation-a",
+            currentGeneration: "generation-a"
+        ))
+    }
+
+    func testMonitoredForecastValidationRejectsDifferentPlaceWithSameCoordinates() {
+        XCTAssertFalse(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
+            expectedPlaceID: UUID(),
+            currentPlaceID: UUID(),
+            isMonitored: true,
+            expectedLatitude: 61.7,
+            expectedLongitude: 17.1,
+            currentLatitude: 61.7,
+            currentLongitude: 17.1,
+            expectedGeneration: nil,
+            currentGeneration: nil
+        ))
+    }
+
+    func testMonitoredForecastValidationRejectsDisabledOrMovedPlace() {
+        let placeID = UUID()
+        XCTAssertFalse(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
+            expectedPlaceID: placeID,
+            currentPlaceID: placeID,
+            isMonitored: false,
+            expectedLatitude: 61.7,
+            expectedLongitude: 17.1,
+            currentLatitude: 61.7,
+            currentLongitude: 17.1,
+            expectedGeneration: "generation-a",
+            currentGeneration: "generation-a"
+        ))
+        XCTAssertFalse(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
+            expectedPlaceID: placeID,
+            currentPlaceID: placeID,
+            isMonitored: true,
+            expectedLatitude: 61.7,
+            expectedLongitude: 17.1,
+            currentLatitude: 61.70001,
+            currentLongitude: 17.1,
+            expectedGeneration: "generation-a",
+            currentGeneration: "generation-a"
+        ))
+    }
+
+    func testMonitoredForecastValidationRejectsChangedGenerationIncludingLegacyNil() {
+        let placeID = UUID()
+        XCTAssertFalse(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
+            expectedPlaceID: placeID,
+            currentPlaceID: placeID,
+            isMonitored: true,
+            expectedLatitude: 61.7,
+            expectedLongitude: 17.1,
+            currentLatitude: 61.7,
+            currentLongitude: 17.1,
+            expectedGeneration: nil,
+            currentGeneration: "generation-after-toggle"
+        ))
+    }
+
     func testRoutineEventTooCloseToScheduleDoesNotConsumeRiskType() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertFalse(WeatherWatchRules.canScheduleForecastEvent(
