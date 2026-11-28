@@ -44,6 +44,30 @@ final class WeatherNotificationBudgetTests: XCTestCase {
     }
 
 
+    func testNotificationLocationIDParsesLatitudeAndLongitude() {
+        let coordinates = WeatherWatchRules.coordinates(fromLocationID: "61.7275,17.1058")
+        XCTAssertEqual(coordinates?.latitude, 61.7275)
+        XCTAssertEqual(coordinates?.longitude, 17.1058)
+    }
+
+    func testNotificationLocationIDRejectsMissingOrExtraCoordinates() {
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "61.7275"))
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "61.7275,17.1058,1"))
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: ",17.1058"))
+    }
+
+    func testNotificationLocationIDRejectsOutOfRangeCoordinates() {
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "90.0001,17.1058"))
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "61.7275,180.0001"))
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "-90.0001,0"))
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "0,-180.0001"))
+    }
+
+    func testNotificationLocationIDRejectsNonFiniteCoordinates() {
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "nan,17.1058"))
+        XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "61.7275,inf"))
+    }
+
     func testNotificationHorizonCoversTwentyFourHoursWithoutChangingDashboardHorizon() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(WeatherWatchRules.forecastHorizon(from: now), now.addingTimeInterval(8 * 60 * 60))
