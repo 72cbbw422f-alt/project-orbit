@@ -1,6 +1,32 @@
 import XCTest
 
 final class WeatherNotificationBudgetTests: XCTestCase {
+
+    private struct RegistryTestRecord: Codable, Equatable {
+        let name: String
+    }
+
+    func testForecastRegistryDecoderTreatsMissingDataAsEmptyRegistry() {
+        let registry: [String: RegistryTestRecord]? =
+            WeatherWatchRules.decodeForecastRegistry(nil)
+        XCTAssertEqual(registry, [:])
+    }
+
+    func testForecastRegistryDecoderReadsValidPersistedRegistry() throws {
+        let expected = ["hudiksvall": RegistryTestRecord(name: "Hudiksvall")]
+        let data = try JSONEncoder().encode(expected)
+        let registry: [String: RegistryTestRecord]? =
+            WeatherWatchRules.decodeForecastRegistry(data)
+        XCTAssertEqual(registry, expected)
+    }
+
+    func testForecastRegistryDecoderRejectsCorruptPersistedData() {
+        let corruptData = Data("{not-valid-json".utf8)
+        let registry: [String: RegistryTestRecord]? =
+            WeatherWatchRules.decodeForecastRegistry(corruptData)
+        XCTAssertNil(registry)
+    }
+
     private func candidate(
         _ id: String,
         location: String = "place",
