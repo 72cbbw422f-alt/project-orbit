@@ -18,8 +18,8 @@
 
 ### Verifiering
 - Ändringen är committad på `feature/frost-notification-audit`.
-- Ny GitHub Actions-körning krävs för XCTest och iOS Release-bygge.
-- Ingen fysisk iPhone-verifiering har utförts i denna arbetsinsats.
+- GitHub Actions workflow #1021 (run `46179405809`) har passerat på commit `00d6ee20c3e24f594c19d817fe27149417ba3546`: stegen för XCTest, iOS Release-bygge, Info.plist-validering via workflow, osignerad IPA-paketering och artefaktuppladdning slutfördes med `success`.
+- Ingen fysisk iPhone-verifiering har utförts; verklig bakgrundsleverans och notisbeteende efter force-quit återstår att testa på enhet.
 
 ### Git
 - Policy: `df71450d6cade75b90dcb4330caf4b2d71232958`
