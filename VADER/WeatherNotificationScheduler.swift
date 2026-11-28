@@ -562,12 +562,13 @@ enum WeatherNotificationScheduler {
         // Commit the registry removal and invalidate every batch that may still
         // contain this location before any notification-center await occurs.
         defaults.set(UUID().uuidString, forKey: scheduleTokenKey + "." + locationID)
-        if let data = defaults.data(forKey: forecastRegistryKey),
-           var registry = try? JSONDecoder().decode([String: StoredForecast].self, from: data) {
+        if let data = defaults.data(forKey: forecastRegistryKey) {
+            // Do not continue with destructive cleanup when persisted state is
+            // unreadable; the registry is the source of truth for all places.
+            guard var registry = try? JSONDecoder().decode([String: StoredForecast].self, from: data) else { return }
             registry.removeValue(forKey: rawLocationID)
-            if let updated = try? JSONEncoder().encode(registry) {
-                defaults.set(updated, forKey: forecastRegistryKey)
-            }
+            guard let updated = try? JSONEncoder().encode(registry) else { return }
+            defaults.set(updated, forKey: forecastRegistryKey)
         }
         let removalToken = UUID().uuidString
         defaults.set(removalToken, forKey: globalScheduleTokenKey)
@@ -614,8 +615,15 @@ enum WeatherNotificationScheduler {
         guard !defaults.bool(forKey: key) else { return }
 
         let registrySnapshot = defaults.data(forKey: forecastRegistryKey)
-        let registry = registrySnapshot
-            .flatMap { try? JSONDecoder().decode([String: StoredForecast].self, from: $0) } ?? [:]
+        let registry: [String: StoredForecast]
+        if let registrySnapshot {
+            // An unreadable registry cannot safely identify legacy requests.
+            // Leave notifications untouched and allow a later healthy launch to retry.
+            guard let decoded = try? JSONDecoder().decode([String: StoredForecast].self, from: registrySnapshot) else { return }
+            registry = decoded
+        } else {
+            registry = [:]
+        }
         let validPlacePrefixes = registry.values.map {
             prefix + $0.locationID.replacingOccurrences(of: ",", with: "_") + "."
         }
