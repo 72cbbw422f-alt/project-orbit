@@ -1752,3 +1752,15 @@ completionHandler([.banner, .sound, .list])
 - **Viktigt:** IPA är osignerad. Den är byggverifierad och paketerad men inte signerad eller installerad på fysisk iPhone. Pushnotiser i bakgrund/avslutad app är därför ännu inte verifierade i verklig enhetstestning.
 - **Git:** gren `feature/frost-notification-audit`; PR #1 är fortsatt öppen som Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
 - **Kvarstår:** granska PR-diffen och basgrenens avsikt, därefter planera fysisk iPhone-verifiering av notisleverans, öppning via notis till rätt bevakad plats, deduplicering, borttagning av platser samt att SMHI-notiser lämnas orörda. Ingen funktion betraktas som produktionsverifierad enbart på grund av CI.
+
+
+## 2026-11-28 – Säkerställ koordinatroutning från vädernotiser
+
+- Granskning bekräftade att notissvar redan sparar `locationID` och ortsnamn före publicering av routningshändelsen, vilket skyddar kallstart när SwiftUI ännu inte prenumererar. `ContentView` konsumerar routen och `WeatherService` öppnar vädret för notisens koordinater.
+- Koordinatparsningen har flyttats till den rena funktionen `WeatherWatchRules.coordinates(fromLocationID:)`. Den kräver exakt två numeriska komponenter och giltiga latitud-/longitudintervall; ogiltiga och icke-finita värden avvisas.
+- `WeatherService.openWeatherPlaceFromNotification` använder nu den validerade parsern.
+- Fyra XCTest-fall har lagts till: korrekt parsning, fel antal/komponenter, koordinater utanför jordens intervall samt NaN/inf.
+- **Berörda filer:** `VADER/WeatherWatchRules.swift`, `VADER/WeatherService.swift`, `Tests/WeatherNotificationBudgetTests.swift`.
+- **Git:** `feature/frost-notification-audit`; parsercommit `023378018b3ef4bb45c35a40712612059446c1b6`, servicecommit `a18d1a9e830613ad02cbc9689e5a5abaee6a98e6`, testcommit `2510d383a8f6469c00ec47b6ab483f17954c3e32`.
+- **Verifiering:** tidigare bascommit #1051/#1052 passerade med 112 XCTest och Release/IPA. De nya ändringarna väntar på egna CI-körningar (#1053–#1055); de fyra nya testerna är ännu inte verifierade av CI. Ingen fysisk iPhone-testning.
+- **Kvarstår:** invänta CI för den nya routningsvalideringen, granska eventuella fel och därefter testa notisklick från bakgrund/kallstart på fysisk iPhone. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
