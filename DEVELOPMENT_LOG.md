@@ -1,3 +1,31 @@
+## 2026-11-28 – korrigera optional-hantering i slutvalidering av prognosbatch
+
+### Fynd
+- GitHub Actions #1036–#1038 stoppade i XCTest-steget eftersom appmålet inte kompilerade.
+- Kompilatorn visade att `activePlace` var en optional `SavedWeatherPlace?`, men batchens returvärde läste `name`, `latitude` och `longitude` utan unwrap.
+- Detta var en kompileringsmiss i den tidigare UUID-baserade slutvalideringen, inte ett fel i testernas förväntade resultat.
+
+### Ändring
+- Flyttade platsuppslagningen till en `guard let` tillsammans med kontrollen av bevakningsstatus, koordinater och generation.
+- Den validerade platsen är därmed icke-optional när senaste namn och koordinater kopieras till batchen.
+- Ingen force unwrap har införts; saknad plats avvisas säkert.
+
+### Filer
+- `VADER/WeatherService.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- GitHub Actions #1036 (run `46187608120`), #1037 (`46187621877`) och #1038 (`46187635085`) nådde XCTest-steget men avbröts på grund av de tre Swift-kompileringsfelen vid rad 223.
+- iOS Release-bygge och IPA-paketering hoppades över i dessa körningar.
+- Optional-felet är korrigerat i källkoden, men den nya committen måste fortfarande verifieras av CI.
+
+### Git
+- Kodfix: `34df864e1fe7599de18ec86ce809d9f16fc65fc7`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
+
+---
+
 ## 2026-11-28 – fail-closed-hantering av skadat prognosregister
 
 ### Fynd
