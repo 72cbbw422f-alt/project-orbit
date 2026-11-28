@@ -1,3 +1,34 @@
+## 2026-11-28 – fail-closed-hantering av skadat prognosregister
+
+### Fynd
+- Två sparvägar behandlade ett befintligt men oläsbart prognosregister som ett tomt register. Nästa lyckade prognos kunde därmed skriva över registret och tappa alla andra bevakade orters sparade prognoser.
+- Borttagning av en ort fortsatte även om registret inte gick att avkoda. Den kunde då lämna registret inkonsekvent och starta en global avstämning med felaktigt antagande om lagrat tillstånd.
+- Engångsstädningen av äldre notiser tolkade också ett oläsbart register som tomt och riskerade att radera Regnvakts befintliga vädernotiser eftersom den saknade platslistan.
+
+### Ändring
+- Enskild och batchad prognossparning avbryts nu om ett befintligt register inte kan avkodas. Ett saknat register behandlas fortfarande som en ny installation.
+- Ortborttagning avbryts innan destruktiv städning om registerdata är skadad.
+- Engångsstädningen av äldre notiser lämnar notiserna orörda om den inte kan avgöra vilka plats-ID:n som är giltiga.
+- Beteendet är fail-closed: bevara befintligt tillstånd hellre än att tyst radera andra orters prognoser eller notiser.
+
+### Filer
+- `VADER/WeatherNotificationScheduler.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Kodändringarna är committade på `feature/frost-notification-audit`.
+- Nya GitHub Actions-körningar krävs för XCTest, iOS Release-bygge och osignerad IPA-paketering.
+- Inget test av avsiktligt korrupt UserDefaults-register har lagts till ännu; detta är en kvarstående testpunkt.
+- Ingen fysisk iPhone-verifiering har utförts.
+
+### Git
+- Sparskydd: `a05a2e0de2160490d76c0b8e0eda150e5dfb81b4`
+- Städskydd: `81b7108596fe26a317a687b9006f86237396ae40`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
+
+---
+
 ## 2026-11-28 – samla bakgrundens prognoser i en global notisavstämning
 
 ### Fynd
