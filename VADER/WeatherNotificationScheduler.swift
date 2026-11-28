@@ -120,7 +120,18 @@ enum WeatherNotificationScheduler {
         defaults.set(locationKey, forKey: Self.locationKey)
         defaults.set(data, forKey: forecastKey)
         defaults.set(place, forKey: placeKey)
-        var registry = (try? JSONDecoder().decode([String: StoredForecast].self, from: defaults.data(forKey: forecastRegistryKey) ?? Data())) ?? [:]
+        let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
+        var registry: [String: StoredForecast]
+        if let existingRegistryData {
+            // A corrupt registry must never be treated as an empty one: doing so
+            // would silently discard every other monitored place on the next save.
+            guard let decoded = try? JSONDecoder().decode([String: StoredForecast].self, from: existingRegistryData) else {
+                return nil
+            }
+            registry = decoded
+        } else {
+            registry = [:]
+        }
         registry[locationKey] = StoredForecast(place: place, locationID: locationKey, hours: hours, currentTemperature: currentTemperature, savedAt: Date())
         if let registryData = try? JSONEncoder().encode(registry) {
             defaults.set(registryData, forKey: forecastRegistryKey)
@@ -146,10 +157,19 @@ enum WeatherNotificationScheduler {
         guard encodedUpdates.count == updates.count, !Task.isCancelled else { return nil }
 
         let defaults = UserDefaults.standard
-        var registry = (try? JSONDecoder().decode(
-            [String: StoredForecast].self,
-            from: defaults.data(forKey: forecastRegistryKey) ?? Data()
-        )) ?? [:]
+        let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
+        var registry: [String: StoredForecast]
+        if let existingRegistryData {
+            // Fail closed on malformed persisted state instead of overwriting
+            // the complete multi-place registry with only this batch.
+            guard let decoded = try? JSONDecoder().decode(
+                [String: StoredForecast].self,
+                from: existingRegistryData
+            ) else { return nil }
+            registry = decoded
+        } else {
+            registry = [:]
+        }
         let savedAt = Date()
 
         for (update, _, locationID) in encodedUpdates {
