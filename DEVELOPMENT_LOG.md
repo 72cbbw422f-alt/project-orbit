@@ -1281,3 +1281,31 @@
 - Tester: `27990d746a30a2323ea243e1811ceddc9c35b9d9`
 - Branch: `feature/frost-notification-audit`
 - PR #1 är fortsatt öppen som draft och mergas inte.
+
+
+## 2026-11-28 — stoppa notisrensning vid korrupt prognosregister
+
+### Fynd
+- Den vanliga avstämningen från sparade prognoser avkodade ett befintligt register med en tom-dictionary-fallback.
+- Om registret var korrupt kunde flödet därför behandla det som en ny/tom installation och gå vidare till legacy-fallback eller orphan-rensning.
+- Det riskerade att ta bort giltiga väntande Regnvakt-notiser trots att registerinnehållet inte gick att läsa.
+
+### Ändring
+- Ett befintligt register måste nu kunna avkodas innan någon legacy-fallback eller rensning startar.
+- Vid avkodningsfel avbryts avstämningen direkt. Befintliga notiser lämnas orörda för senare återförsök.
+- Saknat register behandlas fortfarande som tomt för nya installationer och den befintliga migreringsvägen.
+
+### Filer
+- `VADER/WeatherNotificationScheduler.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Kodändringen är committad på `feature/frost-notification-audit`.
+- XCTest, iOS Release-bygge och IPA-paketering för denna nya kodcommit inväntar GitHub Actions.
+- Senaste föregående kodcommit `462630ac7c496c1cd967979f6182a9d9748cb96b` passerade 109 XCTest utan fel, Release-bygge och osignerad IPA-paketering i workflow #1041.
+- Ingen fysisk iPhone-verifiering har utförts.
+
+### Git
+- Kodcommit: `cc85dcc9e306b35c45f73ac2727d145c9ab106cd`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
