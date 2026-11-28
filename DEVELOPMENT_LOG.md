@@ -1170,3 +1170,29 @@
 - Bakgrundsvalidering: 95d52b618ec13445df152109cede496a6999514b
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-11-28 – isolerade och testade batchens platsvalidering
+
+### Ändring
+- Flyttade kontrollen av platsidentitet, aktiv bevakning, koordinater och generations-token till den rena regelfunktionen `WeatherWatchRules.isCurrentMonitoredPlaceResponse`.
+- Bakgrundsbatchen använder nu samma funktion som enhetstesterna.
+- Lade till tester för giltig uppdatering, fel UUID trots identiska koordinater, avstängd bevakning, ändrade koordinater samt generationsbyte från legacy nil.
+
+### Filer
+- `VADER/WeatherWatchRules.swift`
+- `VADER/WeatherService.swift`
+- `Tests/WeatherNotificationBudgetTests.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Testfallen är tillagda men har ännu inte körts i GitHub Actions vid dokumentationstillfället.
+- Release-bygge och IPA-paketering för denna HEAD inväntar CI.
+- Notisrouting har granskats statiskt: payloadens locationID sparas före publicering och öppnas med explicit koordinatval; fysisk kallstartsverifiering återstår.
+
+### Git
+- Regelfunktion: `7df9ec6eef7b8f786ae827d9cce4dd11b4199d2e`
+- Serviceanvändning: `41acc2c194517a4a9366a6f528548dc5e5f4867e`
+- Tester: `27990d746a30a2323ea243e1811ceddc9c35b9d9`
+- Branch: `feature/frost-notification-audit`
+- PR #1 är fortsatt öppen som draft och mergas inte.
