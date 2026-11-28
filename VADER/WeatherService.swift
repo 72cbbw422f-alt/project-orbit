@@ -80,6 +80,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     /// Opportunistic background refresh for explicitly monitored places.
     /// iOS controls when this runs; it is not guaranteed after a user force-quits the app.
+    @MainActor
     static func refreshMonitoredForecastsInBackground() async -> Bool {
         let defaults = UserDefaults.standard
         let startedAt = Date()
@@ -187,13 +188,48 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             }
         }
 
-        // All valid forecasts are persisted and reconciled as one batch.
-        // If cancellation occurs before reconciliation, do not report success.
-        if !forecastUpdates.isEmpty && !Task.isCancelled {
-            if let completedCount = await WeatherNotificationScheduler.refreshManyAndWait(updates: forecastUpdates) {
+        // A later place may have been disabled, removed, renamed, or edited
+        // while another network request was suspended. Revalidate the entire
+        // collected batch immediately before its synchronous persistence phase.
+        let finalIDs = Set(
+            (defaults.array(forKey: "Regnvakt.monitoredPlaces.v1") as? [String] ?? [])
+                .compactMap(UUID.init(uuidString:))
+        )
+        let finalPlaces = (try? JSONDecoder().decode(
+            [SavedWeatherPlace].self,
+            from: defaults.data(forKey: "Regnvakt.savedPlaces.v1") ?? Data()
+        )) ?? []
+        let finalGenerations = defaults.dictionary(forKey: monitoringGenerationKey) as? [String: String] ?? [:]
+        let validatedUpdates = forecastUpdates.filter { update in
+            guard let activePlace = finalPlaces.first(where: {
+                abs($0.latitude - update.latitude) < 0.000001 &&
+                abs($0.longitude - update.longitude) < 0.000001
+            }) else { return false }
+            // Resolve by stable saved-place ID through the generation snapshot:
+            // a disabled/re-enabled place receives a new token and is rejected.
+            let expectedID = monitoredPlaces.first(where: {
+                abs($0.latitude - update.latitude) < 0.000001 &&
+                abs($0.longitude - update.longitude) < 0.000001
+            })?.id
+            guard let expectedID,
+                  finalIDs.contains(expectedID),
+                  let expectedGeneration = initialGenerationTokens[expectedID.uuidString],
+                  WeatherWatchRules.isCurrentMonitoringGeneration(
+                      expected: expectedGeneration,
+                      current: finalGenerations[expectedID.uuidString]
+                  ) else { return false }
+            return activePlace.name == update.place
+        }
+        skippedCount += forecastUpdates.count - validatedUpdates.count
+
+        // All still-active forecasts are persisted and reconciled as one batch.
+        // The scheduler's persistence phase is main-actor isolated so a UI
+        // toggle cannot interleave between final validation and registry write.
+        if !validatedUpdates.isEmpty && !Task.isCancelled {
+            if let completedCount = await WeatherNotificationScheduler.refreshManyAndWait(updates: validatedUpdates) {
                 refreshedCount = completedCount
             } else {
-                skippedCount += forecastUpdates.count
+                skippedCount += validatedUpdates.count
             }
         }
 
