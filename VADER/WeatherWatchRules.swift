@@ -37,6 +37,32 @@ enum WeatherWatchRules {
         expected == current
     }
 
+    /// Validates that a fetched forecast still belongs to the exact saved,
+    /// actively monitored place and to the same enable/disable generation.
+    static func isCurrentMonitoredPlaceResponse(
+        expectedPlaceID: UUID,
+        currentPlaceID: UUID?,
+        isMonitored: Bool,
+        expectedLatitude: Double,
+        expectedLongitude: Double,
+        currentLatitude: Double?,
+        currentLongitude: Double?,
+        expectedGeneration: String?,
+        currentGeneration: String?,
+        coordinateTolerance: Double = 0.000001
+    ) -> Bool {
+        guard currentPlaceID == expectedPlaceID,
+              isMonitored,
+              let currentLatitude,
+              let currentLongitude,
+              coordinateTolerance >= 0,
+              abs(currentLatitude - expectedLatitude) < coordinateTolerance,
+              abs(currentLongitude - expectedLongitude) < coordinateTolerance,
+              isCurrentMonitoringGeneration(expected: expectedGeneration, current: currentGeneration)
+        else { return false }
+        return true
+    }
+
     /// Determines whether an event can claim the first-alert slot for its risk
     /// type. Routine alerts need their configured lead time. Safety-critical
     /// forecast events may still claim the slot after the lead time has passed;
