@@ -1,3 +1,35 @@
+## 2026-11-28 – centralisera och testa prognosernas tvåtimmarsgräns
+
+### Fynd
+- Global notisavstämning använde en inline-beräkning för att avgöra om en sparad prognos fick skapa nya kandidater.
+- Tvåtimmarsgränsen är central för att förhindra att en gammal prognos genererar nya vädernotiser, men saknade direkta tester av exakt gräns, en sekund över gränsen och framtida tidsstämplar.
+
+### Ändring
+- Flyttade färskhetspolicyn till den rena funktionen `WeatherWatchRules.isForecastFresh(savedAt:now:maximumAge:)`.
+- Schemaläggaren använder nu samma testbara regel i den globala avstämningen.
+- Lade till XCTest för exakt tvåtimmarsgräns, två timmar plus en sekund, framtida sparad tid och ogiltig negativ maxålder.
+- Regeln ändrar inte den separata fyratimmarsgränsen för att i vissa fall bevara redan väntande notiser vid kortare nätverksavbrott.
+
+### Filer
+- `VADER/WeatherWatchRules.swift`
+- `VADER/WeatherNotificationScheduler.swift`
+- `Tests/WeatherNotificationBudgetTests.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Ändringen är committad på `feature/frost-notification-audit`.
+- Ny GitHub Actions-körning krävs för XCTest och iOS Release-bygge.
+- Ingen fysisk iPhone-verifiering har utförts i denna arbetsinsats.
+
+### Git
+- Policy: `df71450d6cade75b90dcb4330caf4b2d71232958`
+- Schemaläggarintegration: `afeee98415e0927dd263c57b408cbd6937e7ec53`
+- Gränstester: `091f0e2624b6274830bcc06afba73df68338bf58`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
+
+---
+
 ## 2026-11-28 – rensa utgångna vädernotiser även när alla bakgrundshämtningar misslyckas
 
 ### Fynd
