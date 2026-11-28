@@ -213,9 +213,8 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             })?.id
             guard let expectedID,
                   finalIDs.contains(expectedID),
-                  let expectedGeneration = initialGenerationTokens[expectedID.uuidString],
                   WeatherWatchRules.isCurrentMonitoringGeneration(
-                      expected: expectedGeneration,
+                      expected: initialGenerationTokens[expectedID.uuidString],
                       current: finalGenerations[expectedID.uuidString]
                   ) else { return false }
             return activePlace.name == update.place
