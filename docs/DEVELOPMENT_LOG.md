@@ -1731,3 +1731,13 @@ completionHandler([.banner, .sound, .list])
 - **Tester/CI:** CI #1048 misslyckades före testkörningens genomförande; appbygge och IPA-paketering hoppades över. Efter rättningen är en ny CI-körning ännu inte synlig. Ingen lokal Xcode-körning eller fysisk iPhone-testning.
 - **Git:** `feature/frost-notification-audit`; kodrättning commit `e82cdf7eef49f4cf145f40fdfbda93bbaa74bbeb`. PR #1 är fortsatt öppen som Draft mot `feature/wind-radar`. Ingen merge.
 - **Kvarstår:** invänta ny CI, granska eventuella återstående kompilerings-/testfel och skapa IPA först när hela verifieringskedjan passerar.
+
+
+## 2026-11-28 – Korrigera Swift-inferensrättningen efter CI #1049/#1050
+
+- CI #1049 och #1050 bekräftade att den första rättningen med explicit generisk specialisering inte löste kompileringen: samtliga sex anrop gav fortfarande `generic parameter 'Value' could not be inferred` i `WeatherNotificationScheduler.swift`.
+- Rättningen har ändrats till sex lokalt typade mellanvariabler av typen `[String: StoredForecast]?`. Den generiska avkodningsfunktionen får därmed sin returtyp via kontextuell typning i stället för explicit generisk specialisering.
+- **Berörd kodfil:** `VADER/WeatherNotificationScheduler.swift`.
+- **Tester/CI:** #1049 och #1050 misslyckades under kompileringen före XCTest; iOS-bygge och IPA-paketering hoppades över. Den nya typningsändringen är commit `3eb45565fb409123e578b6826b08304d3dd4d7c1`; CI-resultat inväntas.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt öppen som Draft mot `feature/wind-radar`. Ingen merge.
+- **Kvarstår:** verifiera att de sex anropen kompilerar, därefter XCTest, iOS Release-bygge och IPA. Fysisk iPhone-notisleverans är fortfarande ej verifierad.
