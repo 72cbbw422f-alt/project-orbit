@@ -78,7 +78,7 @@ enum WeatherNotificationScheduler {
             registrySnapshot: registryData,
             globalToken: globalToken,
             allowImmediateCurrentFrost: true,
-            immediateFrostLocationID: locationKey
+            immediateFrostLocationIDs: [locationKey]
         )
     }
 
@@ -160,7 +160,7 @@ enum WeatherNotificationScheduler {
             registrySnapshot: registryData,
             globalToken: globalToken,
             allowImmediateCurrentFrost: false,
-            immediateFrostLocationID: nil
+            immediateFrostLocationIDs: nil
         )
     }
 
@@ -180,7 +180,7 @@ enum WeatherNotificationScheduler {
                     registrySnapshot: registryData,
                     globalToken: globalToken,
                     allowImmediateCurrentFrost: allowImmediateCurrentFrost,
-                    immediateFrostLocationID: immediateFrostLocationID
+                    immediateFrostLocationIDs: immediateFrostLocationIDs
                 )
             }
             return
@@ -239,7 +239,7 @@ enum WeatherNotificationScheduler {
         registrySnapshot: Data?,
         globalToken: String,
         allowImmediateCurrentFrost: Bool,
-        immediateFrostLocationID: String?
+        immediateFrostLocationIDs: Set<String>?
     ) async -> Bool {
         let defaults = UserDefaults.standard
         let center = UNUserNotificationCenter.current()
