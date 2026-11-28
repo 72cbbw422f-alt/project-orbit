@@ -205,14 +205,18 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             // Use the saved-place UUID, not rounded coordinates, as identity.
             // Two saved places can refer to the same rounded coordinate key, and
             // only the exact monitored record may authorize this network response.
-            guard finalIDs.contains(update.placeID),
-                  let activePlace = finalPlaces.first(where: { $0.id == update.placeID }),
-                  abs(activePlace.latitude - update.latitude) < 0.000001,
-                  abs(activePlace.longitude - update.longitude) < 0.000001,
-                  WeatherWatchRules.isCurrentMonitoringGeneration(
-                      expected: initialGenerationTokens[update.placeID.uuidString],
-                      current: finalGenerations[update.placeID.uuidString]
-                  ) else { return nil }
+            let activePlace = finalPlaces.first(where: { $0.id == update.placeID })
+            guard WeatherWatchRules.isCurrentMonitoredPlaceResponse(
+                expectedPlaceID: update.placeID,
+                currentPlaceID: activePlace?.id,
+                isMonitored: finalIDs.contains(update.placeID),
+                expectedLatitude: update.latitude,
+                expectedLongitude: update.longitude,
+                currentLatitude: activePlace?.latitude,
+                currentLongitude: activePlace?.longitude,
+                expectedGeneration: initialGenerationTokens[update.placeID.uuidString],
+                currentGeneration: finalGenerations[update.placeID.uuidString]
+            ) else { return nil }
 
             // Carry forward the latest display name if it changed after fetch.
             return WeatherNotificationScheduler.ForecastUpdate(
