@@ -1765,3 +1765,15 @@ completionHandler([.banner, .sound, .list])
 - **CI #1056** (run `46198916621`) på dokumentationscommit `d71a315c72e16ff7cc8d51b71278c08076db1d6b` slutfördes också med `success`, inklusive XCTest, iOS-bygge, IPA-paketering och artifact-uppladdning.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
 - **Kvarstår:** fysisk iPhone-testning av notisleverans när appen ligger i bakgrunden/är avslutad samt notisklick och kallstart till rätt plats. CI bekräftar inte APNs-/iOS-bakgrundsleverans. IPA måste signeras/provisioneras med en kompatibel metod innan installation. Kontrollera även att borttagna platser och SMHI-notiser påverkas korrekt i verklig användning.
+
+
+## 2026-11-29 – Validera notisens destination innan kallstartsöverlämning
+
+- Fortsatt granskning av notisklickflödet visade att `RegnvaktNotificationDelegate` tidigare sparade varje payload som innehöll strängarna `locationID` och `place` utan att validera dem förrän vädertjänsten försökte öppna platsen. Ogiltig data kunde därför skrivas till den beständiga väntande routen.
+- `WeatherWatchRules.notificationRoute(fromUserInfo:)` validerar nu hela destinationsparet innan lagring: koordinat-ID måste kunna parsas inom giltiga latitud-/longitudintervall och ortsnamnet får inte vara tomt eller enbart blanksteg. `WeatherService` behåller sin separata koordinatvalidering vid användning.
+- `RegnvaktNotificationDelegate` använder den gemensamma valideraren och sparar/publicerar endast en giltig route. Normal giltig payload och befintligt kallstartsbeteende är oförändrade.
+- Två nya XCTest täcker giltig route samt saknade fält, ogiltiga koordinater och tomt ortsnamn.
+- **Berörda filer:** `VADER/WeatherWatchRules.swift`, `VADER/VADERApp.swift`, `Tests/WeatherNotificationBudgetTests.swift`, `docs/DEVELOPMENT_LOG.md`.
+- **Commits:** regel/helper `bb12a7b64a9401d0aefead5a6b9f0e1af40d8b39`; delegate `f9385d6b2715480c5fcd33ed467c313da60d79bb`; test `d0a4801aeff1150f5cb5ac02b37516a197f3d7e9` och korrigerat blankstegstest `de4a1d8ca923650c8ff8e6eaf6cdcbb905369a5d`.
+- **Tester/CI:** XCTest är tillagda men ännu inte körda i CI. Ingen lokal Xcode-miljö eller fysisk iPhone-testning.
+- **Kvarstår:** invänta CI för den nya payloadvalideringen; därefter fortsätta verifiera verkligt notisklick och leverans på iPhone. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
