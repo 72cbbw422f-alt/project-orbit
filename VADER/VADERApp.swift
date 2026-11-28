@@ -103,15 +103,14 @@ final class RegnvaktNotificationDelegate: NSObject, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let userInfo = response.notification.request.content.userInfo
-        if let locationID = userInfo["locationID"] as? String,
-           let place = userInfo["place"] as? String {
+        if let route = WeatherWatchRules.notificationRoute(fromUserInfo: userInfo) {
             // Persist before publishing: on a cold launch SwiftUI may not yet
             // have installed ContentView's NotificationCenter subscription.
-            NotificationRouteStore.save(locationID: locationID, place: place)
+            NotificationRouteStore.save(locationID: route.locationID, place: route.place)
             NotificationCenter.default.post(
                 name: .regnvaktOpenWeatherPlace,
                 object: nil,
-                userInfo: ["locationID": locationID, "place": place]
+                userInfo: ["locationID": route.locationID, "place": route.place]
             )
         }
         completionHandler()
