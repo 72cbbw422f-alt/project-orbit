@@ -97,8 +97,8 @@ enum WeatherNotificationScheduler {
         let defaults = UserDefaults.standard
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
-        guard let registryData = defaults.data(forKey: forecastRegistryKey),
-              let registry = try? JSONDecoder().decode([String: StoredForecast].self, from: registryData),
+        let registryData = defaults.data(forKey: forecastRegistryKey)
+        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData),
               !registry.isEmpty else { return nil }
 
         let completed = await reconcileGlobally(
