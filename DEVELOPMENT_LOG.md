@@ -1082,3 +1082,31 @@
 - GitHub Actions XCTest, Release device build, and unsigned IPA packaging are required; no successful run is claimed yet.
 - Rapid toggle behavior still requires physical iPhone verification.
 - No IPA was distributed. PR #1 remains open and unmerged.
+
+
+## 2026-11-28 – skriv prognosbatchens register en gång
+
+### Fynd
+- Den globala batchavstämningen hade minskat antalet notisavstämningar till en, men varje enskild prognos anropade fortfarande `storeForecast`.
+- Varje anrop avkodade och kodade hela prognosregistret separat. Vid många bevakade orter gav det onödigt upprepat arbete och fler mellanliggande UserDefaults-skrivningar.
+
+### Ändring
+- Lade till `storeForecastBatch(_:)` som först validerar/serialiserar samtliga prognoser, därefter läser registret en gång, uppdaterar alla platser och skriver registret en gång.
+- Batchen avbryts före mutation om någon prognos inte kan serialiseras eller Task har avbrutits.
+- De äldre cachefälten för senast sparade plats/prognos behålls med den sista batchposten, i linje med det tidigare sekventiella beteendet.
+- Den globala notisavstämningen, plats-ID-mängden för aktuell frost och befintligt generationsskydd är oförändrade.
+
+### Filer
+- `VADER/WeatherNotificationScheduler.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Ändringen är committad på `feature/frost-notification-audit`.
+- Ny GitHub Actions-körning krävs för XCTest, iOS Release-bygge och IPA-paketering.
+- Föregående batchfix passerade workflow #1024 (XCTest, iOS Release, osignerad IPA och artefaktuppladdning).
+- Ingen fysisk iPhone-verifiering har utförts.
+
+### Git
+- Kodcommit: `1b81b4b680a06a336f767eae2cf362d64cae6edd`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
