@@ -1,3 +1,36 @@
+## 2026-11-28 – samla bakgrundens prognoser i en global notisavstämning
+
+### Fynd
+- Bakgrundsflödet hämtade bevakade orter sekventiellt men väntade på en full global notisavstämning efter varje enskild ort.
+- Varje avstämning läste om notisbehörighet, pending och delivered och skapade en ny global generation. Det gav upprepat arbete och onödiga avbrott mellan orternas avstämningar.
+
+### Ändring
+- Bakgrundsflödet samlar nu alla lyckade och fortfarande giltiga prognoshämtningar i en batch.
+- Varje plats kontrolleras fortfarande efter nätverksanropet mot aktuell bevakningslista, koordinater och generations-token. Borttagna, avstängda eller ändrade platser kommer inte med i batchen.
+- Prognoserna sparas därefter och schemaläggaren gör en enda global avstämning med ett gemensamt pending-/delivered-snapshot.
+- Batchen skickar med samtliga uppdaterade plats-ID:n för aktuell temperatur, så omedelbar aktuell-frost fortsätter att kunna utlösas för varje uppdaterad bevakad plats – inte bara den sista.
+- Nätverksfel per ort fortsätter räknas separat. Om ingen prognos lyckas hämtas körs fortfarande städningen av sparade prognoser när samtliga anrop misslyckats.
+- Avbrytning från iOS kontrolleras både under hämtning och innan batchen sparas/schemaläggs. En avbruten batch räknas inte som lyckad.
+
+### Filer
+- `VADER/WeatherService.swift`
+- `VADER/WeatherNotificationScheduler.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Kodändringen är committad på `feature/frost-notification-audit`.
+- Ny GitHub Actions-körning med XCTest och iOS Release-bygge krävs.
+- Ingen fysisk iPhone-verifiering har utförts. Bakgrundsleverans och verklig iOS-expiration återstår på enhet.
+
+### Git
+- Scheduler-batch: `11e93903a3281d74ac3e4b8a2536bb1cf903160e`
+- Bakgrundsflöde: `a81ceba353c0a5691a251fae14c4991d08fc4b15`
+- Aktuell-frost för alla batchade orter: `0617d03f2dbb8299cd33ad95607e5a1ccb7bcf37`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
+
+---
+
 ## 2026-11-28 – centralisera och testa prognosernas tvåtimmarsgräns
 
 ### Fynd
