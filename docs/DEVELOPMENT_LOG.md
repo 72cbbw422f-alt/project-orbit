@@ -1720,3 +1720,14 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** två nya XCTest täcker återställning av senaste datum, ignorering av borttagna platser/SMHI/icke-omedelbara aviseringar samt saknat datum. CI inväntas; ingen lokal Xcode-körning eller fysisk iPhone-testning.
 - **Git:** feature/frost-notification-audit; PR #1 fortsatt draft/open mot feature/wind-radar. Ingen merge.
 - **Kvarstår:** verifiera XCTest och Release/IPA i CI, därefter fortsätta granskningen av notisernas livscykel och fysisk leverans på iPhone.
+
+
+## 2026-11-28 – Rätta generisk typinferens i notisschemaläggaren
+
+- CI #1048 stoppades i Swift-kompileringen av `VADER/WeatherNotificationScheduler.swift`. Xcode rapporterade sex förekomster av `Generic parameter 'Value' could not be inferred` vid avkodning av det lagrade prognosregistret.
+- Samtliga sex anrop till `WeatherWatchRules.decodeForecastRegistry` anger nu den konkreta typen `StoredForecast` explicit. Ändringen påverkar endast typinferensen; registerformat, lagring och schemaläggningsbeteende är oförändrade.
+- **Berörd kodfil:** `VADER/WeatherNotificationScheduler.swift`.
+- **Dokumentation:** `docs/DEVELOPMENT_LOG.md`.
+- **Tester/CI:** CI #1048 misslyckades före testkörningens genomförande; appbygge och IPA-paketering hoppades över. Efter rättningen är en ny CI-körning ännu inte synlig. Ingen lokal Xcode-körning eller fysisk iPhone-testning.
+- **Git:** `feature/frost-notification-audit`; kodrättning commit `e82cdf7eef49f4cf145f40fdfbda93bbaa74bbeb`. PR #1 är fortsatt öppen som Draft mot `feature/wind-radar`. Ingen merge.
+- **Kvarstår:** invänta ny CI, granska eventuella återstående kompilerings-/testfel och skapa IPA först när hela verifieringskedjan passerar.
