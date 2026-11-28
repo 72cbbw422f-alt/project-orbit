@@ -88,18 +88,8 @@ enum WeatherNotificationScheduler {
     static func refreshManyAndWait(updates: [ForecastUpdate]) async -> Int? {
         guard !updates.isEmpty, !Task.isCancelled else { return nil }
 
-        var updatedLocationIDs = Set<String>()
-        for update in updates {
-            guard !Task.isCancelled,
-                  let locationID = storeForecast(
-                    place: update.place,
-                    latitude: update.latitude,
-                    longitude: update.longitude,
-                    hours: update.hours,
-                    currentTemperature: update.currentTemperature
-                  ) else { return nil }
-            updatedLocationIDs.insert(locationID)
-        }
+        guard !Task.isCancelled,
+              let updatedLocationIDs = storeForecastBatch(updates) else { return nil }
 
         guard !Task.isCancelled else { return nil }
         let defaults = UserDefaults.standard
@@ -138,6 +128,54 @@ enum WeatherNotificationScheduler {
             defaults.set(Date().timeIntervalSince1970, forKey: currentTemperatureUpdatedKey)
         }
         return locationKey
+    }
+
+    /// Persist a background batch with one registry read and one registry write.
+    /// Validate every forecast before mutating UserDefaults so a bad payload cannot
+    /// leave a partially updated registry.
+    private static func storeForecastBatch(_ updates: [ForecastUpdate]) -> Set<String>? {
+        guard !updates.isEmpty, !Task.isCancelled else { return nil }
+
+        let encodedUpdates: [(ForecastUpdate, Data, String)] = updates.compactMap { update in
+            guard let data = try? JSONEncoder().encode(update.hours) else { return nil }
+            let locationID = String(format: "%.4f,%.4f", update.latitude, update.longitude)
+            return (update, data, locationID)
+        }
+        guard encodedUpdates.count == updates.count, !Task.isCancelled else { return nil }
+
+        let defaults = UserDefaults.standard
+        var registry = (try? JSONDecoder().decode(
+            [String: StoredForecast].self,
+            from: defaults.data(forKey: forecastRegistryKey) ?? Data()
+        )) ?? [:]
+        let savedAt = Date()
+
+        for (update, _, locationID) in encodedUpdates {
+            registry[locationID] = StoredForecast(
+                place: update.place,
+                locationID: locationID,
+                hours: update.hours,
+                currentTemperature: update.currentTemperature,
+                savedAt: savedAt
+            )
+        }
+
+        guard !Task.isCancelled,
+              let registryData = try? JSONEncoder().encode(registry) else { return nil }
+
+        // Preserve the legacy single-place cache fields using the final update,
+        // matching the previous sequential storeForecast behavior.
+        if let (lastUpdate, lastHoursData, lastLocationID) = encodedUpdates.last {
+            defaults.set(lastLocationID, forKey: locationKey)
+            defaults.set(lastHoursData, forKey: forecastKey)
+            defaults.set(lastUpdate.place, forKey: placeKey)
+            if let currentTemperature = lastUpdate.currentTemperature {
+                defaults.set(currentTemperature, forKey: currentTemperatureKey)
+                defaults.set(savedAt.timeIntervalSince1970, forKey: currentTemperatureUpdatedKey)
+            }
+        }
+        defaults.set(registryData, forKey: forecastRegistryKey)
+        return Set(encodedUpdates.map { $0.2 })
     }
 
     static func refreshFromStoredForecast() {
