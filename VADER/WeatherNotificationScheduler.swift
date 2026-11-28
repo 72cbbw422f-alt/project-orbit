@@ -25,6 +25,14 @@ enum WeatherNotificationScheduler {
     private static let currentTemperatureUpdatedKey = "Regnvakt.notifications.lastCurrentTemperatureUpdated.v1"
     private static let forecastRegistryKey = "Regnvakt.notifications.forecastRegistry.v1"
 
+    struct ForecastUpdate {
+        let place: String
+        let latitude: Double
+        let longitude: Double
+        let hours: [HourForecast]
+        let currentTemperature: Int?
+    }
+
     private struct StoredForecast: Codable {
         let place: String
         let locationID: String
@@ -46,7 +54,7 @@ enum WeatherNotificationScheduler {
         guard let locationKey = storeForecast(place: place, latitude: latitude, longitude: longitude,
                                               hours: hours, currentTemperature: currentTemperature) else { return }
         // Foreground refreshes can schedule asynchronously; iOS keeps the app active.
-        refreshFromStoredForecast(allowImmediateCurrentFrost: true, immediateFrostLocationID: locationKey)
+        refreshFromStoredForecast(allowImmediateCurrentFrost: true, immediateFrostLocationIDs: [locationKey])
     }
 
     /// Background refresh must not report completion while notification scheduling
@@ -74,6 +82,43 @@ enum WeatherNotificationScheduler {
         )
     }
 
+    /// Persist all successful background forecasts first, then reconcile the
+    /// complete registry once. This avoids repeating notification-center
+    /// snapshots and invalidating a completed global batch for every place.
+    static func refreshManyAndWait(updates: [ForecastUpdate]) async -> Int? {
+        guard !updates.isEmpty, !Task.isCancelled else { return nil }
+
+        var updatedLocationIDs = Set<String>()
+        for update in updates {
+            guard !Task.isCancelled,
+                  let locationID = storeForecast(
+                    place: update.place,
+                    latitude: update.latitude,
+                    longitude: update.longitude,
+                    hours: update.hours,
+                    currentTemperature: update.currentTemperature
+                  ) else { return nil }
+            updatedLocationIDs.insert(locationID)
+        }
+
+        guard !Task.isCancelled else { return nil }
+        let defaults = UserDefaults.standard
+        let globalToken = UUID().uuidString
+        defaults.set(globalToken, forKey: globalScheduleTokenKey)
+        guard let registryData = defaults.data(forKey: forecastRegistryKey),
+              let registry = try? JSONDecoder().decode([String: StoredForecast].self, from: registryData),
+              !registry.isEmpty else { return nil }
+
+        let completed = await reconcileGlobally(
+            registry: registry,
+            registrySnapshot: registryData,
+            globalToken: globalToken,
+            allowImmediateCurrentFrost: true,
+            immediateFrostLocationIDs: updatedLocationIDs
+        )
+        return completed ? updates.count : nil
+    }
+
     @discardableResult
     private static func storeForecast(place: String, latitude: Double, longitude: Double,
                                       hours: [HourForecast], currentTemperature: Int?) -> String? {
@@ -96,7 +141,7 @@ enum WeatherNotificationScheduler {
     }
 
     static func refreshFromStoredForecast() {
-        refreshFromStoredForecast(allowImmediateCurrentFrost: false, immediateFrostLocationID: nil)
+        refreshFromStoredForecast(allowImmediateCurrentFrost: false, immediateFrostLocationIDs: nil)
     }
 
     /// Reconcile persisted forecasts after a background fetch failure.
@@ -119,7 +164,7 @@ enum WeatherNotificationScheduler {
         )
     }
 
-    private static func refreshFromStoredForecast(allowImmediateCurrentFrost: Bool, immediateFrostLocationID: String?) {
+    private static func refreshFromStoredForecast(allowImmediateCurrentFrost: Bool, immediateFrostLocationIDs: Set<String>?) {
         let defaults = UserDefaults.standard
         // Every new batch invalidates any older batch before it can continue
         // after an asynchronous notification-center operation.
@@ -278,7 +323,7 @@ enum WeatherNotificationScheduler {
                 staleLocationIDs.insert(stored.locationID)
             }
             let liveTemperature = allowImmediateCurrentFrost &&
-                stored.locationID == immediateFrostLocationID && fresh ? stored.currentTemperature : nil
+                immediateFrostLocationIDs?.contains(stored.locationID) == true && fresh ? stored.currentTemperature : nil
             let requests = makeRequests(
                 place: stored.place,
                 hours: fresh ? stored.hours : [],
