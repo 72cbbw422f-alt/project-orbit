@@ -25,6 +25,16 @@ enum WeatherWatchRules {
         return (latitude, longitude)
     }
 
+    /// Validates the destination carried by a tapped weather notification before it is
+    /// persisted for cold-launch routing. The service validates coordinates again at use.
+    static func notificationRoute(fromUserInfo userInfo: [AnyHashable: Any]) -> (locationID: String, place: String)? {
+        guard let locationID = userInfo["locationID"] as? String,
+              coordinates(fromLocationID: locationID) != nil,
+              let place = userInfo["place"] as? String,
+              !place.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return (locationID, place)
+    }
+
     /// Stable forecast identity distinguishes the repeated local hour at the autumn clock change.
     static func forecastHourIdentifier(for date: Date) -> String {
         let formatter = DateFormatter()
