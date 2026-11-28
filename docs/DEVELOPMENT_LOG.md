@@ -1741,3 +1741,14 @@ completionHandler([.banner, .sound, .list])
 - **Tester/CI:** #1049 och #1050 misslyckades under kompileringen före XCTest; iOS-bygge och IPA-paketering hoppades över. Den nya typningsändringen är commit `3eb45565fb409123e578b6826b08304d3dd4d7c1`; CI-resultat inväntas.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt öppen som Draft mot `feature/wind-radar`. Ingen merge.
 - **Kvarstår:** verifiera att de sex anropen kompilerar, därefter XCTest, iOS Release-bygge och IPA. Fysisk iPhone-notisleverans är fortfarande ej verifierad.
+
+
+## 2026-11-28 – CI #1051/#1052 godkända och unsigned IPA publicerad
+
+- **CI #1051** på kodcommit `3eb45565fb409123e578b6826b08304d3dd4d7c1`: samtliga steg godkända, inklusive Xcode-projektgenerering, frosttester, iOS-enhetsbygge, IPA-paketering och artifact-uppladdning.
+- XCTest: **112 tester, 0 fel**. `WeatherNotificationBudgetTests`: 63 tester, 0 fel. `WeatherWatchRulesTests`: 14 tester, 0 fel. Övriga tester ingår i totalsumman.
+- Release-bygget rapporterade `BUILD SUCCEEDED`. IPA skapades som `VADER-unsigned.ipa` och laddades upp som GitHub Actions-artifact `Regnvakt-unsigned-IPA`, artifact-ID `15284478186`, storlek 4 986 079 byte. Artifactens giltighetstid går ut 2026-12-12 22:49 UTC. SHA-256 för artifact-arkivet: `fe2da106f9c041b7a6a28ab6518938c60a44cfeedec1780db398e2e409b5bd90`.
+- **CI #1052** på dokumentationscommit `57000d444699ea7d435e5b23908b1eca4e4cd68b`: samtliga bygg- och teststeg godkända.
+- **Viktigt:** IPA är osignerad. Den är byggverifierad och paketerad men inte signerad eller installerad på fysisk iPhone. Pushnotiser i bakgrund/avslutad app är därför ännu inte verifierade i verklig enhetstestning.
+- **Git:** gren `feature/frost-notification-audit`; PR #1 är fortsatt öppen som Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
+- **Kvarstår:** granska PR-diffen och basgrenens avsikt, därefter planera fysisk iPhone-verifiering av notisleverans, öppning via notis till rätt bevakad plats, deduplicering, borttagning av platser samt att SMHI-notiser lämnas orörda. Ingen funktion betraktas som produktionsverifierad enbart på grund av CI.
