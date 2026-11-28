@@ -233,7 +233,18 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        let registry = registryData.flatMap { try? JSONDecoder().decode([String: StoredForecast].self, from: $0) } ?? [:]
+        let registry: [String: StoredForecast]
+        if let registryData {
+            // An unreadable existing registry is not an empty registry. Stop
+            // before legacy fallback or orphan cleanup could remove valid alerts.
+            guard let decoded = try? JSONDecoder().decode(
+                [String: StoredForecast].self,
+                from: registryData
+            ) else { return }
+            registry = decoded
+        } else {
+            registry = [:]
+        }
 
         if !registry.isEmpty {
             Task {
