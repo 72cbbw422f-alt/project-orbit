@@ -12,6 +12,19 @@ enum WeatherWatchRules {
         return try? JSONDecoder().decode([String: Value].self, from: data)
     }
 
+    /// Parses the stable coordinate identifier stored in weather notification payloads.
+    /// Rejects malformed or out-of-range values so a tapped notification cannot route
+    /// the app to an unintended location.
+    static func coordinates(fromLocationID locationID: String) -> (latitude: Double, longitude: Double)? {
+        let components = locationID.split(separator: ",", omittingEmptySubsequences: false)
+        guard components.count == 2,
+              let latitude = Double(components[0]),
+              let longitude = Double(components[1]),
+              (-90.0...90.0).contains(latitude),
+              (-180.0...180.0).contains(longitude) else { return nil }
+        return (latitude, longitude)
+    }
+
     /// Stable forecast identity distinguishes the repeated local hour at the autumn clock change.
     static func forecastHourIdentifier(for date: Date) -> String {
         let formatter = DateFormatter()
