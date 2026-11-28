@@ -23,6 +23,14 @@ enum WeatherWatchRules {
         date.addingTimeInterval(notificationHorizonHours * 60 * 60)
     }
 
+    /// A stored forecast may generate new notification candidates for two hours.
+    /// Future-dated snapshots are rejected to avoid accepting a bad device clock/write.
+    static func isForecastFresh(savedAt: Date, now: Date, maximumAge: TimeInterval = 2 * 60 * 60) -> Bool {
+        guard maximumAge >= 0 else { return false }
+        let age = now.timeIntervalSince(savedAt)
+        return age >= 0 && age <= maximumAge
+    }
+
     /// A response may update a watch only if no later enable/disable action
     /// has replaced the generation captured when its request began.
     static func isCurrentMonitoringGeneration(expected: String?, current: String?) -> Bool {
