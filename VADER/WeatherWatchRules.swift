@@ -5,6 +5,13 @@ enum WeatherWatchRules {
     static let notificationHorizonHours: TimeInterval = 24
     static let windGustThreshold = 15.0
 
+    /// A missing registry is a valid empty state; malformed persisted data is not.
+    /// Returning nil for corrupt data lets callers fail closed without destructive cleanup.
+    static func decodeForecastRegistry<Value: Decodable>(_ data: Data?) -> [String: Value]? {
+        guard let data else { return [:] }
+        return try? JSONDecoder().decode([String: Value].self, from: data)
+    }
+
     /// Stable forecast identity distinguishes the repeated local hour at the autumn clock change.
     static func forecastHourIdentifier(for date: Date) -> String {
         let formatter = DateFormatter()
