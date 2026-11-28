@@ -27,6 +27,7 @@ enum WeatherNotificationScheduler {
 
     struct ForecastUpdate {
         let place: String
+        let placeID: UUID
         let latitude: Double
         let longitude: Double
         let hours: [HourForecast]
