@@ -117,9 +117,6 @@ enum WeatherNotificationScheduler {
         guard let data = try? JSONEncoder().encode(hours) else { return nil }
         let defaults = UserDefaults.standard
         let locationKey = String(format: "%.4f,%.4f", latitude, longitude)
-        defaults.set(locationKey, forKey: Self.locationKey)
-        defaults.set(data, forKey: forecastKey)
-        defaults.set(place, forKey: placeKey)
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
         var registry: [String: StoredForecast]
         if let existingRegistryData {
@@ -133,9 +130,14 @@ enum WeatherNotificationScheduler {
             registry = [:]
         }
         registry[locationKey] = StoredForecast(place: place, locationID: locationKey, hours: hours, currentTemperature: currentTemperature, savedAt: Date())
-        if let registryData = try? JSONEncoder().encode(registry) {
-            defaults.set(registryData, forKey: forecastRegistryKey)
-        }
+        guard let registryData = try? JSONEncoder().encode(registry) else { return nil }
+
+        // Commit only after the complete registry has been validated and encoded.
+        // This keeps the legacy cache and registry from diverging on a failed save.
+        defaults.set(locationKey, forKey: Self.locationKey)
+        defaults.set(data, forKey: forecastKey)
+        defaults.set(place, forKey: placeKey)
+        defaults.set(registryData, forKey: forecastRegistryKey)
         if let currentTemperature {
             defaults.set(currentTemperature, forKey: currentTemperatureKey)
             defaults.set(Date().timeIntervalSince1970, forKey: currentTemperatureUpdatedKey)
