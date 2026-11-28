@@ -118,6 +118,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         var failedCount = 0
         var skippedCount = 0
         var lastFailure = ""
+        var forecastUpdates: [WeatherNotificationScheduler.ForecastUpdate] = []
 
         for place in monitoredPlaces {
             let expectedGeneration = initialGenerationTokens[place.id.uuidString]
@@ -163,19 +164,13 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 // Use the latest persisted display name after the network
                 // suspension. A rename during the fetch must not restore an
                 // obsolete city label in the notification payload or registry.
-                let reconciliationCompleted = await WeatherNotificationScheduler.refreshAndWait(
+                forecastUpdates.append(WeatherNotificationScheduler.ForecastUpdate(
                     place: latestPlace.name,
                     latitude: latestPlace.latitude,
                     longitude: latestPlace.longitude,
                     hours: forecast.hours,
                     currentTemperature: forecast.current.temperature
-                )
-                if reconciliationCompleted {
-                    refreshedCount += 1
-                } else {
-                    skippedCount += 1
-                    if Task.isCancelled { break }
-                }
+                ))
             } catch {
                 // URLSession commonly throws CancellationError when iOS expires
                 // the BGAppRefresh task. Count that as skipped work, not as a
@@ -189,6 +184,16 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 // coordinates, or place name.
                 let nsError = error as NSError
                 lastFailure = "\(nsError.domain) (kod \(nsError.code))"
+            }
+        }
+
+        // All valid forecasts are persisted and reconciled as one batch.
+        // If cancellation occurs before reconciliation, do not report success.
+        if !forecastUpdates.isEmpty && !Task.isCancelled {
+            if let completedCount = await WeatherNotificationScheduler.refreshManyAndWait(updates: forecastUpdates) {
+                refreshedCount = completedCount
+            } else {
+                skippedCount += forecastUpdates.count
             }
         }
 
