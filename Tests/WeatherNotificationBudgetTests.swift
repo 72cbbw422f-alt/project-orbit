@@ -24,6 +24,35 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         XCTAssertEqual(WeatherWatchRules.notificationForecastHorizon(from: now), now.addingTimeInterval(24 * 60 * 60))
     }
 
+    func testForecastFreshnessAcceptsSnapshotAtTwoHourBoundary() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(WeatherWatchRules.isForecastFresh(
+            savedAt: now.addingTimeInterval(-2 * 60 * 60),
+            now: now
+        ))
+    }
+
+    func testForecastFreshnessRejectsSnapshotOlderThanTwoHoursByOneSecond() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(WeatherWatchRules.isForecastFresh(
+            savedAt: now.addingTimeInterval(-(2 * 60 * 60 + 1)),
+            now: now
+        ))
+    }
+
+    func testForecastFreshnessRejectsFutureSnapshotAndNegativeMaximumAge() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(WeatherWatchRules.isForecastFresh(
+            savedAt: now.addingTimeInterval(1),
+            now: now
+        ))
+        XCTAssertFalse(WeatherWatchRules.isForecastFresh(
+            savedAt: now,
+            now: now,
+            maximumAge: -1
+        ))
+    }
+
     func testMonitoringGenerationAcceptsUnchangedGenerationIncludingLegacyNil() {
         XCTAssertTrue(WeatherWatchRules.isCurrentMonitoringGeneration(expected: "generation-a", current: "generation-a"))
         XCTAssertTrue(WeatherWatchRules.isCurrentMonitoringGeneration(expected: nil, current: nil))
