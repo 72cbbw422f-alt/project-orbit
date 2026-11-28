@@ -1141,3 +1141,32 @@
 - Legacy-kompatibilitetsfix: `c6700d3842b5841cdeb10a7673442c6a00d43d2a`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-11-28 – knyt bakgrundsprognoser till stabilt plats-ID
+
+### Fynd
+- Den sista batchvalideringen identifierade sparade platser via koordinater. Det fungerade normalt, men platsens UUID är den faktiska identiteten i bevakningslistan och ska vara auktoritativ även om flera sparade poster skulle dela avrundad koordinatnyckel.
+- En ort kunde också byta visningsnamn efter nätverkshämtningen men före batchens slutvalidering. Den tidigare kontrollen avvisade då en i övrigt giltig prognos i stället för att använda det senaste namnet.
+
+### Ändring
+- ForecastUpdate bär nu med sig det stabila SavedWeatherPlace.id.
+- Slutvalideringen kontrollerar exakt UUID, aktiv bevakningsstatus, oförändrade koordinater och samma generations-token.
+- Batchen använder det senast sparade ortnamnet när den bygger den validerade uppdateringen.
+- Detta tar bort koordinatbaserad identitetsgissning från den sista kontrollen och undviker att en ren namnändring i sista ögonblicket kastar bort en giltig prognos.
+
+### Filer
+- VADER/WeatherNotificationScheduler.swift
+- VADER/WeatherService.swift
+- DEVELOPMENT_LOG.md
+
+### Verifiering
+- Kodändringarna är committade på feature/frost-notification-audit.
+- GitHub Actions med XCTest, iOS Release-bygge och IPA-paketering ska verifiera den nya HEAD-versionen.
+- Ingen fysisk iPhone-verifiering har utförts; snabb växling av vädervakter och verklig bakgrundsleverans återstår på enhet.
+
+### Git
+- Scheduler: 85d43a5074f936116c3a30eec9bf9343933d2fa9
+- Bakgrundsvalidering: 95d52b618ec13445df152109cede496a6999514b
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
