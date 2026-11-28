@@ -1309,3 +1309,37 @@
 - Kodcommit: `cc85dcc9e306b35c45f73ac2727d145c9ab106cd`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-11-28 — verifiera och enhetstesta fail-closed registeravkodning
+
+### Verifiering av föregående kodcommit
+- Workflow #1043 kördes om efter ett tillfälligt nätverksfel vid hämtning av MapLibre XCFramework.
+- Omkörningen lyckades: 109 XCTest passerade utan fel, iOS Release-bygget lyckades, Info.plist validerades och en osignerad IPA laddades upp.
+- Artefakten byggdes från kodcommit `cc85dcc9e306b35c45f73ac2727d145c9ab106cd`; efterföljande dokumentationscommit var separat.
+
+### Ändring
+- Flyttade avkodningen av det sparade prognosregistret till den rena regelfunktionen `WeatherWatchRules.decodeForecastRegistry`.
+- Saknad data ger ett tomt register för nya installationer/migrering.
+- Befintlig men korrupt data ger nil, så anroparen kan avbryta utan att skriva över register eller rensa notiser.
+- Använder samma decoder i foreground-reconciliation, enskild prognossparning, batchsparning och bakgrundsreconciliation.
+- Lade till tre XCTest för saknat register, giltigt register och korrupt register.
+
+### Filer
+- `VADER/WeatherWatchRules.swift`
+- `VADER/WeatherNotificationScheduler.swift`
+- `Tests/WeatherNotificationBudgetTests.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Föregående kodcommit `cc85dcc9e306b35c45f73ac2727d145c9ab106cd` passerade workflow #1043: 109 XCTest, Release-bygge, Info.plist-kontroll och unsigned IPA.
+- Den nya decoder- och teständringen kräver en ny CI-körning; inget testresultat för dessa nya ändringar påstås ännu.
+- Fysisk iPhone-verifiering av notisleverans, kallstartsrouting och snabba av/på-växlingar återstår.
+- Ingen ny IPA för decoder-ändringen finns ännu.
+
+### Git
+- Decoder: `6135caabe9c3a80bf847cba30ca262f70a22828c`
+- Scheduler: `39cda5eb8241ddc9eeed83dd375a43e037f1b9a0`, `49c4a2631d36718b8ae4f932990910c61a1c88b2`
+- Tester: `50ffd4e4de3aa2ba01af21dbcf713988d0f735f6`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
