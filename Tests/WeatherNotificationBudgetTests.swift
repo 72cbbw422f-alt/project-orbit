@@ -85,7 +85,7 @@ final class WeatherNotificationBudgetTests: XCTestCase {
             "locationID": "91,17.1058", "place": "Hudiksvall"
         ]))
         XCTAssertNil(WeatherWatchRules.notificationRoute(fromUserInfo: [
-            "locationID": "61.7275,17.1058", "place": "  \\n"
+            "locationID": "61.7275,17.1058", "place": "   "
         ]))
     }
 
