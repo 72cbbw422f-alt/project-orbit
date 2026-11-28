@@ -68,6 +68,27 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         XCTAssertNil(WeatherWatchRules.coordinates(fromLocationID: "61.7275,inf"))
     }
 
+    func testNotificationRouteAcceptsValidLocationAndPlacePayload() {
+        let route = WeatherWatchRules.notificationRoute(fromUserInfo: [
+            "watch": "rain",
+            "locationID": "61.7275,17.1058",
+            "place": "Hudiksvall"
+        ])
+        XCTAssertEqual(route?.locationID, "61.7275,17.1058")
+        XCTAssertEqual(route?.place, "Hudiksvall")
+    }
+
+    func testNotificationRouteRejectsMissingOrInvalidDestinationFields() {
+        XCTAssertNil(WeatherWatchRules.notificationRoute(fromUserInfo: ["place": "Hudiksvall"]))
+        XCTAssertNil(WeatherWatchRules.notificationRoute(fromUserInfo: ["locationID": "61.7275,17.1058"]))
+        XCTAssertNil(WeatherWatchRules.notificationRoute(fromUserInfo: [
+            "locationID": "91,17.1058", "place": "Hudiksvall"
+        ]))
+        XCTAssertNil(WeatherWatchRules.notificationRoute(fromUserInfo: [
+            "locationID": "61.7275,17.1058", "place": "  \\n"
+        ]))
+    }
+
     func testNotificationHorizonCoversTwentyFourHoursWithoutChangingDashboardHorizon() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(WeatherWatchRules.forecastHorizon(from: now), now.addingTimeInterval(8 * 60 * 60))
