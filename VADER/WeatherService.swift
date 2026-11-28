@@ -326,16 +326,11 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func openWeatherPlaceFromNotification(locationID: String, placeName: String) {
-        let coordinates = locationID.split(separator: ",")
-        guard coordinates.count == 2,
-              let latitude = Double(coordinates[0]),
-              let longitude = Double(coordinates[1]),
-              (-90.0...90.0).contains(latitude),
-              (-180.0...180.0).contains(longitude) else { return }
+        guard let coordinates = WeatherWatchRules.coordinates(fromLocationID: locationID) else { return }
 
         prefersExplicitPlaceSelection = true
         lastFetch = nil
-        loadWeather(latitude: latitude, longitude: longitude, placeName: placeName)
+        loadWeather(latitude: coordinates.latitude, longitude: coordinates.longitude, placeName: placeName)
     }
 
     func savePlace(_ place: PlaceSearchResult) {
