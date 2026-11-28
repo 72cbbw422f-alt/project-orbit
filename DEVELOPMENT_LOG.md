@@ -1110,3 +1110,34 @@
 - Kodcommit: `1b81b4b680a06a336f767eae2cf362d64cae6edd`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-11-28 – slutvalidera bevakade platser före batchskrivning
+
+### Fynd
+- Bakgrundsloopen validerade varje prognos efter respektive nätverksanrop, men kunde fortsätta hämta andra orter innan hela batchen skrevs.
+- En tidigare godkänd ort kunde därför hinna stängas av, tas bort, byta namn eller få ändrade koordinater medan en senare ort fortfarande hämtades.
+
+### Ändring
+- Bakgrundsuppdateringen slutvaliderar nu hela den insamlade batchen mot senast sparade bevaknings-ID:n, platser och generationstoken precis före persistens.
+- Prognoser för inaktiva, borttagna, omdöpta eller koordinatändrade platser filtreras bort och räknas som överhoppade.
+- Den batchskrivande scheduler-metoden är MainActor-isolerad. Det gör att UI-ändringar av vädervakterna inte kan interfolieras mitt i den synkrona slutvaliderings-/skrivningsfasen när den anropas från bakgrundsflödet.
+- Jämförelsen bevarar äldre installationer där generationstoken ännu saknas (nil jämförs med nil); ett nytt token efter av/på avvisar däremot den gamla prognosen.
+
+### Filer
+- `VADER/WeatherService.swift`
+- `VADER/WeatherNotificationScheduler.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Ändringen är committad på `feature/frost-notification-audit`.
+- Ny CI krävs för XCTest, iOS Release-bygge och IPA-paketering.
+- Den föregående registeroptimeringen passerade workflow #1026 och dokumentationscommitten #1027.
+- Fysisk iPhone-verifiering av snabb av/på, borttagning och namn-/koordinatändring återstår.
+
+### Git
+- Service commit: `e55159a848ff45f260e0eeabc4f200665f20519b`
+- Scheduler commit: `0cae822802610e8900128489f53b232d68f1058c`
+- Legacy-kompatibilitetsfix: `c6700d3842b5841cdeb10a7673442c6a00d43d2a`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
