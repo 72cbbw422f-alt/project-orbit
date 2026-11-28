@@ -85,6 +85,7 @@ enum WeatherNotificationScheduler {
     /// Persist all successful background forecasts first, then reconcile the
     /// complete registry once. This avoids repeating notification-center
     /// snapshots and invalidating a completed global batch for every place.
+    @MainActor
     static func refreshManyAndWait(updates: [ForecastUpdate]) async -> Int? {
         guard !updates.isEmpty, !Task.isCancelled else { return nil }
 
