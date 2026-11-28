@@ -72,7 +72,7 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData),
+        guard let registry = WeatherWatchRules.decodeForecastRegistry<StoredForecast>(registryData),
               !registry.isEmpty else { return false }
         return await reconcileGlobally(
             registry: registry,
@@ -98,7 +98,7 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData),
+        guard let registry = WeatherWatchRules.decodeForecastRegistry<StoredForecast>(registryData),
               !registry.isEmpty else { return nil }
 
         let completed = await reconcileGlobally(
@@ -118,7 +118,7 @@ enum WeatherNotificationScheduler {
         let defaults = UserDefaults.standard
         let locationKey = String(format: "%.4f,%.4f", latitude, longitude)
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
-        guard var registry = WeatherWatchRules.decodeForecastRegistry(existingRegistryData) else {
+        guard var registry = WeatherWatchRules.decodeForecastRegistry<StoredForecast>(existingRegistryData) else {
             // Corrupt persisted state must never be treated as an empty registry.
             return nil
         }
@@ -153,7 +153,7 @@ enum WeatherNotificationScheduler {
 
         let defaults = UserDefaults.standard
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
-        guard var registry = WeatherWatchRules.decodeForecastRegistry(existingRegistryData) else {
+        guard var registry = WeatherWatchRules.decodeForecastRegistry<StoredForecast>(existingRegistryData) else {
             // Fail closed rather than overwriting a malformed multi-place registry.
             return nil
         }
@@ -199,7 +199,7 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData),
+        guard let registry = WeatherWatchRules.decodeForecastRegistry<StoredForecast>(registryData),
               !registry.isEmpty else { return false }
         return await reconcileGlobally(
             registry: registry,
@@ -219,7 +219,7 @@ enum WeatherNotificationScheduler {
         let registryData = defaults.data(forKey: forecastRegistryKey)
         // Missing data means a new/migrating installation; corrupt data must stop
         // before legacy fallback or orphan cleanup can remove valid alerts.
-        guard let registry = WeatherWatchRules.decodeForecastRegistry(registryData) else { return }
+        guard let registry = WeatherWatchRules.decodeForecastRegistry<StoredForecast>(registryData) else { return }
 
         if !registry.isEmpty {
             Task {
