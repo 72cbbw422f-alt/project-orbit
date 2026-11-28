@@ -1,3 +1,29 @@
+## 2026-11-28 – atomär uppdatering av äldre prognoscache
+
+### Fynd
+- Efter fail-closed-kontrollen i `storeForecast` skrevs äldre enplats-cachefält fortfarande innan registret hade avkodats och kodats om.
+- Vid skadat register avbröts visserligen registret, men äldre cachefält kunde redan ha ändrats. Det gav ett onödigt delvis sparat tillstånd.
+
+### Ändring
+- Flyttade alla skrivningar av legacy-cachefält till efter att befintligt register har validerats och hela det uppdaterade registret har kodats.
+- Om registervalidering eller kodning misslyckas görs nu inga skrivningar alls i denna sparväg.
+
+### Filer
+- `VADER/WeatherNotificationScheduler.swift`
+- `DEVELOPMENT_LOG.md`
+
+### Verifiering
+- Kodändringen är committad på `feature/frost-notification-audit`.
+- CI-körning #1039 på föregående kodfix är påbörjad; denna senare ändring kräver en egen verifiering.
+- XCTest, Release-bygge och IPA-paketering är ännu inte verifierade för denna ändring.
+
+### Git
+- Atomär sparning: `462630ac7c496c1cd967979f6182a9d9748cb96b`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
+
+---
+
 ## 2026-11-28 – korrigera optional-hantering i slutvalidering av prognosbatch
 
 ### Fynd
