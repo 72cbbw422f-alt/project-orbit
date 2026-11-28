@@ -167,6 +167,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 // obsolete city label in the notification payload or registry.
                 forecastUpdates.append(WeatherNotificationScheduler.ForecastUpdate(
                     place: latestPlace.name,
+                    placeID: latestPlace.id,
                     latitude: latestPlace.latitude,
                     longitude: latestPlace.longitude,
                     hours: forecast.hours,
@@ -200,24 +201,28 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             from: defaults.data(forKey: "Regnvakt.savedPlaces.v1") ?? Data()
         )) ?? []
         let finalGenerations = defaults.dictionary(forKey: monitoringGenerationKey) as? [String: String] ?? [:]
-        let validatedUpdates = forecastUpdates.filter { update in
-            guard let activePlace = finalPlaces.first(where: {
-                abs($0.latitude - update.latitude) < 0.000001 &&
-                abs($0.longitude - update.longitude) < 0.000001
-            }) else { return false }
-            // Resolve by stable saved-place ID through the generation snapshot:
-            // a disabled/re-enabled place receives a new token and is rejected.
-            let expectedID = monitoredPlaces.first(where: {
-                abs($0.latitude - update.latitude) < 0.000001 &&
-                abs($0.longitude - update.longitude) < 0.000001
-            })?.id
-            guard let expectedID,
-                  finalIDs.contains(expectedID),
+        let validatedUpdates = forecastUpdates.compactMap { update -> WeatherNotificationScheduler.ForecastUpdate? in
+            // Use the saved-place UUID, not rounded coordinates, as identity.
+            // Two saved places can refer to the same rounded coordinate key, and
+            // only the exact monitored record may authorize this network response.
+            guard finalIDs.contains(update.placeID),
+                  let activePlace = finalPlaces.first(where: { $0.id == update.placeID }),
+                  abs(activePlace.latitude - update.latitude) < 0.000001,
+                  abs(activePlace.longitude - update.longitude) < 0.000001,
                   WeatherWatchRules.isCurrentMonitoringGeneration(
-                      expected: initialGenerationTokens[expectedID.uuidString],
-                      current: finalGenerations[expectedID.uuidString]
-                  ) else { return false }
-            return activePlace.name == update.place
+                      expected: initialGenerationTokens[update.placeID.uuidString],
+                      current: finalGenerations[update.placeID.uuidString]
+                  ) else { return nil }
+
+            // Carry forward the latest display name if it changed after fetch.
+            return WeatherNotificationScheduler.ForecastUpdate(
+                place: activePlace.name,
+                placeID: update.placeID,
+                latitude: activePlace.latitude,
+                longitude: activePlace.longitude,
+                hours: update.hours,
+                currentTemperature: update.currentTemperature
+            )
         }
         skippedCount += forecastUpdates.count - validatedUpdates.count
 
