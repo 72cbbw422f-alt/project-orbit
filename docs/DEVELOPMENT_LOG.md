@@ -1754,13 +1754,14 @@ completionHandler([.banner, .sound, .list])
 - **Kvarstår:** granska PR-diffen och basgrenens avsikt, därefter planera fysisk iPhone-verifiering av notisleverans, öppning via notis till rätt bevakad plats, deduplicering, borttagning av platser samt att SMHI-notiser lämnas orörda. Ingen funktion betraktas som produktionsverifierad enbart på grund av CI.
 
 
-## 2026-11-28 – Säkerställ koordinatroutning från vädernotiser
 
-- Granskning bekräftade att notissvar redan sparar `locationID` och ortsnamn före publicering av routningshändelsen, vilket skyddar kallstart när SwiftUI ännu inte prenumererar. `ContentView` konsumerar routen och `WeatherService` öppnar vädret för notisens koordinater.
-- Koordinatparsningen har flyttats till den rena funktionen `WeatherWatchRules.coordinates(fromLocationID:)`. Den kräver exakt två numeriska komponenter och giltiga latitud-/longitudintervall; ogiltiga och icke-finita värden avvisas.
-- `WeatherService.openWeatherPlaceFromNotification` använder nu den validerade parsern.
-- Fyra XCTest-fall har lagts till: korrekt parsning, fel antal/komponenter, koordinater utanför jordens intervall samt NaN/inf.
-- **Berörda filer:** `VADER/WeatherWatchRules.swift`, `VADER/WeatherService.swift`, `Tests/WeatherNotificationBudgetTests.swift`.
-- **Git:** `feature/frost-notification-audit`; parsercommit `023378018b3ef4bb45c35a40712612059446c1b6`, servicecommit `a18d1a9e830613ad02cbc9689e5a5abaee6a98e6`, testcommit `2510d383a8f6469c00ec47b6ab483f17954c3e32`.
-- **Verifiering:** tidigare bascommit #1051/#1052 passerade med 112 XCTest och Release/IPA. De nya ändringarna väntar på egna CI-körningar (#1053–#1055); de fyra nya testerna är ännu inte verifierade av CI. Ingen fysisk iPhone-testning.
-- **Kvarstår:** invänta CI för den nya routningsvalideringen, granska eventuella fel och därefter testa notisklick från bakgrund/kallstart på fysisk iPhone. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
+
+## 2026-11-28 – CI-verifiering av notisroutning och IPA
+
+- **CI #1055** (run `46198889427`) på kodcommit `2510d383a8f6469c00ec47b6ab483f17954c3e32` slutfördes med `success`. Alla steg passerade: Xcode-projektgenerering, frost-/notistester, iOS-enhetsbygge, paketering av osignerad IPA och artifact-uppladdning.
+- De fyra nya koordinatparser-testerna ingår i denna körning. Teststeget är grönt; CI-jobbet rapporterar inte i det sammanfattade stegsvaret något separat totalantal för XCTest.
+- Artifact `Regnvakt-unsigned-IPA`, ID `15285288528`, skapades från exakt kodcommit `2510d383a8f6469c00ec47b6ab483f17954c3e32`. Arkivstorlek 4 985 938 byte; SHA-256 `f59e7040ba94fb7e3120ee66b3e1ccf6d933101ef567e61df4f8d04571e49a85`. Giltigt till 2026-12-12 23:11 UTC.
+- Artifacten har hämtats och kontrollerats: ZIP innehåller `VADER-unsigned.ipa`; IPA-arkivet innehåller `Payload/Regnvakt.app`. Bundle ID `app.walnut8211.vadra`, version `1.0.1055`, build `1055.1`. Ingen `embedded.mobileprovision` eller kodsignatur finns; IPA är avsiktligt osignerad.
+- **CI #1056** (run `46198916621`) på dokumentationscommit `d71a315c72e16ff7cc8d51b71278c08076db1d6b` slutfördes också med `success`, inklusive XCTest, iOS-bygge, IPA-paketering och artifact-uppladdning.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
+- **Kvarstår:** fysisk iPhone-testning av notisleverans när appen ligger i bakgrunden/är avslutad samt notisklick och kallstart till rätt plats. CI bekräftar inte APNs-/iOS-bakgrundsleverans. IPA måste signeras/provisioneras med en kompatibel metod innan installation. Kontrollera även att borttagna platser och SMHI-notiser påverkas korrekt i verklig användning.
