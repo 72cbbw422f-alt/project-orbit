@@ -272,8 +272,7 @@ enum WeatherNotificationScheduler {
         var staleLocationIDs = Set<String>()
         for stored in registry.values.sorted(by: { $0.locationID < $1.locationID }) {
             guard isCurrentBatch() else { return false }
-            let age = Date().timeIntervalSince(stored.savedAt)
-            let fresh = age >= 0 && age <= 2 * 60 * 60
+            let fresh = WeatherWatchRules.isForecastFresh(savedAt: stored.savedAt, now: Date())
             if fresh { freshForecastCount += 1 } else {
                 staleForecastCount += 1
                 staleLocationIDs.insert(stored.locationID)
