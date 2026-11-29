@@ -1792,3 +1792,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** CI #1060 godkände XCTest och Release-build. Ingen fysisk iPhone-testning. Ingen verifiering av verklig notisleverans, kallstartsroutning, eller notiscenterbeteende har utförts.
 - **Git:** `feature/frost-notification-audit`; kodcommit `de4a1d8`; verifieringsrapport commit `561aa195`; denna loggpost committas separat. PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
 - **Kvarstår:** signera/provisionera IPA med kompatibel metod och testa på fysisk iPhone: bakgrund/avslutad app, notisklick till rätt ort, kallstart, deduplicering, borttagna platser och att SMHI-notiser lämnas orörda.
+
+
+## 2026-11-29 – Manuell iPhone-testplan för notiskedjan
+
+- Fortsatt granskning av bakgrunds- och kallstartsflödet. Inga ytterligare verifierade kodfel identifierades i denna granskningsomgång.
+- Lade till `docs/NOTIFICATION_DEVICE_TEST_PLAN.md` med 12 konkreta testfall: förgrund, bakgrund, tvångsavslut, rätt plats från notis, kallstart, upprepade klick, deduplicering, avstängd vakt, borttagen plats, SMHI-isolering, nekad behörighet och BGAppRefresh-diagnostik.
+- Planen skiljer uttryckligen leverans av redan schemalagda lokala notiser från best-effort-bakgrundshämtning. Den beskriver också vad CI kan respektive inte kan bevisa.
+- **Berörda filer:** `docs/NOTIFICATION_DEVICE_TEST_PLAN.md` (ny), `docs/DEVELOPMENT_LOG.md`.
+- **Commit:** testplan `662753a97b57ca0a1a7d2a9999fd37f419dbad73`; utvecklingsloggen uppdateras i separat commit.
+- **Tester:** dokumentationsgranskning mot befintlig implementation; inga kodtester kördes eftersom ingen produktionskod ändrades. Fysisk iPhone-testning är ännu inte genomförd.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge.
+- **Kvarstår:** signerad installation och genomförande av testmatrisen. CI #1060:s osignerade IPA är inte direkt installerbar utan kompatibel signering/provisionering.
