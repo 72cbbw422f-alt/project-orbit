@@ -629,7 +629,14 @@ enum WeatherNotificationScheduler {
             // A place can be added while this asynchronous legacy cleanup is
             // waiting for iOS. Never apply the old prefix snapshot to a newer
             // registry, or its newly scheduled notifications could be deleted.
-            guard defaults.data(forKey: forecastRegistryKey) == registrySnapshot else { return }
+            guard defaults.data(forKey: forecastRegistryKey) == registrySnapshot else {
+                // The old prefix snapshot is no longer safe to apply. Re-arm
+                // migration and retry against the latest registry; otherwise
+                // the one-shot flag would strand legacy requests indefinitely.
+                defaults.set(false, forKey: key)
+                clearLegacyWeatherNotificationsOnce()
+                return
+            }
             let ids = requests.map(\.identifier).filter { identifier in
                 identifier.hasPrefix(prefix) &&
                     !validPlacePrefixes.contains(where: { identifier.hasPrefix($0) })
