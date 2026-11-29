@@ -2033,3 +2033,14 @@ completionHandler([.banner, .sound, .list])
 - **Ingen appkod ändrades i denna granskningsomgång.** Ingen lokal Xcode-kompilering eller fysisk iPhone-testning har utförts.
 - **Nästa steg:** verifiera `MLNTileOperation`-värdena i exakt MapLibre 6.31.x-resolverad SDK och implementera därefter källspecifik tile-feldetektering. Vid fel ska föregående fungerande radarframe behållas; basemap-/moln-/nederbördstiles får inte felaktigt markera radarkällan som misslyckad.
 - Branch `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad. Ingen ny IPA ska betraktas som testklar innan CI slutförts och signerad enhetstestning är möjlig.
+
+
+## 2026-11-30 – MapLibre 6.31 tile-callback API verifierad
+
+- Hämtade `platform/darwin/src/MLNTileOperation.h` från MapLibre Native-taggen `ios-v6.31.0`. Enum-värdena omfattar `RequestedFromCache`, `RequestedFromNetwork`, `LoadFromNetwork`, `LoadFromCache`, `StartParse`, `EndParse`, `Error`, `Cancelled` och `NullOp`. Swift-importerat felvärde används som `.error`.
+- Samma tagg har `MLNMapViewDelegate.tileDidTriggerAction(_:x:y:z:wrap:overscaledZ:sourceID:)`; callbacken innehåller alltså den tile-källa som rapporterar felet. Metoden är markerad som inte trådsäker i SDK-headern. Eventuell implementation måste därför vara lättviktig och synkronisera state säkert innan UI-/MapLibre-stil ändras.
+- MapLibre beskriver `mapViewDidBecomeIdle` som att alla för tillfället begärda tiles har laddats och övergångar avslutats. Detta innebär inte att varje tile lyckades; tile-fel rapporteras separat via `.error`.
+- Viktig begränsning: callbacken är en global kart-delegate-händelse, även om den innehåller `sourceID`. Det finns ingen verifierad per-source "alla tiles klara"-callback. Därför kan vi använda den för att känna igen fel på Regnvakts radar-source, men inte för att bevisa att en viss radarkälla är helt laddad enbart genom att vänta på `sourceDidChange`.
+- **Teknisk riktning:** koppla fel till det unika radar-source-ID:t och den aktuella frame-generationen. Vid fel på den inkommande aktiva radarkällan ska den tidigare fungerande källan inte pensioneras. Fel från baskartan eller moln-/prognoslagren ska ignoreras av radarens fallbacklogik. En kort felhistorik per source/generation och explicit hantering av callbackens trådkontext krävs.
+- **Ändringar:** endast dokumentation i denna arbetsomgång; ingen appkod ändrad. MapLibre API verifierad mot taggen `ios-v6.31.0`; Regnvakts faktiska CI-resolverade package revision är ännu inte tillgänglig i repot (XcodeGen-genererat projekt, ingen incheckad `Package.resolved` på de kontrollerade sökvägarna).
+- CI #1095 (run `46324673254`) var fortfarande `in_progress` vid senaste statuskontroll; XCTest-steget körde och device build/IPA-paketering väntade. Inget slutresultat ännu.
