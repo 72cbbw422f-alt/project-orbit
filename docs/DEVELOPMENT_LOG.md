@@ -1777,3 +1777,18 @@ completionHandler([.banner, .sound, .list])
 - **Commits:** regel/helper `bb12a7b64a9401d0aefead5a6b9f0e1af40d8b39`; delegate `f9385d6b2715480c5fcd33ed467c313da60d79bb`; test `d0a4801aeff1150f5cb5ac02b37516a197f3d7e9` och korrigerat blankstegstest `de4a1d8ca923650c8ff8e6eaf6cdcbb905369a5d`.
 - **Tester/CI:** XCTest är tillagda men ännu inte körda i CI. Ingen lokal Xcode-miljö eller fysisk iPhone-testning.
 - **Kvarstår:** invänta CI för den nya payloadvalideringen; därefter fortsätta verifiera verkligt notisklick och leverans på iPhone. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
+
+
+## 2026-11-29 – CI #1060 godkänd och IPA verifierad
+
+- **CI #1060** (run `46201479708`) slutfördes med `success` på kodcommit `de4a1d8ca923650c8ff8e6eaf6cdcbb905369a5d`.
+- Samtliga steg passerade: XcodeGen, appikon, projektgenerering, simulatorval, frost-/notis-XCTest, iOS device Release-build, IPA-paketering och artifact-uppladdning.
+- Artifact `Regnvakt-unsigned-IPA`, ID `15286086703`, storlek 4 985 441 byte, SHA-256 `3e23f3c8ffab91b12b011330e82c33417b9180e0418e430cf4c58dcfcfe857c1`. Giltig till 2026-12-12 23:40:22 UTC.
+- Artifacten hämtades och verifierades. ZIP innehåller `VADER-unsigned.ipa`; IPA innehåller `Payload/Regnvakt.app`. IPA SHA-256: `0a9f66a6f12f774046ca2559568b6ce58b4a78c84a96443976a628bc8d8cc438`.
+- Metadata: bundle ID `app.walnut8211.vadra`, version `1.0.1060`, build `1060.1`. Ingen `embedded.mobileprovision` eller `_CodeSignature` finns; artefakten är avsiktligt osignerad.
+- Separat verifieringsrapport finns i `docs/CI-1060-VERIFICATION.md` (commit `561aa1952af271548b468764beaee488e2916500`).
+- **Berörda filer i kodändringen:** `VADER/WeatherWatchRules.swift`, `VADER/VADERApp.swift`, `Tests/WeatherNotificationBudgetTests.swift`. Denna loggpost ändrar endast dokumentation.
+- **Fortsatt kodgranskning:** följde den globala avstämningen i `WeatherNotificationScheduler.reconcileGlobally`, bakgrundshämtningen i `WeatherService.refreshMonitoredForecastsInBackground` och BGAppRefresh-registreringen i `VADERApp.swift`. Kodflödet bekräftar att bakgrundsuppgiften är begränsad till vanliga bevakade prognoser och att iOS styr när den körs. Det är fortfarande best-effort och kan inte garantera körning efter tvångsavslut.
+- **Tester:** CI #1060 godkände XCTest och Release-build. Ingen fysisk iPhone-testning. Ingen verifiering av verklig notisleverans, kallstartsroutning, eller notiscenterbeteende har utförts.
+- **Git:** `feature/frost-notification-audit`; kodcommit `de4a1d8`; verifieringsrapport commit `561aa195`; denna loggpost committas separat. PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
+- **Kvarstår:** signera/provisionera IPA med kompatibel metod och testa på fysisk iPhone: bakgrund/avslutad app, notisklick till rätt ort, kallstart, deduplicering, borttagna platser och att SMHI-notiser lämnas orörda.
