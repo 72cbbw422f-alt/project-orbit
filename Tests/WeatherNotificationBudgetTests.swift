@@ -994,4 +994,18 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         ]))
     }
 
+
+    func testLateNotificationAddRecoveryRemovesRequestWhenGenerationIsStillCurrent() {
+        XCTAssertEqual(
+            WeatherWatchRules.lateNotificationAddRecovery(sameGeneration: true),
+            .removeLateRequest
+        )
+    }
+
+    func testLateNotificationAddRecoveryReconcilesWhenNewerGenerationExists() {
+        XCTAssertEqual(
+            WeatherWatchRules.lateNotificationAddRecovery(sameGeneration: false),
+            .reconcileCurrentRegistry
+        )
+    }
 }
