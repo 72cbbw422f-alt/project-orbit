@@ -1840,3 +1840,15 @@ completionHandler([.banner, .sound, .list])
 - **Verifiering:** CI bekräftar att XCTest-steget, Release-bygget och IPA-paketeringen passerar. Artifacten är avsiktligt osignerad; fysisk installation och notisleverans är inte verifierade. Inga påståenden görs om verkligt beteende på iPhone.
 - **Git:** gren `feature/frost-notification-audit`; kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`; denna dokumentationspost committas separat. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
 - **Kvarstår:** granska retry-villkoret för att säkerställa att det bara kan upprepas vid verklig registerändring och inte skapa en tät återförsöksloop. Därefter fortsätter fysisk iPhone-testning enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md` när signerad installation finns.
+
+
+## 2026-11-29 – Granskning av SMHI-notisernas ägarskap
+
+- Granskade SMHI-notisflödet i `VADER/NotificationInboxView.swift`, väderplatsflödet i `VADER/WeatherService.swift`, inställningarna i `VADER/NotificationSettingsView.swift` och presentationen i `VADER/VADERApp.swift`.
+- SMHI använder separat identifieringsprefix (`smhi.`) och separat epoch/generationsskydd. SMHI-rensning filtrerar endast `smhi.`; vanlig väderprognosrensning filtrerar `regnvakt.weather.`. Den globala väderavstämningen räknar SMHI-pending separat och tar inte bort dem.
+- SMHI-uppdateringen tar bort inaktuella SMHI-pending-ID:n utifrån aktuell aktiv varningsmängd. Den tar inte bort levererade notiser i den automatiska avstämningen. Användarens uttryckliga rensning av levererade notiser i inkorgen är en separat UI-åtgärd.
+- Inställningen för samtliga aviseringar stänger uttryckligen av båda systemen; enskilda SMHI-inställningen rensar endast SMHI. Detta är avsiktligt och inte en oavsiktlig kollision mellan notisägare.
+- **Berörda filer:** ingen produktionskod ändrad; granskningen dokumenteras i `docs/DEVELOPMENT_LOG.md`.
+- **Tester:** statisk källkodsgranskning. Inga nya tester eller CI-körningar eftersom ingen kod ändrades. CI #1067 är godkänd för föregående kodcommit. Fysisk iPhone-verifiering saknas.
+- **Git:** gren `feature/frost-notification-audit`; dokumentationscommit skapas separat efter kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`. PR #1 fortsatt Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** signerad installation och testmatrisen på fysisk iPhone. Fortsatt granskning bör fokusera på faktisk leverans och kallstartsroute; SMHI-/vädervaktsägarskapet visar ingen identifierad raderingskollision i granskade flöden.
