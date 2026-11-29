@@ -1829,3 +1829,14 @@ completionHandler([.banner, .sound, .list])
 - **Övrigt:** CI #1066, som utlöstes av föregående dokumentationscommit, stod i kö vid senaste kontrollen. Den verifierar inte denna kodcommit; en ny körning för aktuell kod krävs.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
 - **Kvarstår:** verifiera kompilering, XCTest, Release-bygge och IPA i CI. Därefter krävs fysisk enhetstestning av migrering och borttagning/återläggning.
+
+
+## 2026-11-29 – CI #1067 godkänd: återförsök för äldre notisstädning
+
+- CI #1067 (run `46240150569`) slutfördes med `success` för kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`.
+- Samtliga elva arbetssteg passerade: checkout, Xcode-val, XcodeGen, appikon, projektgenerering, simulatorval, frost-/notis-XCTest, iOS device Release-build, IPA-paketering och artifact-uppladdning.
+- Artifact `Regnvakt-unsigned-IPA`, ID `15302430840`, storlek 4 986 331 byte, SHA-256 `bf165349bece395315cfad38bd8413328accc10f5b15474bc9b07dabc43af1f4`. Skapad 2026-11-29 08:12:02 UTC och utgår 2026-12-13 08:12:00 UTC.
+- **Berörd kodfil:** `VADER/WeatherNotificationScheduler.swift`. Kodcommitten innehåller återställning av migreringsflaggan och nytt försök mot aktuellt register när den asynkrona läsningen blivit inaktuell.
+- **Verifiering:** CI bekräftar att XCTest-steget, Release-bygget och IPA-paketeringen passerar. Artifacten är avsiktligt osignerad; fysisk installation och notisleverans är inte verifierade. Inga påståenden görs om verkligt beteende på iPhone.
+- **Git:** gren `feature/frost-notification-audit`; kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`; denna dokumentationspost committas separat. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** granska retry-villkoret för att säkerställa att det bara kan upprepas vid verklig registerändring och inte skapa en tät återförsöksloop. Därefter fortsätter fysisk iPhone-testning enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md` när signerad installation finns.
