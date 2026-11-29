@@ -1,6 +1,6 @@
 # Regnvakt – utvecklingslogg
 
-Senast uppdaterad: 2026-11-16  
+Senast uppdaterad: 2026-11-29  
 Arbetsgren: `feature/frost-notification-audit`
 
 Det här dokumentet är projektets löpande tekniska logg. Uppdatera det vid varje relevant ändring, byggfel, verifiering och användartest. Skilj alltid på sådant som är **byggt**, **kompilerat**, **testat på enhet** och **ännu inte verifierat**.
@@ -12,7 +12,7 @@ Det här dokumentet är projektets löpande tekniska logg. Uppdatera det vid var
 - Byggs med XcodeGen och GitHub Actions på macOS-runner.
 - CI producerar en osignerad IPA. Den kan inte installeras direkt på iPhone utan giltig signering och provisioning profile.
 - Utvecklingsmiljö: användaren saknar för närvarande Mac och Apple Developer-konto; test sker via PC och sideload/signering där det är möjligt.
-- Ingen XCTest-/UI-testsvit är för närvarande etablerad. En grön CI-build bekräftar kompilering och paketering, inte att alla funktioner fungerar på fysisk iPhone.
+- XCTest-svit för frost- och notislogik finns och körs i GitHub Actions. En grön CI-build bekräftar de automatiserade testerna, kompilering och paketering – inte att alla funktioner fungerar på fysisk iPhone. Separat UI-testsvit och fysisk enhetsverifiering är inte bekräftade.
 - Appens befintliga appikon ska bevaras. Inga demo-/låtsasdata ska introduceras.
 
 ## Användarrapporterade problem
@@ -1864,3 +1864,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** statisk granskning av payload, validering och route-konsument. CI #1070 (run `46241745681`) körs fortfarande; XCTest-steget är aktivt och ännu inte färdigt vid loggtillfället. Ingen fysisk iPhone-testning.
 - **Git:** gren `feature/frost-notification-audit`; senaste kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`; dokumentationscommit från föregående granskning `c2bef7239d77207e0007a19878cb1091b861b367`. PR #1 fortsatt Draft mot `feature/wind-radar`; ingen merge.
 - **Kvarstår:** invänta CI #1070 och granska eventuella test-/byggfel. Därefter krävs signerad installation och fysiska tester av bakgrundsleverans, kallstart, rätt ort, tvångsavslut och SMHI-isolering.
+
+
+## 2026-11-29 – CI-status och korrigering av utvecklingsloggens nuläge
+
+- Korrigerade dokumentets senast uppdaterad-datum till 2026-11-29.
+- Korrigerade projektöversikten: frost-/notisrelaterad XCTest-svit finns och körs i CI. Detta ska inte förväxlas med fysisk iPhone-verifiering eller en etablerad UI-testsvit.
+- CI #1070 (run `46241745681`) för dokumentationscommit `c2bef7239d77207e0007a19878cb1091b861b367` är nu slutförd med `success`. XCTest, Release-bygge, osignerad IPA-paketering och artifact-uppladdning passerade.
+- CI #1071 (run `46241982824`) för aktuell dokumentationscommit `0302286b1c6482a14732f74bf4e8e3ccb1ab5bea`: XCTest-steget passerade. iOS device Release-bygge var fortfarande `in_progress` vid denna loggpost; paketering och uppladdning hade inte startat.
+- **Berörda filer:** endast `docs/DEVELOPMENT_LOG.md`.
+- **Tester:** ingen kod ändrad och inga nya tester tillagda. Status verifierad via GitHub Actions-jobbsteg.
+- **Git:** `feature/frost-notification-audit`; kodbasens senaste verifierade kodcommit är `4af39fcc6febcf19539e3743e7a34ada06903c8e`. Denna loggpost uppdateras separat. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** invänta CI #1071:s Release-bygge och IPA-paketering. Därefter krävs signerad installation och fysiska tester enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md`.
