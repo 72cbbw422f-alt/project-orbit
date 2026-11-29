@@ -1817,3 +1817,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** källkod och befintliga XCTest-fall granskade. Inga nya tester eller CI-körningar behövdes eftersom ingen kod ändrades. Fysisk iPhone-verifiering saknas fortfarande.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge.
 - **Kvarstår:** signerad installation och genomförande av de 12 enhetstesterna i `docs/NOTIFICATION_DEVICE_TEST_PLAN.md`, särskilt borttagning/återläggning och SMHI-isolering.
+
+
+## 2026-11-29 – Återförsök när äldre notisstädning blir inaktuell
+
+- Kodgranskningen hittade ett race i `clearLegacyWeatherNotificationsOnce()`: migreringsflaggan sattes före den asynkrona läsningen av väntande notiser. Om platsregistret ändrades innan callbacken kördes avbröts den säkra städningen, men flaggan förblev satt. Därmed kunde gamla Regnvakt-notiser bli kvar permanent eftersom migreringen inte försökte igen.
+- Vid registerändring avbryts fortfarande städning med den gamla prefixlistan. Migreringsflaggan återställs nu och funktionen startas om mot det senaste registret. Därmed bevaras skyddet mot att radera nyare platsnotiser samtidigt som migreringen kan slutföras.
+- **Berörd kodfil:** `VADER/WeatherNotificationScheduler.swift`.
+- **Commit:** `4af39fcc6febcf19539e3743e7a34ada06903c8e`.
+- **Tester:** ändringen inväntar GitHub Actions. Ingen lokal Xcode-körning eller fysisk iPhone-testning.
+- **Övrigt:** CI #1066, som utlöstes av föregående dokumentationscommit, stod i kö vid senaste kontrollen. Den verifierar inte denna kodcommit; en ny körning för aktuell kod krävs.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge eller produktionsändring.
+- **Kvarstår:** verifiera kompilering, XCTest, Release-bygge och IPA i CI. Därefter krävs fysisk enhetstestning av migrering och borttagning/återläggning.
