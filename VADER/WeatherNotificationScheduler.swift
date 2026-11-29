@@ -465,10 +465,10 @@ enum WeatherNotificationScheduler {
                 // immediately reconcile the latest registry again so this late
                 // add cannot remain as an orphan outside the newer snapshot.
                 guard isCurrentBatch() else {
-                    // If iOS cancelled this batch after the notification center
-                    // accepted the request, remove that late request only when
-                    // this batch still owns the registry generation. If a newer
-                    // batch superseded it, leave cleanup to that newer batch.
+                    // Remove the late request only while this batch still owns
+                    // the registry generation. If a newer batch superseded it,
+                    // start a fresh reconciliation: its pending snapshot may have
+                    // been taken before iOS accepted this late request.
                     let sameGeneration =
                         (defaults.string(forKey: globalScheduleTokenKey) ?? "initial") == globalToken &&
                         defaults.data(forKey: forecastRegistryKey) == registrySnapshot
