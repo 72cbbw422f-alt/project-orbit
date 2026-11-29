@@ -76,3 +76,19 @@ Ingen produktionskod ändrades i CI #1082-verifieringsdokumentationen.
 - Verifierad kodcommit: `0e1576389903947227977afb228db5df5cd0ef36`.
 - Branch: `feature/frost-notification-audit`.
 - PR #1: fortsatt öppen som Draft mot `feature/wind-radar`; ingen merge.
+
+
+## Uppföljning – CI #1084 på dokumentationscommit
+
+Efter rapportens ursprungliga verifiering kördes CI #1084 (run `46251360108`) på dokumentationscommit `679ad9869be7de59647f7467e0f82d65f4f71e3f`. Samtliga steg passerade med `success`, inklusive XCTest, Release-bygge, versionskontroll och artifact-uppladdning.
+
+Den separata artifacten för #1084 inspekterades också:
+- Artifact: `Regnvakt-1.0.1084-build-1084.1`, ID `15306895333`, 4 986 767 byte.
+- Artifact ZIP SHA-256: `be0b03ffa4928bba4689c2cf66187a0b4f76ee83eeaae28d17bc3484eecf12a1`.
+- Inbäddad IPA: `Regnvakt-1.0.1084-build-1084.1.ipa`, 5 030 588 byte.
+- IPA SHA-256: `b951aef3e9005510a4e5f43b410bf0ecc7c464a0e163e70516d95e78c0de4247`.
+- Båda ZIP-arkiven klarade integritetstest (`testzip() = None`).
+- IPA:ns Info.plist verifierar bundle ID `app.walnut8211.vadra`, version `1.0.1084`, build `1084.1`, bakgrundsläge `fetch` och BGTaskScheduler-identifieraren `app.walnut8211.vadra.weather-refresh`.
+- Ingen `embedded.mobileprovision` eller `_CodeSignature` finns; även denna IPA är osignerad och inte direkt installerbar utan giltig signering/provisionering.
+
+#1084 verifierar dokumentationscommiten och samma byggkedja; den ändrar inte den tidigare slutsatsen om att fysisk iPhone-testning återstår.
