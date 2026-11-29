@@ -2011,3 +2011,14 @@ completionHandler([.banner, .sound, .list])
 - Dokumentationsändringen kräver en egen CI-körning; den ska följas upp innan den betraktas som verifierad.
 - PR #1 hålls öppen som Draft mot `feature/wind-radar`; ingen merge.
 - Nästa blockerare för N01–N12 är en signerad installation på fysisk iPhone. Notiskedjan är inte färdigverifierad förrän enhetstesterna är genomförda.
+
+
+## 2026-11-30 – Radarstabilitet: frigör playback-gate vid varje MapLibre-idle
+
+- Granskning av `RadarMapView.swift` hittade en kant i synkroniseringen mellan MapLibre och radaruppspelningen: `mapViewDidBecomeIdle` returnerade direkt om listan med pensionerade radar-lager var tom. Callbacken som återöppnar `radarFrameReady` kunde därmed utebli vid idle efter exempelvis stilomladdning eller när inget äldre lager fanns att städa.
+- Ändrade idle-hanteraren så att den alltid signalerar `onRadarFrameReady()` när kartan nått idle. Om MapLibre-stilen finns städas eventuella pensionerade lager först; om stilen saknas frigörs playback-gaten ändå.
+- Ändringen påverkar endast synkroniseringen för radaruppspelning. Den ändrar inte val av radarkälla, bild-/tile-URL:er eller lageropacitet.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Tester:** ingen lokal Xcode-/iOS-körning tillgänglig i denna miljö. CI ska verifiera kompilering och befintliga XCTest. Fysisk iPhone-verifiering av playback, frame rendering och blinkning återstår.
+- **Git:** gren `feature/frost-notification-audit`; kodcommit och efterföljande CI-resultat ska fyllas i efter GitHub-uppdateringen. PR #1 hålls Draft och mergas inte.
+- **Kvarstår:** verifiera att playback fortsätter efter uppdatering/stilomladdning, att gamla radarframes ligger kvar tills nästa frame renderats och att inga lager ackumuleras. Därefter fortsätter separat granskning av cache, tile-fel och nederbördens visuella stabilitet.
