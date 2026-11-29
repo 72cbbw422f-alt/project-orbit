@@ -1835,7 +1835,12 @@ private struct RegnvaktMapView: UIViewRepresentable {
             // MapLibre enters idle only after requested visible tiles and
             // style transitions have completed. Keep the previous radar layer
             // underneath until this point, then retire it in one cleanup pass.
-            guard let style = mapView.style, !retiredRadarLayers.isEmpty else { return }
+            // Always release the playback gate on idle, even when there is no
+            // retired layer to clean up (for example after a style reload).
+            guard let style = mapView.style else {
+                onRadarFrameReady()
+                return
+            }
             for item in retiredRadarLayers {
                 if let layer = style.layer(withIdentifier: item.layerID) {
                     style.removeLayer(layer)
