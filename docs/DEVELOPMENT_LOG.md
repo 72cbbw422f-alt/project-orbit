@@ -2020,5 +2020,5 @@ completionHandler([.banner, .sound, .list])
 - Ändringen påverkar endast synkroniseringen för radaruppspelning. Den ändrar inte val av radarkälla, bild-/tile-URL:er eller lageropacitet.
 - **Berörd fil:** `VADER/RadarMapView.swift`.
 - **Tester:** ingen lokal Xcode-/iOS-körning tillgänglig i denna miljö. CI ska verifiera kompilering och befintliga XCTest. Fysisk iPhone-verifiering av playback, frame rendering och blinkning återstår.
-- **Git:** gren `feature/frost-notification-audit`; kodcommit och efterföljande CI-resultat ska fyllas i efter GitHub-uppdateringen. PR #1 hålls Draft och mergas inte.
+- **Git:** gren `feature/frost-notification-audit`; kodcommit `8a0354b2d053e2d5055940ab8ec9f9f8603b3ee8`, dokumentationscommit `fbd45f5c95404f840a4852a786acd53b7df6c6a1`. CI-körning har ännu inte kunnat hämtas via commit-kopplingen. PR #1 hålls Draft och mergas inte.
 - **Kvarstår:** verifiera att playback fortsätter efter uppdatering/stilomladdning, att gamla radarframes ligger kvar tills nästa frame renderats och att inga lager ackumuleras. Därefter fortsätter separat granskning av cache, tile-fel och nederbördens visuella stabilitet.
