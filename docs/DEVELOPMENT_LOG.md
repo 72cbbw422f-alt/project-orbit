@@ -1,5 +1,31 @@
 # Regnvakt – utvecklingslogg
 
+## 2026-11-29 – CI #1091 verifierad och artifact inspekterad
+
+### Resultat
+- CI #1091 (run `46271265936`) byggde dokumentationscommit `79e5c0bdd32d08f3a49e75f8c0b5361860f4619a` och avslutades med `success`.
+- Frost-/notis-XCTest, iOS device Release-build, osignerad IPA-paketering och artifact-uppladdning passerade.
+- Artifact `Regnvakt-1.0.1091-build-1091.1`, ID `15315250141`, storlek 4 986 774 byte. ZIP SHA-256: `1afb32b15773ecdddbf10f094ae72f1949ac4747acfe46470f1bb085ef2c47b1`.
+- Inbäddad IPA `Regnvakt-1.0.1091-build-1091.1.ipa`, 5 030 589 byte. IPA SHA-256: `2a7f80614c59cc8a3dd256b1308928123d0f11564fbae1163aa86161c205ec63`.
+- Artifact-ZIP och IPA klarade ZIP-integritetskontroll. Info.plist verifierar bundle ID `app.walnut8211.vadra`, version `1.0.1091`, build `1091.1`, BGTaskScheduler-identifieraren `app.walnut8211.vadra.weather-refresh` och background mode `fetch`.
+- Ingen `embedded.mobileprovision` eller `_CodeSignature` finns. IPA:n är osignerad och inte direkt installerbar utan giltig signering/provisionering.
+
+### Filer och verifiering
+- Skapade `docs/CI-1091-VERIFICATION.md`.
+- Uppdaterade `docs/DEVELOPMENT_LOG.md`.
+- Ingen appkod ändrades. Artifact laddades ned, hashberäknades och inspekterades lokalt.
+- Ingen fysisk iPhone-testning är utförd. N01–N12 och faktisk bakgrunds-/notisleverans återstår.
+
+### Git och nästa steg
+- Branch: `feature/frost-notification-audit`.
+- Byggd commit: `79e5c0bdd32d08f3a49e75f8c0b5361860f4619a`.
+- CI #1091 verifierar dokumentationscommitten; nästa dokumentationscommit får en egen CI-körning.
+- PR #1 hålls öppen som Draft och mergas inte.
+- Nästa blockerare är signerad installation. Utred sideloading med befintlig Windows/FlareStore-miljö och giltigt Apple-ID eller Apple Developer-provisionering innan signeringssteg byggs in i CI.
+
+---
+
+
 Senast uppdaterad: 2026-11-29  
 Arbetsgren: `feature/frost-notification-audit`
 
