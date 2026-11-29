@@ -1913,3 +1913,16 @@ completionHandler([.banner, .sound, .list])
 - **Ingen appkod ändrad.** Ingen IPA byggd med den nya namngivningen ännu. Ingen fysisk iPhone-testning.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge.
 - **Kvarstår:** invänta CI, verifiera att versionskontrollen passerar och att uppladdad artifact faktiskt har versionsspecifikt namn. Därefter ska samma namngivningsregel användas för varje nytt bygge.
+
+
+## 2026-11-29 – CI #1082 verifierad: versionsmärkt IPA byggd och inspekterad
+
+- GitHub Actions #1082 (run `46250295864`) för kodcommit `0e1576389903947227977afb228db5df5cd0ef36` avslutades med `success`. Samtliga steg passerade: projektgenerering, frost-/notistester, iOS device Release-bygge, IPA-paketering och artifact-uppladdning.
+- Bygglogg och appens byggda `Info.plist` verifierar bundle ID `app.walnut8211.vadra`, appversion `1.0.1082`, buildnummer `1082.1`, bakgrundsläget `fetch` och BGTaskScheduler-identifieraren `app.walnut8211.vadra.weather-refresh`.
+- Artifact: `Regnvakt-1.0.1082-build-1082.1`, ID `15305484533`, 4 986 768 byte. Den nedladdade ZIP:ens SHA-256 är `894ce224749686d34e9f699c75a51825db4f1c89df7ea0a6fa8757f53d65072e`. Artifacten innehåller `Regnvakt-1.0.1082-build-1082.1.ipa`; både artifact-ZIP och IPA-ZIP klarade integritetskontroll. IPA:ns Info.plist verifierades direkt.
+- Signeringskontroll: ingen `embedded.mobileprovision` eller `_CodeSignature` finns. IPA:n är osignerad och inte direkt installerbar utan separat giltig signering/provisionering.
+- Xcode gav en icke-blockerande App Intents-metadata-varning eftersom projektet saknar AppIntents.framework-beroende. Tester, Release-bygge och paketering passerade.
+- **Berörda filer:** `docs/CI-1082-VERIFICATION.md` och `docs/DEVELOPMENT_LOG.md`. Ingen produktionskod ändrad i denna verifieringsinsats.
+- **Tester:** CI #1082 samtliga steg `success`; artifact nedladdad, SHA-256 kontrollerad, ZIP-integritet verifierad och inbäddad IPA samt Info.plist inspekterade. Ingen fysisk iPhone-testning.
+- **Git:** gren `feature/frost-notification-audit`; verifierad kodcommit `0e1576389903947227977afb228db5df5cd0ef36`. Verifieringsrapporten skapades i commit `ddbde6d30062f405a5e57cc7b44562918a7a6e12`; denna loggpost uppdateras separat. PR #1 hålls öppen som Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** signerad installation och fysiska tester N01–N12 enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md`. CI bevisar inte faktisk iOS-notisleverans eller att BGAppRefresh körs vid en viss tid.
