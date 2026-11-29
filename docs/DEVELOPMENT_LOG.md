@@ -1900,3 +1900,16 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** två nya enhetstester tillagda. CI #1073–#1076 var fortfarande aktiva/köade vid dokumentationstillfället; därför är den nya koden ännu inte CI-verifierad. Ingen fysisk iPhone-testning.
 - **Git:** gren feature/frost-notification-audit; relevanta commits: 18ee4c63c8cbe41bb39a6cdd1c9ceb6f9b28ed22 (återhämtningsregel), 475713e926b31ef26d2f93e2d51aba71c3701802 (schemaläggarfix), 73c719ccf50a6e47c848936a9fda19b2d4b3aedf (XCTest) och b2f609560db4fcd4472cc6308d8c4f0230c59665 (kommentarförtydligande). PR #1 fortsatt Draft mot feature/wind-radar; ingen merge.
 - **Kvarstår:** invänta CI för den nya koden och dokumentationen, granska samtliga test-/byggresultat och verifiera därefter notisflödet på signerad fysisk iPhone.
+
+
+## 2026-11-29 – Unika versionsnummer och filnamn för varje IPA
+
+- Granskade `.github/workflows/build.yml` och bekräftade att versionsräkningen redan baseras på GitHub Actions `GITHUB_RUN_NUMBER` och `GITHUB_RUN_ATTEMPT`: marknadsföringsversion `1.0.<run>`, buildnummer `<run>.<attempt>`.
+- Förbättrade byggflödet så att samma versionsvärden förs vidare till paketeringen och kontrolleras mot appens byggda `Info.plist`. Paketeringen avbryts om `CFBundleShortVersionString` eller `CFBundleVersion` inte matchar de förväntade värdena.
+- IPA-filen får nu ett versionsspecifikt filnamn, exempelvis `Regnvakt-1.0.1080-build-1080.1.ipa`. GitHub-artifact får motsvarande unika namn i stället för det tidigare konstanta namnet.
+- **Berörd fil:** `.github/workflows/build.yml`.
+- **Workflow-commit:** `8767030355c14a94658049114e44758e4f2ad31c`.
+- **Verifiering:** workflow-filen återlästes från GitHub och kontrollerades för dynamisk appversion, buildnummer, Info.plist-validering och unika IPA-/artifactnamn. CI för ändringen inväntar registrering/körning; inget bygge för den nya workflow-ändringen är ännu bekräftat.
+- **Ingen appkod ändrad.** Ingen IPA byggd med den nya namngivningen ännu. Ingen fysisk iPhone-testning.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge.
+- **Kvarstår:** invänta CI, verifiera att versionskontrollen passerar och att uppladdad artifact faktiskt har versionsspecifikt namn. Därefter ska samma namngivningsregel användas för varje nytt bygge.
