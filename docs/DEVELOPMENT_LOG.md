@@ -1961,3 +1961,27 @@ completionHandler([.banner, .sound, .list])
 - Verifierad head: `96d5e9a27ba490f094704818c1a28bd4ab0dbbb0`.
 - PR #1 hålls öppen som Draft mot `feature/wind-radar`; ingen merge.
 - Nästa blockerare för N01–N12 är en signerad installation på fysisk iPhone. Fortsätt inte beskriva notiskedjan som färdig innan enhetstesterna är genomförda.
+
+
+## 2026-11-29 – CI #1087 verifierad: frosttester, Release-build och IPA
+
+### Resultat
+- GitHub Actions run #1087 (run ID `46255009230`) på commit `573406ef29e3ed0901975641df4ee19aae3048ce` slutfördes med `success`.
+- Samtliga steg godkändes: checkout, Xcode-val, XcodeGen, appikon, projektgenerering, simulatorval, frost-/notis-XCTest, iOS device Release build, IPA-paketering och artifact upload.
+- Artifact: `Regnvakt-1.0.1087-build-1087.1`, ID `15307993363`, 4 986 770 byte. Artifact ZIP SHA-256: `c612a23d4f603ecce5d400defa1d7dda16929375ba62994219b5fb9b56f584fe`.
+- Inbäddad IPA: `Regnvakt-1.0.1087-build-1087.1.ipa`, 5 030 588 byte. IPA SHA-256: `6fca9662614efab3c3f9c0b699278884e5cde858f1ef64b2ad3e871dce411ffc`.
+- Både artifact-ZIP och IPA klarade integritetskontroll (`testzip() = None`).
+- IPA Info.plist verifierad: bundle ID `app.walnut8211.vadra`, version `1.0.1087`, build `1087.1`, BGTaskScheduler-identifieraren `app.walnut8211.vadra.weather-refresh` och background mode `fetch`.
+- IPA saknar `embedded.mobileprovision` och `_CodeSignature`: bygget är osignerat och inte direkt installerbart utan separat giltig signering/provisionering.
+
+### Filer och verifiering
+- Endast `docs/DEVELOPMENT_LOG.md` uppdateras i denna dokumentationsinsats; ingen appkod ändras.
+- Artifact laddades ned och ZIP-innehåll, IPA, Info.plist och signeringsstatus inspekterades lokalt.
+- XCTest, Release-build och IPA-paketering är verifierade i CI. Fysisk iPhone-leverans, kallstartsroute och faktisk BGAppRefresh-körning är fortfarande ej verifierade.
+
+### Git och nästa steg
+- Branch: `feature/frost-notification-audit`.
+- Verifierad build-commit: `573406ef29e3ed0901975641df4ee19aae3048ce`.
+- Dokumentationsändringen kräver en egen CI-körning; den ska följas upp innan den betraktas som verifierad.
+- PR #1 hålls öppen som Draft mot `feature/wind-radar`; ingen merge.
+- Nästa blockerare för N01–N12 är en signerad installation på fysisk iPhone. Notiskedjan är inte färdigverifierad förrän enhetstesterna är genomförda.
