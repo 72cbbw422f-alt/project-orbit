@@ -2022,3 +2022,14 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen lokal Xcode-/iOS-körning tillgänglig i denna miljö. CI ska verifiera kompilering och befintliga XCTest. Fysisk iPhone-verifiering av playback, frame rendering och blinkning återstår.
 - **Git:** gren `feature/frost-notification-audit`; kodcommit `8a0354b2d053e2d5055940ab8ec9f9f8603b3ee8`, dokumentationscommit `fbd45f5c95404f840a4852a786acd53b7df6c6a1`. CI-körning har ännu inte kunnat hämtas via commit-kopplingen. PR #1 hålls Draft och mergas inte.
 - **Kvarstår:** verifiera att playback fortsätter efter uppdatering/stilomladdning, att gamla radarframes ligger kvar tills nästa frame renderats och att inga lager ackumuleras. Därefter fortsätter separat granskning av cache, tile-fel och nederbördens visuella stabilitet.
+
+
+## 2026-11-30 – Fördjupad granskning av MapLibre-radarens tile-livscykel
+
+- CI #1095 (run `46324673254`) har startat för radarändringen. Vid senaste kontroll var frost-/risk-XCTest fortfarande `in_progress`; Release-build och IPA-paketering hade ännu inte startat. Inget slutresultat kan därför rapporteras.
+- Granskning av `VADER/RadarMapView.swift` visar att `mapViewDidBecomeIdle` används för att pensionera föregående radarlager. MapLibre-dokumentationen beskriver idle som att kartans för närvarande begärda tiles har laddats och övergångar avslutats, men det finns fortfarande ett behov av att skilja lyckad tile-rendering från tile-fel för just den aktiva radarkällan.
+- MapLibre Native tillhandahåller delegate-callbacken `tileDidTriggerAction` med `sourceID`, vilket kan användas för att identifiera tile-händelser för Regnvakts egna radar-source-ID:n. Den exakta enum-API:n för den låsta MapLibre-versionen (SwiftPM från 6.31.0) måste kontrolleras mot den version som CI faktiskt löser innan kod läggs till.
+- Nuvarande implementation tar bort föregående lager vid idle utan att först kontrollera om tiles för det nya radar-source-ID:t rapporterat fel. Detta är en konkret möjlig orsak till att ett nytt lager kan bli ofullständigt samtidigt som det gamla tas bort. Det är en kodgranskningshypotes, inte en bekräftad rotorsak till användarens blinkningsproblem.
+- **Ingen appkod ändrades i denna granskningsomgång.** Ingen lokal Xcode-kompilering eller fysisk iPhone-testning har utförts.
+- **Nästa steg:** verifiera `MLNTileOperation`-värdena i exakt MapLibre 6.31.x-resolverad SDK och implementera därefter källspecifik tile-feldetektering. Vid fel ska föregående fungerande radarframe behållas; basemap-/moln-/nederbördstiles får inte felaktigt markera radarkällan som misslyckad.
+- Branch `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad. Ingen ny IPA ska betraktas som testklar innan CI slutförts och signerad enhetstestning är möjlig.
