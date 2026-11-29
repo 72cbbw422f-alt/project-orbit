@@ -1804,3 +1804,16 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** dokumentationsgranskning mot befintlig implementation; inga kodtester kördes eftersom ingen produktionskod ändrades. Fysisk iPhone-testning är ännu inte genomförd.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge.
 - **Kvarstår:** signerad installation och genomförande av testmatrisen. CI #1060:s osignerade IPA är inte direkt installerbar utan kompatibel signering/provisionering.
+
+
+## 2026-11-29 – Granskning av borttagning och isolering av vädernotiser
+
+- Granskade `WeatherNotificationScheduler.removeNotifications(latitude:longitude:)`, `removeAll()`, `clearLegacyWeatherNotificationsOnce()` samt identifieringsreglerna i `WeatherNotificationBudget`.
+- Platsbunden städning tar bort platsens registerpost innan asynkron notiscenterstädning, ogiltigförklarar äldre schemaläggningsbatchar och kontrollerar att platsen fortfarande saknas innan levererade notiser tas bort. En snabb återläggning av samma koordinater skyddar därmed nya/återanvända aviseringar.
+- Exakt prefix med avslutande punkt används vid platsmatchning. Befintligt XCTest täcker prefixkollisioner, andra platser och att SMHI-/övriga notiser inte väljs ut av Regnvakts städregler.
+- `removeAll()` och global avstämning filtrerar på `regnvakt.weather.`; SMHI-namespace lämnas till den separata SMHI-hanteringen.
+- Ingen verifierad koddefekt hittades i denna granskning. Ingen produktionskod ändrades.
+- **Berörda filer:** endast `docs/DEVELOPMENT_LOG.md`.
+- **Tester:** källkod och befintliga XCTest-fall granskade. Inga nya tester eller CI-körningar behövdes eftersom ingen kod ändrades. Fysisk iPhone-verifiering saknas fortfarande.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft mot `feature/wind-radar`. Ingen merge.
+- **Kvarstår:** signerad installation och genomförande av de 12 enhetstesterna i `docs/NOTIFICATION_DEVICE_TEST_PLAN.md`, särskilt borttagning/återläggning och SMHI-isolering.
