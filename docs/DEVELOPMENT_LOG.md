@@ -1852,3 +1852,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** statisk källkodsgranskning. Inga nya tester eller CI-körningar eftersom ingen kod ändrades. CI #1067 är godkänd för föregående kodcommit. Fysisk iPhone-verifiering saknas.
 - **Git:** gren `feature/frost-notification-audit`; dokumentationscommit skapas separat efter kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`. PR #1 fortsatt Draft mot `feature/wind-radar`; ingen merge.
 - **Kvarstår:** signerad installation och testmatrisen på fysisk iPhone. Fortsatt granskning bör fokusera på faktisk leverans och kallstartsroute; SMHI-/vädervaktsägarskapet visar ingen identifierad raderingskollision i granskade flöden.
+
+
+## 2026-11-29 – Granskning av notisklick och kallstartsroute
+
+- Granskade payloadskapandet i `VADER/WeatherNotificationScheduler.swift`, valideringen i `VADER/WeatherWatchRules.swift`, delegate och route-store i `VADER/VADERApp.swift`, samt konsumtionen i `VADER/ContentView.swift` och platsöppningen i `VADER/WeatherService.swift`.
+- Vanliga vädernotiser skickar både `locationID` och `place` i payloaden. Koordinaterna valideras innan de sparas, sparad route konsumeras på `ContentView.onAppear` om appen startar kallt, och en levande app hanterar NotificationCenter-händelsen. Öppningen går direkt till väderfliken och begär prognos för koordinaterna i notisen i stället för att utgå från favoritorten.
+- Koordinatformatet skapas med fyra decimaler och valideras igen vid användning. Inga felaktiga destinationer accepteras av route-valideringen. SMHI-notiser saknar den vanliga väderplatsrutten och hanteras separat.
+- Ingen verifierad koddefekt hittades i den statiska granskningen. Möjlig dubbel hämtning vid ett mycket snävt samtidighetsfönster mellan `onAppear` och eventleverans bedöms inte ändra destinationen, men bör observeras vid fysisk kallstartstestning; ingen spekulativ kodändring gjordes.
+- **Berörda filer:** ingen produktionskod ändrad; endast `docs/DEVELOPMENT_LOG.md` uppdateras.
+- **Tester:** statisk granskning av payload, validering och route-konsument. CI #1070 (run `46241745681`) körs fortfarande; XCTest-steget är aktivt och ännu inte färdigt vid loggtillfället. Ingen fysisk iPhone-testning.
+- **Git:** gren `feature/frost-notification-audit`; senaste kodcommit `4af39fcc6febcf19539e3743e7a34ada06903c8e`; dokumentationscommit från föregående granskning `c2bef7239d77207e0007a19878cb1091b861b367`. PR #1 fortsatt Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** invänta CI #1070 och granska eventuella test-/byggfel. Därefter krävs signerad installation och fysiska tester av bakgrundsleverans, kallstart, rätt ort, tvångsavslut och SMHI-isolering.
