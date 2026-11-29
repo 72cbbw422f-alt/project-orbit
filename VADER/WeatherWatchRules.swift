@@ -1,6 +1,19 @@
 import Foundation
 
 enum WeatherWatchRules {
+    enum LateNotificationAddRecovery: Equatable {
+        case removeLateRequest
+        case reconcileCurrentRegistry
+    }
+
+    /// A late notification add is safe to remove directly only while its batch
+    /// still owns the same registry generation. If a newer generation exists,
+    /// reconcile again: that newer batch may have taken its pending snapshot
+    /// before the late add was accepted by iOS.
+    static func lateNotificationAddRecovery(sameGeneration: Bool) -> LateNotificationAddRecovery {
+        sameGeneration ? .removeLateRequest : .reconcileCurrentRegistry
+    }
+
     static let forecastHorizonHours: TimeInterval = 8
     static let notificationHorizonHours: TimeInterval = 24
     static let windGustThreshold = 15.0
