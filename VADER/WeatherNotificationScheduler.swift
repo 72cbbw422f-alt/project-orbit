@@ -472,11 +472,12 @@ enum WeatherNotificationScheduler {
                     let sameGeneration =
                         (defaults.string(forKey: globalScheduleTokenKey) ?? "initial") == globalToken &&
                         defaults.data(forKey: forecastRegistryKey) == registrySnapshot
-                    if Task.isCancelled {
-                        if sameGeneration {
-                            center.removePendingNotificationRequests(withIdentifiers: [identifier])
-                        }
-                    } else {
+                    switch WeatherWatchRules.lateNotificationAddRecovery(sameGeneration: sameGeneration) {
+                    case .removeLateRequest:
+                        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+                    case .reconcileCurrentRegistry:
+                        // Even a cancelled batch must trigger recovery when a newer
+                        // generation may have snapshotted pending requests too early.
                         refreshFromStoredForecast()
                     }
                     return false
