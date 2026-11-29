@@ -1876,3 +1876,16 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen kod ändrad och inga nya tester tillagda. Status verifierad via GitHub Actions-jobbsteg.
 - **Git:** `feature/frost-notification-audit`; kodbasens senaste verifierade kodcommit är `4af39fcc6febcf19539e3743e7a34ada06903c8e`. Denna loggpost uppdateras separat. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
 - **Kvarstår:** invänta CI #1071:s Release-bygge och IPA-paketering. Därefter krävs signerad installation och fysiska tester enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md`.
+
+
+## 2026-11-29 – CI #1071/#1072 verifierade och IPA-kontroll
+
+- CI #1071 (run `46241982824`, commit `0302286b1c6482a14732f74bf4e8e3ccb1ab5bea`) avslutades med `success`. XCTest, iOS device Release-build, osignerad IPA-paketering och artifact-uppladdning passerade.
+- CI #1072 (run `46243274432`, commit `e770fbafb3be13f979784619e230dee410f842b1`) avslutades med `success`. Samtliga arbetssteg passerade: projektgenerering, XCTest, Release-build, IPA-paketering och artifact-uppladdning.
+- Artifact från #1072: `Regnvakt-unsigned-IPA`, artifact ID `15303705493`, 4 986 329 byte, skapad 2026-11-29 08:45 UTC, utgång 2026-12-13 08:45 UTC.
+- Artifact-ZIP hämtades och inspekterades lokalt. ZIP-SHA-256: `1109d348f5d5ded1e946e65a52a6258ea57c683830731e6d205a323ad81bf020`. Innehåller `VADER-unsigned.ipa`; appens Info.plist verifierar bundle ID `app.walnut8211.vadra`, version `1.0.1072`, build `1072.1`, och körbar fil finns.
+- Signeringskontroll: ingen `embedded.mobileprovision` och ingen `_CodeSignature` finns i IPA:n. Den är därför **osignerad och inte direkt installerbar** utan separat giltig signering/provisionering.
+- **Berörda filer:** endast `docs/DEVELOPMENT_LOG.md` i denna dokumentationsuppdatering. Ingen produktionskod ändrad.
+- **Tester:** CI #1071 och #1072 samtliga steg godkända. Artifact #1072 nedladdad, ZIP verifierad och IPA-innehåll/metadata kontrollerade. Ingen fysisk iPhone-testning.
+- **Git:** gren `feature/frost-notification-audit`; dokumentationscommit `e770fbafb3be13f979784619e230dee410f842b1` innehåller den tidigare statusrättningen. Denna uppdatering görs som separat dokumentationscommit. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** signerad installation, fysisk testning enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md` samt efterföljande dokumentation av faktiska resultat. Automatiskt grönt bygge bevisar inte iOS-bakgrundsleverans på enheten.
