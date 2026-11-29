@@ -1889,3 +1889,14 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** CI #1071 och #1072 samtliga steg godkända. Artifact #1072 nedladdad, ZIP verifierad och IPA-innehåll/metadata kontrollerade. Ingen fysisk iPhone-testning.
 - **Git:** gren `feature/frost-notification-audit`; dokumentationscommit `e770fbafb3be13f979784619e230dee410f842b1` innehåller den tidigare statusrättningen. Denna uppdatering görs som separat dokumentationscommit. PR #1 är fortsatt Draft mot `feature/wind-radar`; ingen merge.
 - **Kvarstår:** signerad installation, fysisk testning enligt `docs/NOTIFICATION_DEVICE_TEST_PLAN.md` samt efterföljande dokumentation av faktiska resultat. Automatiskt grönt bygge bevisar inte iOS-bakgrundsleverans på enheten.
+
+
+## 2026-11-29 – Återhämtning efter sent accepterad notis
+
+- Granskning av samtidighet mellan global schemaläggning och UNUserNotificationCenter.add identifierade ett smalt race: en äldre batch kan bli avbruten efter att iOS accepterat en notis, medan en nyare batch redan har läst sin pending-snapshot. Om den äldre batchen då enbart lämnar städningen till den nyare batchen kan den sena notisen saknas i den nyare batchens snapshot och bli kvar som orphan.
+- Åtgärdade återhämtningen: om den sena add-operationen fortfarande tillhör samma registry-generation tas just den notisen bort. Om en nyare generation har tagit över startas i stället en ny global reconciliation mot aktuell registry – även när den äldre tasken har avbrutits. Därmed förutsätter vi inte längre att den nyare batchens tidigare snapshot såg den sena add-operationen.
+- Lade till en ren beslutsfunktion i WeatherWatchRules och två XCTest-fall som verifierar båda återhämtningsgrenarna.
+- **Berörda filer:** VADER/WeatherWatchRules.swift, VADER/WeatherNotificationScheduler.swift, Tests/WeatherNotificationBudgetTests.swift.
+- **Tester:** två nya enhetstester tillagda. CI #1073–#1076 var fortfarande aktiva/köade vid dokumentationstillfället; därför är den nya koden ännu inte CI-verifierad. Ingen fysisk iPhone-testning.
+- **Git:** gren feature/frost-notification-audit; relevanta commits: 18ee4c63c8cbe41bb39a6cdd1c9ceb6f9b28ed22 (återhämtningsregel), 475713e926b31ef26d2f93e2d51aba71c3701802 (schemaläggarfix), 73c719ccf50a6e47c848936a9fda19b2d4b3aedf (XCTest) och b2f609560db4fcd4472cc6308d8c4f0230c59665 (kommentarförtydligande). PR #1 fortsatt Draft mot feature/wind-radar; ingen merge.
+- **Kvarstår:** invänta CI för den nya koden och dokumentationen, granska samtliga test-/byggresultat och verifiera därefter notisflödet på signerad fysisk iPhone.
