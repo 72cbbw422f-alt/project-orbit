@@ -1640,6 +1640,11 @@ private struct RegnvaktMapView: UIViewRepresentable {
         private var activeRadarLayerID: String?
         private var activeRadarSourceID: String?
         private var retiredRadarLayers: [(layerID: String, sourceID: String)] = []
+        // MapLibre's tile delegate callback is documented as not thread-safe.
+        // Record only source identifiers here; all style mutations stay on the
+        // map's idle callback, where the previous frame can be restored safely.
+        private let radarTileErrorLock = NSLock()
+        private var failedRadarSourceIDs: Set<String> = []
         private var locationMarker: MLNPointAnnotation?
 
         func updateLocationMarker(on map: MLNMapView, coordinate: CLLocationCoordinate2D, title: String) {
@@ -1831,25 +1836,81 @@ private struct RegnvaktMapView: UIViewRepresentable {
             }
         }
 
+        func mapView(
+            _ mapView: MLNMapView,
+            tileDidTriggerAction operation: MLNTileOperation,
+            x: Int,
+            y: Int,
+            z: Int,
+            wrap: Int,
+            overscaledZ: Int,
+            sourceID: String
+        ) {
+            // Do not touch MapLibre style objects or coordinator UI state from
+            // this callback. It may arrive off the main thread.
+            guard operation == .error, sourceID.hasPrefix("regnvakt-radar-source-") else { return }
+            radarTileErrorLock.lock()
+            failedRadarSourceIDs.insert(sourceID)
+            radarTileErrorLock.unlock()
+        }
+
+        private func consumeRadarTileError(for sourceID: String?) -> Bool {
+            guard let sourceID else { return false }
+            radarTileErrorLock.lock()
+            let failed = failedRadarSourceIDs.remove(sourceID) != nil
+            radarTileErrorLock.unlock()
+            return failed
+        }
+
         func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
-            // MapLibre enters idle only after requested visible tiles and
-            // style transitions have completed. Keep the previous radar layer
-            // underneath until this point, then retire it in one cleanup pass.
-            // Always release the playback gate on idle, even when there is no
-            // retired layer to clean up (for example after a style reload).
+            // Idle means requested tiles have settled, not that every tile
+            // succeeded. Retain the previous frame if this radar source failed.
+            let activeSourceFailed = consumeRadarTileError(for: activeRadarSourceID)
             guard let style = mapView.style else {
                 onRadarFrameReady()
                 return
             }
-            for item in retiredRadarLayers {
-                if let layer = style.layer(withIdentifier: item.layerID) {
+
+            if activeSourceFailed, let failedLayerID = activeRadarLayerID,
+               let failedSourceID = activeRadarSourceID {
+                if let layer = style.layer(withIdentifier: failedLayerID) {
                     style.removeLayer(layer)
                 }
-                if let source = style.source(withIdentifier: item.sourceID) {
+                if let source = style.source(withIdentifier: failedSourceID) {
                     style.removeSource(source)
                 }
+
+                // Restore the last known frame instead of retiring it after a
+                // partially failed tile load. Keep this rollback source active.
+                if let previous = retiredRadarLayers.last {
+                    activeRadarLayerID = previous.layerID
+                    activeRadarSourceID = previous.sourceID
+                    for stale in retiredRadarLayers.dropLast() {
+                        if let layer = style.layer(withIdentifier: stale.layerID) {
+                            style.removeLayer(layer)
+                        }
+                        if let source = style.source(withIdentifier: stale.sourceID) {
+                            style.removeSource(source)
+                        }
+                    }
+                } else {
+                    activeRadarLayerID = nil
+                    activeRadarSourceID = nil
+                }
+                retiredRadarLayers.removeAll()
+                appliedIdentity = nil
+                mapView.setNeedsDisplay()
+            } else {
+                for item in retiredRadarLayers {
+                    if let layer = style.layer(withIdentifier: item.layerID) {
+                        style.removeLayer(layer)
+                    }
+                    if let source = style.source(withIdentifier: item.sourceID) {
+                        style.removeSource(source)
+                    }
+                }
+                retiredRadarLayers.removeAll()
             }
-            retiredRadarLayers.removeAll()
             onRadarFrameReady()
         }
 
