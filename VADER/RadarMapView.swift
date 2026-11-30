@@ -1088,8 +1088,12 @@ struct RadarMapView: View {
                 // Keep a deliberate 2.5-second beat between frames. The tile fade below
                 // softens the visual hand-off without fabricating intermediate weather data.
                 // Advance only after MapLibre confirms the previous frame's visible tiles rendered.
+                // When the sequence ends, loop to the newest observed frame rather than
+                // jumping back to the oldest history frame and replaying the full past.
                 radarFrameReady = false
-                selectedIndex = selectedIndex >= frames.count - 1 ? 0 : selectedIndex + 1
+                selectedIndex = selectedIndex >= frames.count - 1
+                    ? latestObservedFrameIndex
+                    : selectedIndex + 1
             }
         }
         .alert("Om nederbördstyp", isPresented: $showTypeInfo) {
