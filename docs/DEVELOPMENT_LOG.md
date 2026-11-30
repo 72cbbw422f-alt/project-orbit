@@ -2347,3 +2347,13 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen ny CI-körning har ännu verifierats för dessa ändringar. XCTest, Release-build och IPA-paketering inväntar GitHub Actions. Fysisk iPhone-verifiering återstår.
 - **Git:** gren `feature/frost-notification-audit`; PR #1 ska fortsatt vara Draft och ej mergad. Produktionsgren orörd.
 - **Kvarstår:** kontrollera att ingen nederbörds-/radarväljare återstår i kartvyn, att temperatur är standardläget, att vindfältet följer lokala vektorer utan rutnätskänsla och att 360 partiklar/48×36 interpolering håller acceptabel bildfrekvens. För att närma sig Earth Nullschool ytterligare krävs tätare och mer konsekventa vindvektordata, inte bara fler renderingspunkter.
+
+
+## 2026-11-30 – Förfining av temperaturfält och vindspår
+
+- Användarverifiering av Regnvakt 1.0.1144 visade att nederbörden var borttagen, men temperaturfältet hade fortfarande tydliga block/rutnätskanter och vindspåren upplevdes som raka och mekaniska.
+- Temperaturfältets renderingsupplösning höjdes från 26×20 till 120×90 celler och färgopaciteten sänktes från 0,47 till 0,34 för att minska synliga cellgränser och ge ett mjukare uttryck.
+- Vindvisualiseringens täthet justerades ned något (360 till 300 partiklar), spårlängden minskades från 44 till 36 punkter och den breda halo-linjen gjordes smalare (2,8 till 1,8 pt) för att minska intrycket av parallella streck.
+- Ingen vindriktning har manipulerats; kurvaturen begränsas av de faktiska Open-Meteo-vektorerna och deras 9×9 modellunderlag. Mer organisk strömning kräver bättre vindfältdata eller en annan validerad interpoleringsmodell, inte påhittad turbulens.
+- Ändrad fil: `VADER/RadarMapView.swift`; dokumentation: `docs/DEVELOPMENT_LOG.md`.
+- Teststatus: ändringarna är committade men ännu inte byggda i CI. Enhetsbygge och frosttester inväntas. Ny IPA är inte tillgänglig ännu.
