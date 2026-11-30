@@ -2245,3 +2245,15 @@ completionHandler([.banner, .sound, .list])
 - **Berörda appfiler:** `VADER/RadarMapView.swift` (kodcommit `aa5d5daea8d6a4f8252eaebdb4fe011587240096`); denna post dokumenterar CI och artifact. **Dokumentationsfil:** `docs/DEVELOPMENT_LOG.md`.
 - **Branch:** `feature/frost-notification-audit`. PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** fysisk iPhone-testning efter signering, särskilt att radarens tidslinje startar vid senaste observation och att uppspelningen övergår naturligt till nowcast. Följ upp moln-/nederbördsmarkörer och leverantörsfallback i verklig nätverksmiljö.
+
+
+## 2026-11-30 – Förhindra tidsmässigt hopp bakåt vid radarloop
+
+- Granskning av uppspelningsloopen visade att när sista frame nåddes sattes index till `0`. Eftersom LibreWXR-sekvensen innehåller både äldre observationer och framtida nowcast innebar det att uppspelningen hoppade tillbaka till den äldsta sparade historikframen och spelade hela historiken igen.
+- Ändrade loopens slutpunkt till `latestObservedFrameIndex`. Efter sista nowcast-framen börjar nästa varv därmed om vid den senaste observerade framen, inte längst bak i historiken. Manuellt vald historik spelas fortfarande framåt; vid sekvensslut återgår loopen till aktuell observation.
+- Ingen interpolation eller syntetisk väderdata har lagts till. Frame-cadence och tile fade är oförändrade.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Kodcommit:** `9a4cba92cf54c63c08742086aa4d15f40272cfef`.
+- **Tester:** statisk kontroll av övergångsvillkoret och granskning av frame-sortering/observationsindex. GitHub Actions för kodändringen inväntas; ingen fysisk iPhone-testning utförd.
+- **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** CI XCTest/Release-build och fysisk kontroll av att loopen inte längre gör ett stort tidsmässigt hopp bakåt och att den visuella sekvensen upplevs naturlig.
