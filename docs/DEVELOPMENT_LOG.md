@@ -2079,3 +2079,14 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen lokal Xcode-kompilering. CI #1101 inväntas för den tidigare koden; korrigeringen behöver egen CI-körning. Ingen fysisk iPhone-testning.
 - **Git:** branch `feature/frost-notification-audit`; kodcommit `9a67cfb154f5cbdc35dc77f92f1c51b558b8e47d`. PR #1 fortsatt Draft, ej mergad.
 - **Kvarstår:** CI för korrigeringen och kontroll av sena tile-callbacks efter att source tagits bort. Fysisk verifiering av rollback och radaruppspelning återstår.
+
+
+## 2026-11-30 – Ignorera sena tile-fel från borttagna radar-källor
+
+- Kodgranskning identifierade ett återstående livscykelfall: MapLibre kan rapportera en sen tile-callback efter att en radarkälla redan tagits bort. Den tidigare felhanteringen filtrerade på radar-prefix men kunde därför registrera ett fel för en källa som inte längre ägs av koordinatorn.
+- Införde trackedRadarSourceIDs, synkroniserad med samma NSLock som felmängden. En ny radar-source registreras innan den läggs till i MapLibre-stilen. Tile-callbacken registrerar .error endast om source-ID fortfarande är spårat.
+- När en källa pensioneras/rensas tas den bort ur både felmängden och spårningsmängden. Vid omladdning av stilen nollställs båda mängderna. Callbacken fortsätter att endast hantera lokalt state; inga MapLibre-style- eller UI-objekt nås från callbacken.
+- **Berörd fil:** VADER/RadarMapView.swift.
+- **Tester:** ingen lokal Xcode-kompilering eller fysisk iPhone-testning. CI #1102 (run 46365539116) har startat för tidigare kodcommit 9a67cfb...; den omfattar inte denna nya ändring. En ny CI-körning för commit cb6ea3b61a772df2dcf0cd6e84324d8474505936 måste verifieras.
+- **Git:** branch feature/frost-notification-audit; kodcommit cb6ea3b61a772df2dcf0cd6e84324d8474505936. PR #1 fortsatt Draft, ej mergad.
+- **Kvarstår:** CI för denna ändring, verifiering av sena callbacks och rollback på fysisk iPhone, samt separat granskning av moln-/nederbördslager och radartidslinjens UI.
