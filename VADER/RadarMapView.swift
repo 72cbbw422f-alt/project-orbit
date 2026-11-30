@@ -1905,6 +1905,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
 
                 // Restore the last known frame instead of retiring it after a
                 // partially failed tile load. Keep this rollback source active.
+                // Its source tracking must survive cleanup so later tile errors
+                // from the restored frame can still be detected.
+                let staleRetiredSourceIDs = retiredRadarLayers.dropLast().map(\.sourceID)
                 if let previous = retiredRadarLayers.last {
                     activeRadarLayerID = previous.layerID
                     activeRadarSourceID = previous.sourceID
@@ -1920,7 +1923,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                     activeRadarLayerID = nil
                     activeRadarSourceID = nil
                 }
-                discardRadarTileErrors(for: [failedSourceID] + retiredRadarLayers.map(\.sourceID))
+                discardRadarTileErrors(for: [failedSourceID] + staleRetiredSourceIDs)
                 retiredRadarLayers.removeAll()
                 appliedIdentity = nil
                 mapView.setNeedsDisplay()
