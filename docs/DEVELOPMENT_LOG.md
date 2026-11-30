@@ -2283,3 +2283,6 @@ completionHandler([.banner, .sound, .list])
 - **Kodcommits:** `f7df323771d93aad4d37cc99952d5788f1f28899`. Föregående felaktiga version: `a2329c387ad0004ae9f9bad37bcce264b2c32d32`.
 - **Tester:** CI #1128 failure med exakt kompilatorfel enligt ovan. Den förenklade versionen är ännu inte byggd/testad; ny CI inväntas. Ingen fysisk iPhone-verifiering.
 - **Branch:** `feature/frost-notification-audit`; PR #1 öppen, Draft och ej mergad. Produktionsgren oförändrad.
+
+
+- **Uppföljande statisk kontroll:** efter förenklingen upptäcktes en kvarvarande coordinator-tilldelning till den borttagna playback-egenskapen i `updateUIView`. Den är borttagen i commit `b351837d22bf29ba1fd3b949a5f06cbb99bdf975` innan den senaste CI-körningen hunnit verifieras. Detta är nu den aktuella källversionen som ska byggas.
