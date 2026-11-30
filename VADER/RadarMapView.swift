@@ -790,7 +790,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     HStack(spacing: 7) {
                         Circle().fill(Color(red: 0.35, green: 0.88, blue: 0.83)).frame(width: 7, height: 7)
-Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \\(provider.rawValue.uppercased())"))))
+Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \(provider.rawValue.uppercased())"))))
                             .font(.system(size: 12, weight: .heavy))
                             .tracking(0.8)
                             .foregroundStyle(.white)
@@ -991,11 +991,11 @@ Label("Nederbörd", systemImage: "cloud.snow.fill")
                             }
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
                             if let center = windSamples.first(where: { $0.id == 40 }) {
-                                Text("Temperatur vid kartans mittpunkt: \\(String(format: "%.1f", center.temperature)) °C")
+                                Text("Temperatur vid kartans mittpunkt: \(String(format: "%.1f", center.temperature)) °C")
                                     .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             }
                             HStack(spacing: 10) {
-                                ForEach([("≤ −10°", Color.blue), ("−10–0°", Color.cyan), ("0–10°", Color.green), ("10–20°", Color.yellow), ("20°+", Color.red)], id: \\.0) { item in
+                                ForEach([("≤ −10°", Color.blue), ("−10–0°", Color.cyan), ("0–10°", Color.green), ("10–20°", Color.yellow), ("20°+", Color.red)], id: \.0) { item in
                                     HStack(spacing: 4) {
                                         Circle().fill(item.1).frame(width: 7, height: 7)
                                         Text(item.0).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
