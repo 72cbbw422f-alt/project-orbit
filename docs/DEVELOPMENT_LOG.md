@@ -2402,3 +2402,29 @@ completionHandler([.banner, .sound, .list])
 - XCTest, iOS Release-bygge och IPA-paketering måste verifieras i ny GitHub Actions-körning.
 - Fysisk iPhone-verifiering krävs för faktisk tile-ålder, leverantörsreserv och att gammal data inte visas som live.
 - PR #1 hålls fortsatt Draft och mergas inte före verifiering.
+
+
+## 2026-11-30 – SMHI QCOMP återinförd som primär radarkälla
+
+### Korrigering efter kontroll av SMHI:s aktuella katalog
+- En ny direktgranskning av den levande katalogen `https://data-download.smhi.se/data/meteorology/radar/` visar att både QCOMP-HDF5 och QCOMP-PNG faktiskt publiceras löpande. De senaste PNG-filerna i katalogen hade femminutersstämplar och uppdateringstider samma kväll 2026-11-30.
+- SMHI:s README bekräftar att PNG och HDF5 är officiella format, att QCOMP är kvalitetsbaserad kompositering, att produkten innehåller de 12 svenska radaranläggningarna och genereras var femte minut, med sex timmars filretention.
+- Den tidigare anteckningen om att ingen kompatibel SMHI-PNG fanns i katalogen var felaktig. Det tidigare HTTP 401-felet har inte reproducerats i denna nya kataloggranskning; det är därför inte tillräckligt skäl att helt hoppa över SMHI.
+
+### Implementerat
+- `loadFrames` provar nu SMHI QCOMP PNG först och använder den befintliga SWEREF99-georefererade bildöverlagringen.
+- SMHI-källan väljs först efter att aktuell fil har hämtats och avkodats som en riktig PNG-bild.
+- Om SMHI misslyckas eller är för gammal provas LibreWXR, därefter RainViewer. Båda externa tilekällorna måste klara faktisk tile-validering.
+- SMHI-bildbegäran skickar nu samma tydliga User-Agent som katalogbegäran.
+- Kartuttributeringen visar SMHI när den officiella SMHI-bilden används.
+- Felöversättningen bevarar nu HTTP-status och felbeskrivning från SMHI i stället för att dölja dem bakom ett generiskt parse-fel.
+
+### Källor
+- SMHI radar README: https://data-download.smhi.se/data/example_files/meteorology/radar/Filecontent_README
+- Levande SMHI radarkatalog: https://data-download.smhi.se/data/meteorology/radar/
+
+### Verifiering
+- Kodändringarna är committade på `feature/frost-notification-audit`.
+- Ny GitHub Actions-körning ska verifiera enhetstester, Release-bygge och IPA-paketering.
+- Att SMHI:s katalog listar färska PNG-filer bekräftar inte ensamt att appens iPhone-klient kan hämta dem; det måste bekräftas av körning och fysisk enhet.
+- PR #1 är fortsatt Draft och mergas inte före verifiering.
