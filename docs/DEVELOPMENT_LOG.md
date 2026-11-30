@@ -2230,3 +2230,18 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ändringen inväntar GitHub Actions XCTest och Release-build. Ingen fysisk iPhone-verifiering utförd.
 - **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** verifiera byggkedjan och testa att tidslinjen startar vid senaste observation på fysisk enhet.
+
+
+## 2026-11-30 – Radarstart verifierad i CI och IPA 1.0.1122
+
+- GitHub Actions #1122, run ID `46384408006`, commit `366cc4fcced77f90592cdf8ab13194742f832bd5`: **completed / success**.
+- Samtliga steg godkända: Xcode/XcodeGen, appikon, projektgenerering, simulatorval, frost-/risk-XCTest, iOS device Release-build, osignerad IPA-paketering och artifact upload.
+- Artifact ID `15360389992`, `Regnvakt-1.0.1122-build-1122.1`, ZIP 4 986 078 byte.
+- Nedladdad IPA `Regnvakt-1.0.1122-build-1122.1.ipa`, 5 029 460 byte. IPA ZIP integrity test: OK.
+- Verifierad Info.plist: bundle ID `app.walnut8211.vadra`, version `1.0.1122`, build `1122.1`, minimum iOS `17.0`, `UIBackgroundModes = fetch`, BGTaskScheduler-ID `app.walnut8211.vadra.weather-refresh`.
+- IPA saknar `embedded.mobileprovision` och `_CodeSignature`; den är osignerad och kräver signering/provisionering före installation.
+- SHA-256 IPA: `ef652de5ed40c9fa5e07d2a5326584c857ebcd148d9eea924f71ea638f585fbd`.
+- **Testomfång:** automatiserade GitHub XCTest och iOS Release-build passerade; IPA-arkivet och centrala metadata verifierades lokalt. Ingen fysisk iPhone-installation eller visuell verifiering av radarens startposition/animation har gjorts.
+- **Berörda appfiler:** `VADER/RadarMapView.swift` (kodcommit `aa5d5daea8d6a4f8252eaebdb4fe011587240096`); denna post dokumenterar CI och artifact. **Dokumentationsfil:** `docs/DEVELOPMENT_LOG.md`.
+- **Branch:** `feature/frost-notification-audit`. PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** fysisk iPhone-testning efter signering, särskilt att radarens tidslinje startar vid senaste observation och att uppspelningen övergår naturligt till nowcast. Följ upp moln-/nederbördsmarkörer och leverantörsfallback i verklig nätverksmiljö.
