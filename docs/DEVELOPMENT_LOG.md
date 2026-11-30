@@ -2313,3 +2313,13 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** kodändringen inväntar GitHub Actions XCTest och iOS Release-build. Statisk kontroll av ändrade övergångsvillkor genomförd. Ingen fysisk iPhone-verifiering ännu.
 - **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad. Produktionsgren orörd.
 - **Kvarstår:** verifiera CI och testa på fysisk iPhone att kartan inte blir tom under frame-byte, att tilefel behåller föregående bild och att ekoeffekten inte återkommer.
+
+## 2026-11-30 – Behåll föregående radarbild synlig under tilehämtning
+
+- Användarens inspelning från Regnvakt 1.0.1136 (11,5 sekunder) visar återkommande tomma kartsteg mellan synliga nederbördsbilder under tidslinjeuppspelning.
+- Efterkontroll av den aktuella koden visade att `applyRadarIfReady()` fortfarande satte föregående radarlagers `isVisible = false` direkt när nästa frame skapades. Det motsade avsikten i den tidigare staged hand-off-lösningen: det nya lagret hade samtidigt opacitet 0 medan tiles hämtades. Därför blev kartan tom tills nya tiles nådde idle.
+- Tog bort den omedelbara döljningen. Föregående lyckade radarbild ligger nu kvar synlig under tilehämtningen; när inkommande källa når idle utan registrerat tilefel visas den nya bilden och föregående lager tas bort. Vid tilefel ska den gamla bilden fortsätta visas.
+- **Berörda filer:** `VADER/RadarMapView.swift`, `docs/DEVELOPMENT_LOG.md`.
+- **Tester:** statisk kontroll av lagerlivscykeln; GitHub Actions XCTest, Release-build och IPA-paketering återstår för denna commit. Fysisk iPhone-verifiering krävs efter installation.
+- **Git:** kodcommit `77335012b6d136b6e76055eeec200ccc92f6d9c5`; dokumentationscommit inväntar skrivning. Gren `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad.
+- **Kvarstår:** verifiera att varje tidssteg antingen behåller föregående radarbild eller byter till den nya utan tomt mellanrum, samt att felaktiga tiles inte ersätter senast lyckade frame.
