@@ -155,57 +155,84 @@ private enum RadarService {
         return "SMHI:s bildlista kunde inte tolkas"
     }
 
+    private struct SMHIDayResponse: Decodable {
+        struct FileEntry: Decodable {
+            struct Format: Decodable {
+                let key: String
+                let link: String
+            }
+            let valid: String
+            let formats: [Format]
+        }
+        let files: [FileEntry]
+    }
+
     private static func loadSMHIFrames() async throws -> [RadarFrame] {
-        let directory = URL(string: "https://data-download.smhi.se/data/meteorology/radar/")!
-        var request = URLRequest(url: directory)
-        request.timeoutInterval = 20
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("Regnvakt iOS", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              let html = String(data: data, encoding: .utf8) else {
-            throw URLError(.badServerResponse)
+        // Use SMHI's current Open Data API. The legacy data-download PNG
+        // directory can return HTTP 401 even while the open API is healthy.
+        let base = "https://opendata-download-radar.smhi.se/api/version/latest/area/sweden/product/comp"
+        let now = Date()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+
+        var days = [today]
+        if now.timeIntervalSince(today) < 60 * 60 {
+            days.append(yesterday)
         }
 
-        // SMHI's official QCOMP PNGs are timestamped in UTC and generated every five minutes.
-        let pattern = #"RADAR_SWE_EPSG3006_QCOMP_(\d{12})\.png"#
-        let regex = try NSRegularExpression(pattern: pattern)
-        let range = NSRange(html.startIndex..., in: html)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyyMMddHHmm"
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
 
         var frames: [RadarFrame] = []
-        for match in regex.matches(in: html, range: range) {
-            guard let matchRange = Range(match.range(at: 1), in: html) else { continue }
-            let stamp = String(html[matchRange])
-            guard let date = formatter.date(from: stamp) else { continue }
-            let filename = "RADAR_SWE_EPSG3006_QCOMP_\(stamp).png"
-            frames.append(RadarFrame(time: date, path: directory.appendingPathComponent(filename).absoluteString, provider: .smhi))
-        }
-        let unique = Dictionary(grouping: frames, by: { $0.time })
-        let sorted = unique.values.compactMap { $0.first }.sorted { $0.time < $1.time }
-        let recent = Array(sorted.suffix(25))
-        guard let newest = recent.last?.time else { throw URLError(.cannotParseResponse) }
+        for day in days {
+            let components = calendar.dateComponents([.year, .month, .day], from: day)
+            guard let year = components.year, let month = components.month, let date = components.day,
+                  let url = URL(string: String(format: "%@/%04d/%02d/%02d.json?format=png", base, year, month, date)) else {
+                continue
+            }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue("Regnvakt iOS", forHTTPHeaderField: "User-Agent")
 
-        // QCOMP frames are generated every five minutes. Do not keep presenting
-        // an old SMHI image as live radar during an upstream outage; let the
-        // RainViewer fallback take over when the newest frame is stale.
-        let frameAge = Date().timeIntervalSince(newest)
-        guard frameAge >= -5 * 60, frameAge <= 20 * 60 else {
-            throw URLError(.cannotLoadFromNetwork)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw URLError(.badServerResponse)
+            }
+            if http.statusCode == 404 { continue }
+            guard http.statusCode == 200 else {
+                let body = String(data: data.prefix(160), encoding: .utf8)
+                throw RadarImageError.httpStatus(http.statusCode, body)
+            }
+
+            let listing = try JSONDecoder().decode(SMHIDayResponse.self, from: data)
+            for entry in listing.files {
+                guard let timestamp = formatter.date(from: entry.valid),
+                      let png = entry.formats.first(where: { $0.key.lowercased() == "png" }),
+                      let imageURL = URL(string: png.link),
+                      imageURL.scheme == "https" else { continue }
+                frames.append(RadarFrame(time: timestamp, path: imageURL.absoluteString, provider: .smhi))
+            }
         }
 
-        // A directory listing and a recent timestamp do not prove that the
-        // actual radar PNG is downloadable or decodable. Validate the newest
-        // QCOMP image before selecting SMHI as the active provider; otherwise
-        // loadFrames falls through to the independently validated tile feeds.
-        guard let newestFrame = recent.last else {
-            throw URLError(.cannotParseResponse)
+        let sorted = Dictionary(grouping: frames, by: { $0.time })
+            .compactMap { $0.value.first }
+            .sorted { $0.time < $1.time }
+        let recent = Array(sorted.filter { $0.time <= now }.suffix(25))
+        guard let newestFrame = recent.last else { throw URLError(.cannotParseResponse) }
+
+        let age = now.timeIntervalSince(newestFrame.time)
+        guard age >= -5 * 60, age <= maximumObservedFrameAge else {
+            throw RadarFeedError.staleFrame(provider: "SMHI", ageMinutes: max(0, Int(age / 60)))
         }
+
+        // Verify the exact API-provided PNG link before selecting SMHI.
         _ = try await loadImage(for: newestFrame)
-
         return recent
     }
 
