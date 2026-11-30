@@ -2368,3 +2368,8 @@ completionHandler([.banner, .sound, .list])
 - Kodcommit: `1415e43fbb9a4ff1227c2e4d072258f04c50fc80`.
 - Validering återstår: GitHub Actions XCTest, iOS Release-bygge och IPA-paketering. På fysisk iPhone måste platsbehörighet godkännas för att den verkliga GPS-positionen ska visas. Kontrollera även att vald radarkälla levererar tiles i det aktuella kartområdet och att temperaturfältets högre upplösning håller stabil bildfrekvens.
 - PR #1 ska fortsatt vara Draft och inte mergas före verifiering på enheten.
+
+
+- Uppföljande vindförbättring: ökade Open-Meteo:s faktiska provpunkter från 9×9 till 11×11 och renderingsfältet från 48×36 till 64×48. Vindriktning och hastighet hämtas fortsatt från modellen; ingen syntetisk turbulens eller påhittad vind har lagts till.
+- Uppdateringsknappen följer nu valt lager och hämtar vind-/temperaturdata när något av dessa lägen visas, annars uppdateras radarn.
+- Senaste kodcommits: `65979b1879a12c579db297fd45a7e2c403f924b1` och `ae50fb0e937b5df8d83b699d8ea71cf67c152351`.
