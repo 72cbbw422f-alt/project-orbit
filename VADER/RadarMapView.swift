@@ -303,6 +303,7 @@ private struct WindSample: Identifiable {
     let speed: Double
     let direction: Double
     let gust: Double
+    let temperature: Double
     let cloudCover: Double
     let precipitationType: Int
     let precipitation: Double
@@ -418,7 +419,7 @@ private struct WindFieldOverlay: View {
                 let now = timeline.date.timeIntervalSinceReferenceDate
                 // Fewer, longer-lived trails create a calmer visual field and
                 // leave more rendering headroom on older iPhones.
-                let particleCount = 64
+                let particleCount = 150
                 for index in 0..<particleCount {
                     // Deterministic pseudo-random seed points; particles drift continuously
                     // through the interpolated Open-Meteo wind field and then respawn.
@@ -427,7 +428,7 @@ private struct WindFieldOverlay: View {
                     let seed = CGPoint(x: seedX * size.width, y: seedY * size.height)
                     let duration = 4.8 + Double((index * 7) % 13) * 0.43
                     let phase = (now / duration + Double(index) * 0.137).truncatingRemainder(dividingBy: 1.0)
-                    let progress = phase * 28.0
+                    let progress = phase * 38.0
                     let steps = Int(progress)
                     let remainder = progress - Double(steps)
                     var point = seed
@@ -474,7 +475,7 @@ private struct WindFieldOverlay: View {
                     guard let head = trail.last else { continue }
                     let color = tint(localSpeed)
                     if trail.count > 2 {
-                        let visibleTrail = Array(trail.suffix(16))
+                        let visibleTrail = Array(trail.suffix(24))
                         var smoothPath = Path()
                         smoothPath.move(to: visibleTrail[0])
                         if visibleTrail.count > 2 {
@@ -514,6 +515,63 @@ private struct WindFieldOverlay: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+
+private struct TemperatureFieldOverlay: View {
+    let samples: [WindSample]
+    let projectedPoints: [WindScreenPoint]
+    let show: Bool
+
+    private let columns = 26
+    private let rows = 20
+
+    private func tint(_ value: Double) -> Color {
+        switch value {
+        case ..<(-10): return Color(red: 0.20, green: 0.34, blue: 0.88)
+        case ..<0: return Color(red: 0.22, green: 0.67, blue: 0.96)
+        case ..<8: return Color(red: 0.25, green: 0.78, blue: 0.67)
+        case ..<16: return Color(red: 0.62, green: 0.82, blue: 0.36)
+        case ..<24: return Color(red: 0.98, green: 0.72, blue: 0.27)
+        default: return Color(red: 0.92, green: 0.30, blue: 0.24)
+        }
+    }
+
+    var body: some View {
+        let positions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
+        let valid = samples.compactMap { sample -> (CGPoint, Double)? in
+            guard let point = positions[sample.id], sample.temperature.isFinite else { return nil }
+            return (CGPoint(x: point.x, y: point.y), sample.temperature)
+        }
+        Canvas { context, size in
+            guard show, valid.count >= 9, size.width > 0, size.height > 0 else { return }
+            let cellWidth = size.width / CGFloat(columns)
+            let cellHeight = size.height / CGFloat(rows)
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let x = (Double(column) + 0.5) / Double(columns)
+                    let y = (Double(row) + 0.5) / Double(rows)
+                    var weighted = 0.0
+                    var total = 0.0
+                    for (point, temperature) in valid {
+                        let dx = x - point.x
+                        let dy = y - point.y
+                        let distanceSquared = dx * dx + dy * dy
+                        let weight = 1.0 / max(distanceSquared * distanceSquared, 0.000018)
+                        weighted += temperature * weight
+                        total += weight
+                    }
+                    guard total > 0 else { continue }
+                    let rect = CGRect(x: CGFloat(column) * cellWidth - 1,
+                                      y: CGFloat(row) * cellHeight - 1,
+                                      width: cellWidth + 2, height: cellHeight + 2)
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.47)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -594,6 +652,7 @@ struct RadarMapView: View {
     @State private var windSamples: [WindSample] = []
     @State private var windLayer: WindLayer = .speed
     @State private var showWind = false
+    @State private var showTemperature = false
     @State private var showClouds = false
     @State private var showPrecipitationTypes = false
     @State private var windStatus = "Hämtar vindfält…"
@@ -650,7 +709,7 @@ struct RadarMapView: View {
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(2.2)
                             .foregroundStyle(Color(red: 0.98, green: 0.58, blue: 0.40))
-                        Text(showWind ? "Vindradar" : "Nederbördsradar")
+Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbördsradar"))
                             .font(.system(size: 25, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                         Text(place)
@@ -661,6 +720,7 @@ struct RadarMapView: View {
                     Button {
                         showWind.toggle()
                         showClouds = false
+                        showTemperature = false
                         showRadar = !showWind
                         if showWind && windSamples.isEmpty { Task { await refreshWindField() } }
                     } label: {
@@ -701,7 +761,7 @@ struct RadarMapView: View {
                             if size.width > 0 && size.height > 0 { windMapSize = size }
                             // Invalidate any response for the previous camera position immediately.
                             windRequestID = UUID()
-                            if showWind || showClouds || showPrecipitationTypes {
+                            if showWind || showTemperature || showClouds || showPrecipitationTypes {
                                 // Keep the last successful field visible at its own coordinates
                                 // while the replacement request is debounced and fetched.
                                 // WindFieldOverlay uses windSamplesCenter, never the pending camera center.
@@ -725,10 +785,12 @@ struct RadarMapView: View {
                         show: showWind,
                         gustMode: windLayer == .gust
                     )
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    TemperatureFieldOverlay(samples: windSamples, projectedPoints: windScreenPoints, show: showTemperature)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     HStack(spacing: 7) {
                         Circle().fill(Color(red: 0.35, green: 0.88, blue: 0.83)).frame(width: 7, height: 7)
-                        Text(showWind ? "VIND • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \(provider.rawValue.uppercased())")))
+Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \\(provider.rawValue.uppercased())"))))
                             .font(.system(size: 12, weight: .heavy))
                             .tracking(0.8)
                             .foregroundStyle(.white)
@@ -824,6 +886,7 @@ struct RadarMapView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                         Button {
                             showWind = false
+                            showTemperature = false
                             showClouds = false
                             showPrecipitationTypes = false
                             showRadar = true
@@ -839,6 +902,7 @@ struct RadarMapView: View {
 
                         Button {
                             showWind = true
+                            showTemperature = false
                             showClouds = false
                             showPrecipitationTypes = false
                             showRadar = false
@@ -856,6 +920,7 @@ struct RadarMapView: View {
 
                         Button {
                             showWind = false
+                            showTemperature = false
                             showClouds = false
                             showPrecipitationTypes = true
                             // Type mode is a forecast-model layer, not a radar-image
@@ -864,7 +929,7 @@ struct RadarMapView: View {
                             showRadar = false
                             Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
                         } label: {
-                            Label("Prognos", systemImage: "cloud.snow.fill")
+Label("Nederbörd", systemImage: "cloud.snow.fill")
                                 .font(.system(size: 15, weight: .bold))
                                 .frame(maxWidth: .infinity).frame(height: 64)
                                 .foregroundStyle(showPrecipitationTypes ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
@@ -873,6 +938,23 @@ struct RadarMapView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                        Button {
+                            showWind = false
+                            showTemperature = true
+                            showClouds = false
+                            showPrecipitationTypes = false
+                            showRadar = false
+                            if windSamples.isEmpty { Task { await refreshWindField() } }
+                        } label: {
+                            Label("Temperatur", systemImage: "thermometer.medium")
+                                .font(.system(size: 15, weight: .bold))
+                                .frame(maxWidth: .infinity).frame(height: 64)
+                                .foregroundStyle(showTemperature ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
+                                .background(showTemperature ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
+                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(showTemperature ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+
                     if showWind {
                         HStack(spacing: 10) {
                             ForEach(WindLayer.allCases, id: \.self) { layer in
@@ -894,6 +976,35 @@ struct RadarMapView: View {
                                 .font(.system(size: 11, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(.white.opacity(0.55))
                         }
+                    }
+                    if showTemperature {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("TEMPERATUR ÖVER KARTOMRÅDET")
+                                .font(.system(size: 12, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
+                            Text("Open-Meteo • aktuell lufttemperatur på 2 meters höjd")
+                                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
+                            HStack {
+                                Text(windStatus)
+                                Spacer()
+                                Text(windUpdated?.formatted(date: .omitted, time: .shortened) ?? "—")
+                                    .monospacedDigit()
+                            }
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
+                            if let center = windSamples.first(where: { $0.id == 40 }) {
+                                Text("Temperatur vid kartans mittpunkt: \\(String(format: "%.1f", center.temperature)) °C")
+                                    .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                            }
+                            HStack(spacing: 10) {
+                                ForEach([("≤ −10°", Color.blue), ("−10–0°", Color.cyan), ("0–10°", Color.green), ("10–20°", Color.yellow), ("20°+", Color.red)], id: \\.0) { item in
+                                    HStack(spacing: 4) {
+                                        Circle().fill(item.1).frame(width: 7, height: 7)
+                                        Text(item.0).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
+                                    }
+                                }
+                            }
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
                     }
                     if showWind {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1066,7 +1177,7 @@ struct RadarMapView: View {
             nowcastRequestID = UUID()
             // A newly selected town is a new geographic map context.
             Task {
-                if showWind || showClouds || showPrecipitationTypes {
+                if showWind || showTemperature || showClouds || showPrecipitationTypes {
                     await refreshWindField(center: mapCoordinate)
                 }
                 await refreshPrecipitationType()
@@ -1396,7 +1507,7 @@ struct RadarMapView: View {
         components.queryItems = [
             URLQueryItem(name: "latitude", value: coordinates.map { String($0.0) }.joined(separator: ",")),
             URLQueryItem(name: "longitude", value: coordinates.map { String($0.1) }.joined(separator: ",")),
-            URLQueryItem(name: "current", value: "wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,precipitation,rain,showers,snowfall,weather_code"),
+            URLQueryItem(name: "current", value: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,precipitation,rain,showers,snowfall,weather_code"),
             URLQueryItem(name: "hourly", value: "precipitation_type,precipitation,rain,snowfall"),
             URLQueryItem(name: "wind_speed_unit", value: "ms"),
             URLQueryItem(name: "timezone", value: "auto")
@@ -1424,7 +1535,9 @@ struct RadarMapView: View {
                 guard index < coordinates.count,
                       let current = root["current"] as? [String: Any],
                       let speed = (current["wind_speed_10m"] as? NSNumber)?.doubleValue,
-                      let direction = (current["wind_direction_10m"] as? NSNumber)?.doubleValue else { continue }
+                      let direction = (current["wind_direction_10m"] as? NSNumber)?.doubleValue,
+                      let temperature = (current["temperature_2m"] as? NSNumber)?.doubleValue,
+                      temperature.isFinite else { continue }
                 // Gusts are optional in some model responses. A missing gust
                 // value must not discard an otherwise valid wind observation.
                 let gust = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? speed
@@ -1505,6 +1618,7 @@ struct RadarMapView: View {
                     speed: speed,
                     direction: direction,
                     gust: gust,
+                    temperature: temperature,
                     cloudCover: cloud,
                     precipitationType: type,
                     precipitation: classifiedAmount
