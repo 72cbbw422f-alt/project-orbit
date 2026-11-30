@@ -2300,3 +2300,16 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** CI XCTest och Release-build godkända; IPA-arkiv och metadata kontrollerade. Ingen fysisk iPhone-verifiering av skuggeffekt, tilelatens eller upplevd animationsjämnhet.
 - **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** användartest på signerad iPhone-installation. Testa särskilt om skuggeffekten är borta och om uppspelningen känns jämn; nätverkslatens kan fortfarande begränsa takten.
+
+
+## 2026-11-30 – Atomärt byte av radarramar utan tomma mellanrum
+
+- Användarens skärminspelning av version 1.0.1133 visar tydliga tomma radaravbrott vid cirka 12 och 16 sekunder.
+- Kodgranskning kopplade avbrotten till att föregående rasterlager dolts omedelbart när nästa frame lades till, innan nya tiles säkert var synliga.
+- Ändrade lagerbytet till staged hand-off: föregående bild hålls synlig medan nästa lager laddas. Det nya lagret är aktivt för tilehämtning men har 0 i rasteropacitet. När MapLibre når idle utan registrerat tilefel görs den nya framen synlig och föregående lager tas bort. Vid tilefel tas den nya framen bort och föregående bild lämnas kvar.
+- Rasterfade är fortsatt 0 ms för att undvika att två olika observationstidpunkter blandas. Ingen interpolerad nederbördsdata har lagts till.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Kodcommits:** `608f2b5fe9383a5f0da737338928f39501765f8d` (staged hand-off) och `8b0bde95502c6fb5fd1cf5bf301bb78dda76f9ee` (transparent men aktivt tilelager för att MapLibre ska begära tiles).
+- **Tester:** kodändringen inväntar GitHub Actions XCTest och iOS Release-build. Statisk kontroll av ändrade övergångsvillkor genomförd. Ingen fysisk iPhone-verifiering ännu.
+- **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad. Produktionsgren orörd.
+- **Kvarstår:** verifiera CI och testa på fysisk iPhone att kartan inte blir tom under frame-byte, att tilefel behåller föregående bild och att ekoeffekten inte återkommer.
