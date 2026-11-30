@@ -1601,7 +1601,6 @@ private struct RegnvaktMapView: UIViewRepresentable {
         map.maximumZoomLevel = radarTileURL?.contains("api.librewxr.net") == true ? 12 : (radarTileURL == nil ? 10 : 7)
         context.coordinator.latestImage = radarImage
         context.coordinator.latestTileURL = radarTileURL
-        context.coordinator.radarPlaybackActive = radarPlaybackActive
         context.coordinator.latestCloudSamples = cloudSamples
         context.coordinator.cloudsVisible = showClouds
         context.coordinator.precipitationTypesVisible = showPrecipitationTypes
