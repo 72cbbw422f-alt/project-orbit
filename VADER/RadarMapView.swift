@@ -135,6 +135,12 @@ private enum RadarService {
     }
 
     private static func smhiFailureDescription(_ error: Error) -> String {
+        if let radarError = error as? RadarImageError {
+            return radarError.localizedDescription
+        }
+        if let feedError = error as? RadarFeedError {
+            return feedError.localizedDescription
+        }
         if let urlError = error as? URLError {
             switch urlError.code {
             case .cannotLoadFromNetwork: return "SMHI:s senaste bild är för gammal"
