@@ -524,18 +524,31 @@ private struct TemperatureFieldOverlay: View {
     let projectedPoints: [WindScreenPoint]
     let show: Bool
 
-    private let columns = 120
-    private let rows = 90
+    private let columns = 180
+    private let rows = 135
 
+    // Continuous colour interpolation avoids hard bands between temperature classes.
     private func tint(_ value: Double) -> Color {
-        switch value {
-        case ..<(-10): return Color(red: 0.20, green: 0.34, blue: 0.88)
-        case ..<0: return Color(red: 0.22, green: 0.67, blue: 0.96)
-        case ..<8: return Color(red: 0.25, green: 0.78, blue: 0.67)
-        case ..<16: return Color(red: 0.62, green: 0.82, blue: 0.36)
-        case ..<24: return Color(red: 0.98, green: 0.72, blue: 0.27)
-        default: return Color(red: 0.92, green: 0.30, blue: 0.24)
+        let stops: [(Double, SIMD3<Double>)] = [
+            (-20, SIMD3(0.20, 0.34, 0.88)),
+            (-5, SIMD3(0.22, 0.67, 0.96)),
+            (5, SIMD3(0.25, 0.78, 0.67)),
+            (15, SIMD3(0.62, 0.82, 0.36)),
+            (25, SIMD3(0.98, 0.72, 0.27)),
+            (35, SIMD3(0.92, 0.30, 0.24))
+        ]
+        let clamped = min(stops.last!.0, max(stops.first!.0, value))
+        for index in 0..<(stops.count - 1) {
+            let lower = stops[index]
+            let upper = stops[index + 1]
+            if clamped <= upper.0 {
+                let t = (clamped - lower.0) / (upper.0 - lower.0)
+                let rgb = lower.1 + (upper.1 - lower.1) * t
+                return Color(red: rgb.x, green: rgb.y, blue: rgb.z)
+            }
         }
+        let rgb = stops.last!.1
+        return Color(red: rgb.x, green: rgb.y, blue: rgb.z)
     }
 
     var body: some View {
@@ -566,7 +579,7 @@ private struct TemperatureFieldOverlay: View {
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1,
                                       y: CGFloat(row) * cellHeight - 1,
                                       width: cellWidth + 2, height: cellHeight + 2)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.34)))
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.22)))
                 }
             }
         }
@@ -655,6 +668,7 @@ struct RadarMapView: View {
     @State private var showTemperature = true
     @State private var showClouds = false
     @State private var showPrecipitationTypes = false
+    @State private var recenterUserLocation = false
     @State private var windStatus = "Hämtar vindfält…"
     @State private var precipitationDiagnostics = "Väntar på modellvärden…"
     @State private var windUpdated: Date?
@@ -718,19 +732,15 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                     }
                     Spacer()
                     Button {
-                        showWind.toggle()
-                        showClouds = false
-                        showTemperature = false
-                        showRadar = !showWind
-                        if showWind && windSamples.isEmpty { Task { await refreshWindField() } }
+                        recenterUserLocation.toggle()
                     } label: {
-                        Image(systemName: showRadar ? "cloud.rain.fill" : "cloud")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(showRadar ? Color(red: 0.98, green: 0.58, blue: 0.40) : .white.opacity(0.75))
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
                             .frame(width: 44, height: 44)
                             .background(Color.white.opacity(0.09), in: Circle())
                     }
-                    .accessibilityLabel(showRadar ? "Byt till vind" : "Byt till nederbördsradar")
+                    .accessibilityLabel("Visa min aktuella position på kartan")
                     Button { Task { await refreshRadar() } } label: {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 16, weight: .semibold))
@@ -747,8 +757,9 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 ZStack(alignment: .topLeading) {
                     RegnvaktMapView(
                         coordinate: mapCoordinate,
-                        radarImage: nil,
-                        radarTileURL: nil,
+                        radarImage: showRadar ? selectedImage : nil,
+                        radarTileURL: showRadar ? radarTileURL : nil,
+                        recenterUserLocation: recenterUserLocation,
                         locationTitle: place,
                         cloudSamples: windSamples,
                         showClouds: showClouds,
@@ -902,6 +913,24 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .buttonStyle(.plain)
 
+                        Button {
+                            showWind = false
+                            showTemperature = false
+                            showClouds = false
+                            showPrecipitationTypes = false
+                            showRadar = true
+                            isPlaying = false
+                            if frames.isEmpty { Task { await refreshRadar() } }
+                            else { selectedIndex = latestObservedFrameIndex }
+                        } label: {
+                            Label("Regn", systemImage: "cloud.rain.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .frame(maxWidth: .infinity).frame(height: 64)
+                                .foregroundStyle(showRadar ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
+                                .background(showRadar ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
+                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(showRadar ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
 
                     }
                         Button {
@@ -1641,6 +1670,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D
     let radarImage: UIImage?
     let radarTileURL: String?
+    let recenterUserLocation: Bool
     let locationTitle: String
     let cloudSamples: [WindSample]
     let showClouds: Bool
@@ -1656,7 +1686,8 @@ private struct RegnvaktMapView: UIViewRepresentable {
         map.logoView.isHidden = false
         map.attributionButton.isHidden = false
         map.compassView.isHidden = false
-        map.showsUserLocation = false
+        // Show the device's actual location independently from the selected-place marker.
+        map.showsUserLocation = true
         map.allowsRotating = false
         map.allowsTilting = false
         map.minimumZoomLevel = 3
@@ -1664,6 +1695,8 @@ private struct RegnvaktMapView: UIViewRepresentable {
         map.maximumZoomLevel = radarTileURL?.contains("api.librewxr.net") == true ? 12 : 7
         map.setCenter(coordinate, zoomLevel: 7.0, animated: false)
         context.coordinator.lastCoordinate = coordinate
+        context.coordinator.lastRecenterRequest = recenterUserLocation
+        context.coordinator.mapView = map
         context.coordinator.latestImage = radarImage
         context.coordinator.latestTileURL = radarTileURL
         context.coordinator.latestCloudSamples = cloudSamples
@@ -1688,6 +1721,15 @@ private struct RegnvaktMapView: UIViewRepresentable {
         context.coordinator.onRegionChange = onRegionChange
         context.coordinator.onWindProjectionChange = onWindProjectionChange
         context.coordinator.updateLocationMarker(on: map, coordinate: coordinate, title: locationTitle)
+        if context.coordinator.lastRecenterRequest != recenterUserLocation {
+            context.coordinator.lastRecenterRequest = recenterUserLocation
+            if let userCoordinate = map.userLocation?.coordinate,
+               CLLocationCoordinate2DIsValid(userCoordinate) {
+                map.setCenter(userCoordinate, zoomLevel: max(map.zoomLevel, 8.0), animated: true)
+            } else {
+                map.setCenter(coordinate, zoomLevel: max(map.zoomLevel, 7.0), animated: true)
+            }
+        }
         let projectionIdentity = "\(Int(map.bounds.width))x\(Int(map.bounds.height))|" + cloudSamples.map { "\($0.id):\($0.latitude):\($0.longitude)" }.joined(separator: "|")
         if context.coordinator.projectionSamplesIdentity != projectionIdentity {
             context.coordinator.publishWindProjectionIfNeeded(from: map, identity: projectionIdentity)
@@ -1715,6 +1757,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
             self.onRegionChange = onRegionChange
         }
         weak var mapView: MLNMapView?
+        var lastRecenterRequest = false
         var latestImage: UIImage?
         var latestTileURL: String?
         var latestCloudSamples: [WindSample] = []
