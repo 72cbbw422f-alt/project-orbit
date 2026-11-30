@@ -10,6 +10,10 @@ on:
     branches: [feature/wind-radar]
   workflow_dispatch:
 
+concurrency:
+  group: regnvakt-ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -57,6 +61,7 @@ jobs:
           echo "Selected simulator: $DEVICE_ID"
 
       - name: Run frost risk unit tests
+        timeout-minutes: 15
         run: |
           xcodebuild \
             -project VADER.xcodeproj \
