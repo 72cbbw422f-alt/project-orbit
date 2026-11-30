@@ -1993,15 +1993,12 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 return
             }
 
-            // Give every frame its own source/layer IDs. The old frame remains
-            // visible below the incoming frame while MapLibre fetches its tiles.
-            // It is removed only from mapViewDidBecomeIdle after the new frame
-            // has finished rendering, preventing the blank-map flash on every
-            // ten-minute timestamp change.
-            // Keep exactly one previous frame beneath the incoming frame.
-            // If rapid refreshes arrive before MapLibre reaches idle, older
-            // retired sources must not accumulate indefinitely. The active
-            // frame remains visible while the newest source is loading.
+            // Give every frame its own source/layer IDs. The previous frame is
+            // hidden immediately to prevent time-separated precipitation from
+            // blending into an echo trail, but its source is retained as a
+            // rollback until the incoming tiles settle. If the new source fails,
+            // mapViewDidBecomeIdle restores the previous layer. Keep at most one
+            // rollback frame so rapid refreshes cannot accumulate stale sources.
             for item in retiredRadarLayers {
                 if let layer = style.layer(withIdentifier: item.layerID) {
                     style.removeLayer(layer)
