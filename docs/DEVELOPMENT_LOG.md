@@ -2357,3 +2357,14 @@ completionHandler([.banner, .sound, .list])
 - Ingen vindriktning har manipulerats; kurvaturen begränsas av de faktiska Open-Meteo-vektorerna och deras 9×9 modellunderlag. Mer organisk strömning kräver bättre vindfältdata eller en annan validerad interpoleringsmodell, inte påhittad turbulens.
 - Ändrad fil: `VADER/RadarMapView.swift`; dokumentation: `docs/DEVELOPMENT_LOG.md`.
 - Teststatus: ändringarna är committade men ännu inte byggda i CI. Enhetsbygge och frosttester inväntas. Ny IPA är inte tillgänglig ännu.
+
+
+## 2026-11-30 – Återinförd regnradar och förbättrad kartläsbarhet
+
+- Återinförde regnradarn som ett separat, uttryckligt kartläge bredvid Vind och Temperatur. Radarbild/tiles kopplas nu åter till MapLibre när regn väljs; vind- och temperaturöverlagren stängs av så att lagren inte blandas.
+- Temperaturfältet använder nu kontinuerlig färginterpolering mellan temperaturstopp, högre renderingsupplösning (180×135) och lägre opacitet (0,22) för att minska rutnätskänslan och låta baskartan synas igenom.
+- Aktiverade MapLibre:s inbyggda användarposition så att enhetens faktiska position kan visas separat från den valda ortens markör. Lade till en knapp för att centrera kartan på enhetens position; om position saknas/inte är tillgänglig behålls vald ort som säker reserv.
+- Berörd fil: `VADER/RadarMapView.swift`.
+- Kodcommit: `1415e43fbb9a4ff1227c2e4d072258f04c50fc80`.
+- Validering återstår: GitHub Actions XCTest, iOS Release-bygge och IPA-paketering. På fysisk iPhone måste platsbehörighet godkännas för att den verkliga GPS-positionen ska visas. Kontrollera även att vald radarkälla levererar tiles i det aktuella kartområdet och att temperaturfältets högre upplösning håller stabil bildfrekvens.
+- PR #1 ska fortsatt vara Draft och inte mergas före verifiering på enheten.
