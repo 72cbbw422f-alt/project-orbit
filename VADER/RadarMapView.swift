@@ -1376,19 +1376,40 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             guard imageLoadID == requestID, selectedFrame?.id == frame.id else { return }
             selectedImage = nil
             errorMessage = nil
-            radarSourceStatus = "Radartile kunde inte hämtas (\(error.localizedDescription)). Försöker med reservkälla."
+            let smhiImageError = error.localizedDescription
+            radarSourceStatus = "SMHI-bilden kunde inte hämtas (\(smhiImageError)). Provar LibreWXR."
             do {
-                let (host, fallback) = try await RadarService.loadRainViewerFrames()
+                let (host, fallback) = try await RadarService.loadLibreWXRFrames()
+                guard let latestObserved = fallback.lastIndex(where: { $0.time <= Date() }) else {
+                    throw URLError(.dataNotAllowed)
+                }
+                try await RadarService.validateTileForFallback(host: host, frame: fallback[latestObserved], coordinate: mapCoordinate)
                 guard imageLoadID == requestID, selectedFrame?.id == frame.id else { return }
                 radarHost = host
-                provider = .rainViewer
+                provider = .libreWXR
                 frames = fallback
-                selectedIndex = max(0, frames.count - 1)
-                radarSourceStatus = "SMHI:s radarbild misslyckades (\(error.localizedDescription)). Visar RainViewer som reserv."
+                selectedIndex = latestObserved
+                radarSourceStatus = "SMHI misslyckades (\(smhiImageError)). Visar LibreWXR som första reserv."
                 await refreshRadarAtPlace()
             } catch {
-                guard imageLoadID == requestID else { return }
-                errorMessage = "SMHI-bilden kunde inte hämtas och reservradarn är inte tillgänglig."
+                let libreError = error.localizedDescription
+                do {
+                    let (host, fallback) = try await RadarService.loadRainViewerFrames()
+                    guard let latestObserved = fallback.lastIndex(where: { $0.time <= Date() }) else {
+                        throw URLError(.dataNotAllowed)
+                    }
+                    try await RadarService.validateTileForFallback(host: host, frame: fallback[latestObserved], coordinate: mapCoordinate)
+                    guard imageLoadID == requestID, selectedFrame?.id == frame.id else { return }
+                    radarHost = host
+                    provider = .rainViewer
+                    frames = fallback
+                    selectedIndex = latestObserved
+                    radarSourceStatus = "SMHI misslyckades (\(smhiImageError)) och LibreWXR misslyckades (\(libreError)). Visar RainViewer."
+                    await refreshRadarAtPlace()
+                } catch {
+                    guard imageLoadID == requestID else { return }
+                    errorMessage = "SMHI-bilden kunde inte hämtas. LibreWXR: \(libreError). RainViewer är inte tillgänglig."
+                }
             }
         }
     }
