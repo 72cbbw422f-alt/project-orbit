@@ -330,8 +330,8 @@ private struct WindFieldOverlay: View {
     let show: Bool
     let gustMode: Bool
 
-    private let nx = 12
-    private let ny = 10
+    private let nx = 48
+    private let ny = 36
 
     // This derived field depends only on model samples, map center and gust mode.
     // Keep it outside TimelineView so 8 Hz particle animation does not rebuild
@@ -419,7 +419,7 @@ private struct WindFieldOverlay: View {
                 let now = timeline.date.timeIntervalSinceReferenceDate
                 // Fewer, longer-lived trails create a calmer visual field and
                 // leave more rendering headroom on older iPhones.
-                let particleCount = 150
+                let particleCount = 360
                 for index in 0..<particleCount {
                     // Deterministic pseudo-random seed points; particles drift continuously
                     // through the interpolated Open-Meteo wind field and then respawn.
@@ -428,7 +428,7 @@ private struct WindFieldOverlay: View {
                     let seed = CGPoint(x: seedX * size.width, y: seedY * size.height)
                     let duration = 4.8 + Double((index * 7) % 13) * 0.43
                     let phase = (now / duration + Double(index) * 0.137).truncatingRemainder(dividingBy: 1.0)
-                    let progress = phase * 38.0
+                    let progress = phase * 64.0
                     let steps = Int(progress)
                     let remainder = progress - Double(steps)
                     var point = seed
@@ -475,7 +475,7 @@ private struct WindFieldOverlay: View {
                     guard let head = trail.last else { continue }
                     let color = tint(localSpeed)
                     if trail.count > 2 {
-                        let visibleTrail = Array(trail.suffix(24))
+                        let visibleTrail = Array(trail.suffix(44))
                         var smoothPath = Path()
                         smoothPath.move(to: visibleTrail[0])
                         if visibleTrail.count > 2 {
@@ -918,25 +918,6 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         .buttonStyle(.plain)
 
 
-                        Button {
-                            showWind = false
-                            showTemperature = false
-                            showClouds = false
-                            showPrecipitationTypes = true
-                            // Type mode is a forecast-model layer, not a radar-image
-                            // overlay. Hide the radar raster so it cannot mask or muddy
-                            // the rain/snow/mixed classification beneath it.
-                            showRadar = false
-                            Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
-                        } label: {
-Label("Nederbörd", systemImage: "cloud.snow.fill")
-                                .font(.system(size: 15, weight: .bold))
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .foregroundStyle(showPrecipitationTypes ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
-                                .background(showPrecipitationTypes ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
-                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(showPrecipitationTypes ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
                     }
                         Button {
                             showWind = false
