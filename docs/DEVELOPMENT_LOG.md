@@ -2147,3 +2147,14 @@ completionHandler([.banner, .sound, .list])
 - Validation pending: CI build/test and physical iPhone confirmation. No IPA generated from this change yet.
 - The screenshot also reports SMHI reserve source HTTP 401 (Basic realm=Secured) while LibreWXR is displayed. This is recorded as a separate provider-authentication issue and was not changed in this UI fix.
 - PR #1 remains Draft and unmerged.
+
+
+## 2026-11-30 – Radar playback transition smoothing
+- User reported that precipitation motion looks unnatural during radar sequence playback.
+- Source review found a 2.0-second playback beat and a 100 ms MapLibre raster tile fade. Frames are advanced only after MapLibre reports the previous frame is ready, so actual cadence can vary with tile/network loading.
+- Updated playback beat to 2.5 seconds and incoming raster tile fade to 650 ms. This aims to soften the visual hand-off while retaining the existing previous-frame fallback and readiness gate.
+- No synthetic/interpolated precipitation frames are generated; the animation still represents the timestamps supplied by the provider.
+- Code commit: `fdd550f029d4733d4574ac2755ada44c591acb87`.
+- Validation pending: CI and physical iPhone playback test. No IPA generated from this change yet.
+- Existing bottom navigation clearance change is in code commit `242b89ccb27b064eee3f58912e2b7991ac52aae8`; its CI runs #1111/#1112 were still in progress at the time of this entry.
+- PR #1 remains Draft and unmerged.
