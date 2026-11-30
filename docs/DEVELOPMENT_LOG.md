@@ -2158,3 +2158,16 @@ completionHandler([.banner, .sound, .list])
 - Validation pending: CI and physical iPhone playback test. No IPA generated from this change yet.
 - Existing bottom navigation clearance change is in code commit `242b89ccb27b064eee3f58912e2b7991ac52aae8`; its CI runs #1111/#1112 were still in progress at the time of this entry.
 - PR #1 remains Draft and unmerged.
+
+
+## 2026-11-30 – Ta bort SMHI 401 från ordinarie radaruppdatering
+
+- Efter användarens skärmbild av build 1.0.1110 granskades den aktiva källkoden mot tidigare dokumenterat beslut. Dokumentationen angav att SMHI QCOMP inte skulle användas i normal live-drift innan en offentlig, oautentiserad endpoint verifierats, men `loadFrames` försökte fortfarande SMHI först.
+- Korrigerade ordningen i `VADER/RadarMapView.swift`: LibreWXR är nu primär källa och dess senaste observerade tile valideras före aktivering. RainViewer används som oberoende reserv och dess senaste observerade tile valideras på samma sätt.
+- SMHI QCOMP-koden behålls isolerad för eventuell framtida verifiering, men anropas inte längre i normal radaruppdatering. Därmed ska appen inte längre visa SMHI:s HTTP 401 Basic realm-felet vid varje uppdatering.
+- Om LibreWXR misslyckas visas dess fel endast när även RainViewer måste användas. Om LibreWXR fungerar ska ingen SMHI-felstatus visas.
+- **Berörd kodfil:** `VADER/RadarMapView.swift`.
+- **Kodcommit:** `8cb8f236ff29920a55036e5694fa0e86a2d25bec` på `feature/frost-notification-audit`.
+- **Tester:** ändringen är ännu inte CI-byggd eller testad på fysisk iPhone. Nästa CI ska verifiera kompilering, XCTest och IPA-paketering. Enhetstest ska bekräfta att LibreWXR väljs utan SMHI-anrop och att RainViewer används om LibreWXR inte kan valideras.
+- **Begränsning:** detta ändrar inte SMHI-varningsflödet eller vädervakternas notiser. Det gäller endast valet av live-radarkälla.
+- PR #1 hålls Draft och ommergad. Ingen produktionsgren har ändrats.
