@@ -2100,3 +2100,26 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen lokal Xcode-kompilering eller fysisk iPhone-testning. CI #1104 byggdes för föregående kodcommit cb6ea3b... och kan inte verifiera denna komplettering. En ny CI-körning för kodcommit 39acc4fa0c897d74354d6166c08a099a600b1a51 inväntas.
 - **Git:** branch feature/frost-notification-audit; kodcommit 39acc4fa0c897d74354d6166c08a099a600b1a51. PR #1 fortsatt Draft, ej mergad.
 - **Kvarstår:** CI för denna commit, därefter fysisk verifiering av rollback och sena tile-callbacks. Ingen IPA godkänns innan rätt commit passerat CI.
+
+
+## Radar tile recovery – CI #1106 verifierad 2026-11-30
+
+### Resultat
+- Kodcommit `39acc4fa0c897d74354d6166c08a099a600b1a51` (`Keep rollback radar source tracked after recovery`) byggdes i CI #1106, run `46366206152`, med resultat `success`.
+- Samtliga steg passerade: Xcode/XcodeGen, appikon, projektgenerering, frost-/risk-XCTest, iOS device Release-build, osignerad IPA-paketering och artifact-uppladdning.
+- Artifact: `Regnvakt-1.0.1106-build-1106.1`, ID `15353495320`, ZIP 4 991 228 byte.
+- ZIP och inbäddad IPA klarade ZIP-integritetskontroll. ZIP SHA-256: `50a5ebd7aa7c535461946966c6c266beb5061c2b292c9a6958d07b21c74b0a4b`. IPA SHA-256: `6abe39c82588ae383800ac52b286318e79fa3564154922bce342a93b31fd9027`.
+- IPA Info.plist verifierar bundle ID `app.walnut8211.vadra`, version `1.0.1106`, build `1106.1`, background mode `fetch` och BGTaskScheduler-ID `app.walnut8211.vadra.weather-refresh`.
+- Ingen `embedded.mobileprovision` eller `_CodeSignature` finns. IPA:n är osignerad och inte direkt installerbar utan giltig signering/provisionering.
+
+### Dokumentation och PR
+- Dokumentationscommit `ac5427ae04aa2441dfd454129c1cbd0cf196ffbd` byggdes i CI #1107, run `46366222255`, också med resultat `success`.
+- PR #1 är fortsatt öppen som Draft, head `ac5427a`, base `feature/wind-radar`. Ingen merge utförd.
+
+### Filer, tester och kvarstående arbete
+- Kodändring i denna verifiering: `VADER/RadarMapView.swift` (rollback ska avregistrera misslyckad källa och äldre retired-källor men behålla återställd fungerande fallback-källa tracked).
+- Dokumentation: `docs/DEVELOPMENT_LOG.md`.
+- Automatiserade frost-/risk-XCTest och iOS device Release-build passerade i CI #1106.
+- Artifact ZIP/IPA laddades ned och inspekterades; integritet och appens versionsmetadata verifierades.
+- Ingen fysisk iPhone-testning. Radarens verkliga tile-fel/rollback, kartans moln-/nederbördslager och notiser i bakgrund/kallstart är fortfarande ej verifierade på enhet.
+- Nästa steg: fortsätt med separat granskning av radarens moln- och nederbördslager efter denna gröna baseline. PR hålls Draft tills enhetstestning och granskning är klar.
