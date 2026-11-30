@@ -116,7 +116,7 @@ private enum RadarService {
         return url
     }
 
-    private static func validateTile(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws {
+    static func validateTile(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws {
         let url = try tileURL(host: host, frame: frame, coordinate: coordinate, zoom: 7)
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
@@ -1383,7 +1383,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 guard let latestObserved = fallback.lastIndex(where: { $0.time <= Date() }) else {
                     throw URLError(.dataNotAllowed)
                 }
-                try await RadarService.validateTileForFallback(host: host, frame: fallback[latestObserved], coordinate: mapCoordinate)
+                try await RadarService.validateTile(host: host, frame: fallback[latestObserved], coordinate: mapCoordinate)
                 guard imageLoadID == requestID, selectedFrame?.id == frame.id else { return }
                 radarHost = host
                 provider = .libreWXR
@@ -1398,7 +1398,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     guard let latestObserved = fallback.lastIndex(where: { $0.time <= Date() }) else {
                         throw URLError(.dataNotAllowed)
                     }
-                    try await RadarService.validateTileForFallback(host: host, frame: fallback[latestObserved], coordinate: mapCoordinate)
+                    try await RadarService.validateTile(host: host, frame: fallback[latestObserved], coordinate: mapCoordinate)
                     guard imageLoadID == requestID, selectedFrame?.id == frame.id else { return }
                     radarHost = host
                     provider = .rainViewer
