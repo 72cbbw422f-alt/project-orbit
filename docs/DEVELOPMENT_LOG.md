@@ -2271,3 +2271,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** statisk kontroll av propflöde, layer visibility, rollback och fade-värden. GitHub Actions för slutlig kodversion inväntas. Ingen lokal Xcode-byggning eller fysisk iPhone-verifiering tillgänglig i denna miljö.
 - **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** kontrollera CI XCTest/Release-build/IPA-paketering och låt användaren verifiera om ekoeffekten är borta samt om uppspelningen känns jämnare. Faktisk hastighet kan fortfarande bero på nätverk och MapLibre tileladdning.
+
+
+## 2026-11-30 – Förenklad radarlagerhantering efter CI-kompileringsfel
+
+- CI #1128 på commit `a2329c387ad0004ae9f9bad37bcce264b2c32d32` misslyckades under Swift-kompilering i `VADER/RadarMapView.swift:642`: kompilatorn kunde inte typkontrollera den sammansatta SwiftUI-`body`-uttrycket. XCTest avbröts därför före testkörning; Release-bygge och IPA-paketering hoppades över.
+- Loggen visar att felet inträffade i appmålets SwiftCompile när testmålet byggdes. Det finns inget stöd för att beskriva detta som ett misslyckat frosttest.
+- Förenklade lösningen genom att ta bort extra playback-state från `RegnvaktMapView`-initialiseringen. Föregående radarlager döljs nu vid varje frame-byte, men behålls som rollback tills nya tiles är klara. Om nya tiles misslyckas återställs föregående lager.
+- Rasterfade satt till 0 ms för att förhindra att observationer från olika tidpunkter blandas. Uppspelningsintervallet är fortsatt 1,2 sekunder och frame-advance väntar fortfarande på MapLibre idle.
+- **Berörda filer:** `VADER/RadarMapView.swift`, `docs/DEVELOPMENT_LOG.md`.
+- **Kodcommits:** `f7df323771d93aad4d37cc99952d5788f1f28899`. Föregående felaktiga version: `a2329c387ad0004ae9f9bad37bcce264b2c32d32`.
+- **Tester:** CI #1128 failure med exakt kompilatorfel enligt ovan. Den förenklade versionen är ännu inte byggd/testad; ny CI inväntas. Ingen fysisk iPhone-verifiering.
+- **Branch:** `feature/frost-notification-audit`; PR #1 öppen, Draft och ej mergad. Produktionsgren oförändrad.
