@@ -2286,3 +2286,17 @@ completionHandler([.banner, .sound, .list])
 
 
 - **Uppföljande statisk kontroll:** efter förenklingen upptäcktes en kvarvarande coordinator-tilldelning till den borttagna playback-egenskapen i `updateUIView`. Den är borttagen i commit `b351837d22bf29ba1fd3b949a5f06cbb99bdf975` innan den senaste CI-körningen hunnit verifieras. Detta är nu den aktuella källversionen som ska byggas.
+
+
+## 2026-11-30 – Radarfix verifierad i CI och IPA 1.0.1132
+
+- GitHub Actions #1132, run ID `46397611276`, commit `a952f81c9c72d4c33034e9cb6e9509c9ebb92382`: **completed / success**.
+- Samtliga steg godkända: projektgenerering, frost-/risk-XCTest, iOS device Release-build, osignerad IPA-paketering och artifact upload.
+- Artifact ID `15368527453`, `Regnvakt-1.0.1132-build-1132.1`, ZIP 4 986 203 byte.
+- IPA nedladdad och verifierad: ZIP-integritet OK; bundle ID `app.walnut8211.vadra`, version `1.0.1132`, build `1132.1`, minimum iOS 17.0. IPA är osignerad och saknar provisioningprofil/code signature.
+- Slutlig radarkod döljer föregående lager direkt vid frame-byte, behåller föregående källa som rollback vid tilefel och använder rasterfade 0 ms. Uppspelningsklockan är 1,2 sekunder; faktisk frame-advance inväntar MapLibre idle.
+- Statisk efterkontroll: inga kvarvarande referenser till den borttagna `radarPlaybackActive`-egenskapen. Kommentarerna vid lagerbytet förtydligas så att de beskriver det faktiska beteendet.
+- **Berörda filer:** `VADER/RadarMapView.swift` (kommentarförtydligande), `docs/DEVELOPMENT_LOG.md` (denna verifieringspost).
+- **Tester:** CI XCTest och Release-build godkända; IPA-arkiv och metadata kontrollerade. Ingen fysisk iPhone-verifiering av skuggeffekt, tilelatens eller upplevd animationsjämnhet.
+- **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** användartest på signerad iPhone-installation. Testa särskilt om skuggeffekten är borta och om uppspelningen känns jämn; nätverkslatens kan fortfarande begränsa takten.
