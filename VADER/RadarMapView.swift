@@ -1016,7 +1016,7 @@ struct RadarMapView: View {
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.08), lineWidth: 1))
                 .padding(12)
               }
-              .padding(.bottom, 112)
+              .padding(.bottom, 190)
             }
             .safeAreaPadding(.top, 10)
         }
