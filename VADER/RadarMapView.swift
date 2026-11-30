@@ -687,7 +687,6 @@ struct RadarMapView: View {
                 ZStack(alignment: .topLeading) {
                     RegnvaktMapView(
                         coordinate: mapCoordinate,
-                        radarPlaybackActive: isPlaying,
                         radarImage: showRadar && provider == .smhi ? selectedImage : nil,
                         radarTileURL: radarTileURL,
                         locationTitle: place,
@@ -1562,7 +1561,6 @@ private struct RegnvaktMapView: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D
     let radarImage: UIImage?
     let radarTileURL: String?
-    let radarPlaybackActive: Bool
     let locationTitle: String
     let cloudSamples: [WindSample]
     let showClouds: Bool
@@ -1588,7 +1586,6 @@ private struct RegnvaktMapView: UIViewRepresentable {
         context.coordinator.lastCoordinate = coordinate
         context.coordinator.latestImage = radarImage
         context.coordinator.latestTileURL = radarTileURL
-        context.coordinator.radarPlaybackActive = radarPlaybackActive
         context.coordinator.latestCloudSamples = cloudSamples
         context.coordinator.cloudsVisible = showClouds
         context.coordinator.precipitationTypesVisible = showPrecipitationTypes
@@ -1641,7 +1638,6 @@ private struct RegnvaktMapView: UIViewRepresentable {
         weak var mapView: MLNMapView?
         var latestImage: UIImage?
         var latestTileURL: String?
-        var radarPlaybackActive = false
         var latestCloudSamples: [WindSample] = []
         var cloudsVisible = false
         var precipitationTypesVisible = false
@@ -2020,10 +2016,10 @@ private struct RegnvaktMapView: UIViewRepresentable {
 
             if let layerID = activeRadarLayerID, let sourceID = activeRadarSourceID {
                 retiredRadarLayers.append((layerID, sourceID))
-                if radarPlaybackActive, let previousLayer = style.layer(withIdentifier: layerID) {
-                    // Never blend two time-separated precipitation frames during
-                    // playback: that produces the visible echo/ghost trail.
-                    // Keep the source alive only as a rollback if the new frame fails.
+                if let previousLayer = style.layer(withIdentifier: layerID) {
+                    // Never blend two time-separated precipitation frames: that
+                    // produces a visible echo/ghost trail during timeline playback.
+                    // Keep the source alive only as rollback if the new frame fails.
                     previousLayer.isVisible = false
                 }
             }
@@ -2054,10 +2050,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 )
                 let layer = MLNRasterStyleLayer(identifier: layerID, source: source)
                 layer.rasterOpacity = NSExpression(forConstantValue: 0.76)
-                // During playback, a fade blends distinct observation times and
-                // creates a false trailing echo. Keep the hand-off instantaneous.
-                // Retain a short fade for ordinary manual/provider frame changes.
-                layer.rasterFadeDuration = NSExpression(forConstantValue: radarPlaybackActive ? 0 : 250)
+                // A fade blends distinct observation times and creates a false
+                // trailing echo. Keep radar frame hand-offs instantaneous.
+                layer.rasterFadeDuration = NSExpression(forConstantValue: 0)
                 style.addSource(source)
                 style.addLayer(layer)
             }
