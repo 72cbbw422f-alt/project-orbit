@@ -3,7 +3,7 @@ import MapLibre
 import UIKit
 
 private enum RadarProvider: String {
-    case smhi = "SMHI QCOMP"
+    case smhi = "SMHI komposit"
     case rainViewer = "RainViewer"
     case libreWXR = "LibreWXR"
 }
