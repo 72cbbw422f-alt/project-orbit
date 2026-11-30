@@ -44,28 +44,26 @@ private enum RadarService {
     }
 
     static func loadFrames(coordinate: CLLocationCoordinate2D) async throws -> (String, RadarProvider, [RadarFrame], String?) {
-        // Prefer SMHI's official QCOMP image product for Sweden. It is a
-        // georeferenced national image and avoids relying on third-party tile
-        // templates whose metadata may load while the map tiles remain blank.
+        // Use the independently verified public tile feed first. SMHI's QCOMP
+        // PNG endpoint has repeatedly returned HTTP 401 (Basic realm=Secured)
+        // on the user's iPhone, so it must not be probed during normal refresh.
         do {
-            let frames = try await loadSMHIFrames()
-            return ("", .smhi, frames, nil)
-        } catch {
-            let smhiError = error.localizedDescription
-            // Fall back to tile providers only when the official SMHI feed is
-            // unavailable or stale. Validate an actual tile before selecting it.
-            do {
-                let (host, frames) = try await loadLibreWXRFrames()
-                guard let latestObserved = frames.last(where: { $0.time <= Date() }) else { throw URLError(.dataNotAllowed) }
-                try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
-                return (host, .libreWXR, frames, "SMHI: \(smhiError)")
-            } catch {
-                let libreError = error.localizedDescription
-                let (host, frames) = try await loadRainViewerFrames()
-                guard let latest = frames.last else { throw URLError(.dataNotAllowed) }
-                try await validateTile(host: host, frame: latest, coordinate: coordinate)
-                return (host, .rainViewer, frames, "SMHI: \(smhiError) • LibreWXR: \(libreError)")
+            let (host, frames) = try await loadLibreWXRFrames()
+            guard let latestObserved = frames.last(where: { $0.time <= Date() }) else {
+                throw URLError(.dataNotAllowed)
             }
+            try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
+            return (host, .libreWXR, frames, nil)
+        } catch {
+            let libreError = error.localizedDescription
+            // RainViewer is an independent public fallback. Validate a real
+            // tile before selecting it so a manifest alone cannot yield a blank map.
+            let (host, frames) = try await loadRainViewerFrames()
+            guard let latest = frames.last(where: { $0.time <= Date() }) else {
+                throw URLError(.dataNotAllowed)
+            }
+            try await validateTile(host: host, frame: latest, coordinate: coordinate)
+            return (host, .rainViewer, frames, "LibreWXR: \(libreError)")
         }
     }
 
