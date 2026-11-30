@@ -1076,13 +1076,14 @@ struct RadarMapView: View {
             // permanently firing Combine timer while the radar is idle.
             while !Task.isCancelled {
                 do {
-                    try await Task.sleep(nanoseconds: 2_000_000_000)
+                    try await Task.sleep(nanoseconds: 2_500_000_000)
                 } catch {
                     break
                 }
                 guard !Task.isCancelled, radarFrameReady, !frames.isEmpty, imageLoadingID == nil else { continue }
+                // Keep a deliberate 2.5-second beat between frames. The tile fade below
+                // softens the visual hand-off without fabricating intermediate weather data.
                 // Advance only after MapLibre confirms the previous frame's visible tiles rendered.
-                // This prevents slow network responses from stacking radar sources during playback.
                 radarFrameReady = false
                 selectedIndex = selectedIndex >= frames.count - 1 ? 0 : selectedIndex + 1
             }
@@ -2028,7 +2029,8 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 )
                 let layer = MLNRasterStyleLayer(identifier: layerID, source: source)
                 layer.rasterOpacity = NSExpression(forConstantValue: 0.76)
-                layer.rasterFadeDuration = NSExpression(forConstantValue: 100)
+                // Fade incoming radar tiles over 650 ms to reduce abrupt spatial jumps.
+                layer.rasterFadeDuration = NSExpression(forConstantValue: 650)
                 style.addSource(source)
                 style.addLayer(layer)
             }
