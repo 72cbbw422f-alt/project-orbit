@@ -71,26 +71,35 @@ private enum RadarService {
     }
 
     static func loadFrames(coordinate: CLLocationCoordinate2D) async throws -> (String, RadarProvider, [RadarFrame], String?) {
-        // Use the independently verified public tile feed first. SMHI's QCOMP
-        // PNG endpoint has repeatedly returned HTTP 401 (Basic realm=Secured)
-        // on the user's iPhone, so it must not be probed during normal refresh.
+        // SMHI is the preferred source: official QCOMP composite, refreshed
+        // every five minutes. Validate the actual PNG before selecting it.
         do {
-            let (host, frames) = try await loadLibreWXRFrames()
-            guard let latestObserved = frames.last(where: { $0.time <= Date() }) else {
+            let frames = try await loadSMHIFrames()
+            guard frames.contains(where: { $0.time <= Date() }) else {
                 throw URLError(.dataNotAllowed)
             }
-            try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
-            return (host, .libreWXR, frames, nil)
+            return ("", .smhi, frames, nil)
         } catch {
-            let libreError = error.localizedDescription
-            // RainViewer is an independent public fallback. Validate a real
-            // tile before selecting it so a manifest alone cannot yield a blank map.
-            let (host, frames) = try await loadRainViewerFrames()
-            guard let latest = frames.last(where: { $0.time <= Date() }) else {
-                throw URLError(.dataNotAllowed)
+            let smhiError = smhiFailureDescription(error)
+            // LibreWXR is the first independent fallback. Validate an actual
+            // tile at the selected coordinate, not just its JSON manifest.
+            do {
+                let (host, frames) = try await loadLibreWXRFrames()
+                guard let latestObserved = frames.last(where: { $0.time <= Date() }) else {
+                    throw URLError(.dataNotAllowed)
+                }
+                try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
+                return (host, .libreWXR, frames, "SMHI: \(smhiError)")
+            } catch {
+                let libreError = error.localizedDescription
+                // RainViewer is the final independent fallback.
+                let (host, frames) = try await loadRainViewerFrames()
+                guard let latest = frames.last(where: { $0.time <= Date() }) else {
+                    throw URLError(.dataNotAllowed)
+                }
+                try await validateTile(host: host, frame: latest, coordinate: coordinate)
+                return (host, .rainViewer, frames, "SMHI: \(smhiError) • LibreWXR: \(libreError)")
             }
-            try await validateTile(host: host, frame: latest, coordinate: coordinate)
-            return (host, .rainViewer, frames, "LibreWXR: \(libreError)")
         }
     }
 
@@ -304,6 +313,7 @@ private enum RadarService {
         request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("Regnvakt iOS", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
@@ -864,6 +874,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                 .lineLimit(1)
                         } else if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .rainViewer {
                             Link("Weather data by RainViewer", destination: URL(string: "https://www.rainviewer.com")!)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .lineLimit(1)
+                        } else if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .smhi {
+                            Link("Radar data by SMHI", destination: URL(string: "https://www.smhi.se/data/nederbord-och-fuktighet/nederbord")!)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.92))
                                 .lineLimit(1)
