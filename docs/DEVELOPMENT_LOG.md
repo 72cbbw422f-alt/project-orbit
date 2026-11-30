@@ -2323,3 +2323,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** statisk kontroll av lagerlivscykeln; GitHub Actions XCTest, Release-build och IPA-paketering återstår för denna commit. Fysisk iPhone-verifiering krävs efter installation.
 - **Git:** kodcommit `77335012b6d136b6e76055eeec200ccc92f6d9c5`; dokumentationscommit inväntar skrivning. Gren `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad.
 - **Kvarstår:** verifiera att varje tidssteg antingen behåller föregående radarbild eller byter till den nya utan tomt mellanrum, samt att felaktiga tiles inte ersätter senast lyckade frame.
+
+
+## 2026-11-30 – Temperaturkarta och tätare vindfält
+
+- Ersätter kartans tidigare knapp för nederbördsprognos med ett separat temperaturvisningsläge. Nederbördstypen finns kvar som ett eget lager med namnet **Nederbörd**; den befintliga regnradarn är oförändrad.
+- Temperaturfältet hämtar aktuell temperatur på 2 meters höjd från Open-Meteo för samma geografiska 9×9-punktnät som vindfältet. Ett interpolerat färgfält ritas över kartan med en legend från kalla till varma temperaturer. Temperaturvärdet vid kartans mittpunkt visas i detaljrutan.
+- Temperaturfältet använder samma projektion och kartområdesuppdatering som vindlagret. När kartan flyttas eller zoomas hämtas nya modellvärden genom den befintliga avdebouncerade uppdateringen.
+- Vindvisualiseringen har fått fler partiklar (64 → 150), längre beräknade partikelbanor (28 → 38 steg) och längre synlig svans (16 → 24 punkter) för ett tätare och mer sammanhängande flöde i riktning mot Earth Nullschool-referensen. Vindens underliggande värden och riktning kommer fortsatt från Open-Meteo.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Tester:** statisk kontroll av ändrade vyer och modellfält genomförd. GitHub Actions XCTest, Release-build och IPA-paketering inväntar CI. Ingen fysisk iPhone-verifiering ännu.
+- **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren orörd.
+- **Kvarstår:** verifiera temperaturfältets visuella kontinuitet, vindanimationens prestanda och kartuppdatering vid panorering/zoom på fysisk iPhone. Temperaturfärgerna är interpolation mellan modellpunkter, inte en högupplöst observationskarta.
