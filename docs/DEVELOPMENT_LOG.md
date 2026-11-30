@@ -2137,3 +2137,13 @@ completionHandler([.banner, .sound, .list])
 - CI för denna commit inväntas. Ändringen är inte ännu byggverifierad eller testad på fysisk iPhone.
 - Kontrollera efter installation att kartan fortfarande visar tillräckligt sammanhängande nederbördsområden, att molnmarkörerna inte längre flyter ihop och att zoomnivåer i hela Sverige fungerar visuellt.
 - Ingen merge; PR #1 hålls Draft.
+
+
+## 2026-11-30 – Radar content clearance above bottom navigation
+- User tested build 1.0.1110 and shared a screenshot of the radar screen.
+- The screenshot shows the lower nowcast chart/timeline continuing behind the floating bottom tab bar. The radar page is a ScrollView with a fixed 112 pt bottom content inset, which is insufficient for the current tab bar footprint on the tested device.
+- Increased the ScrollView bottom content padding from 112 to 190 pt in `VADER/RadarMapView.swift` so the final content can scroll fully above the tab bar. This does not change the radar map height or playback slider.
+- Code commit: `242b89ccb27b064eee3f58912e2b7991ac52aae8`.
+- Validation pending: CI build/test and physical iPhone confirmation. No IPA generated from this change yet.
+- The screenshot also reports SMHI reserve source HTTP 401 (Basic realm=Secured) while LibreWXR is displayed. This is recorded as a separate provider-authentication issue and was not changed in this UI fix.
+- PR #1 remains Draft and unmerged.
