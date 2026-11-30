@@ -330,8 +330,8 @@ private struct WindFieldOverlay: View {
     let show: Bool
     let gustMode: Bool
 
-    private let nx = 48
-    private let ny = 36
+    private let nx = 64
+    private let ny = 48
 
     // This derived field depends only on model samples, map center and gust mode.
     // Keep it outside TimelineView so 8 Hz particle animation does not rebuild
@@ -1494,8 +1494,10 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             * max(0.08, cos(center.latitude * .pi / 180.0))
         let halfLongitude = min(45.0, max(0.04, longitudeSpan * 0.65))
         let halfLatitude = min(35.0, max(0.04, latitudeSpan * 0.65))
-        let latitudeGrid = (-4...4).map { Double($0) * halfLatitude / 4.0 }
-        let longitudeGrid = (-4...4).map { Double($0) * halfLongitude / 4.0 }
+        // 11×11 real model locations provide a denser vector field without
+        // fabricating wind between distant model samples.
+        let latitudeGrid = (-5...5).map { Double($0) * halfLatitude / 5.0 }
+        let longitudeGrid = (-5...5).map { Double($0) * halfLongitude / 5.0 }
         let offsets: [(Double, Double)] = latitudeGrid.flatMap { lat in
             longitudeGrid.map { lon in (lat, lon) }
         }
