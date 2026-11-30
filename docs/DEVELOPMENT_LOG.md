@@ -2373,3 +2373,32 @@ completionHandler([.banner, .sound, .list])
 - Uppföljande vindförbättring: ökade Open-Meteo:s faktiska provpunkter från 9×9 till 11×11 och renderingsfältet från 48×36 till 64×48. Vindriktning och hastighet hämtas fortsatt från modellen; ingen syntetisk turbulens eller påhittad vind har lagts till.
 - Uppdateringsknappen följer nu valt lager och hämtar vind-/temperaturdata när något av dessa lägen visas, annars uppdateras radarn.
 - Senaste kodcommits: `65979b1879a12c579db297fd45a7e2c403f924b1` och `ae50fb0e937b5df8d83b699d8ea71cf67c152351`.
+
+
+## 2026-11-30 – tydlig radarfärskhet och skydd mot gamla observationer
+
+### Bakgrund och verifiering
+- Användarens iPhone-bild visade en LibreWXR-observation från 20:40 vid lokal tid 20:49, alltså cirka 9 minuter gammal. Det ligger inom LibreWXR:s dokumenterade 10-minuterskadens och är inte i sig bevis på felaktig radardata.
+- LibreWXR dokumenterar 10-minutersobservationer, normalt 12 historiska ramar (2 timmar) och valfri nowcast upp till 60 minuter. Hälsokontrollen för den publika instansen rapporterade under granskningen 12 tillgängliga ramar och en senaste observationsålder på cirka 617 sekunder.
+- SMHI anger att deras radarkompositer bygger på de 12 svenska väderradaranläggningarna och att nya bilder produceras var femte minut. Den äldre QCOMP-PNG-vägen i appen har tidigare gett HTTP 401 på iPhone. Den publika SMHI-katalog som kunde verifieras under granskningen exponerade BALTRAD HDF5-filer; en direkt kompatibel, åtkomlig SMHI-bildkälla för appens befintliga MapLibre-flöde är därför inte verifierad.
+- Vi växlar inte till en obekräftad SMHI-URL och riskerar inte att göra radarn blank. LibreWXR behålls som primär källa och RainViewer som oberoende reserv tills SMHI:s aktuella öppna format kan läsas och valideras på enheten.
+
+### Kodändring
+- Lade till en gemensam färskhetskontroll för senaste observerade radarram i LibreWXR och RainViewer.
+- En källa godkänns inte som aktuell om senaste observationen är äldre än 20 minuter. Nowcast-ramar påverkar inte färskhetsbedömningen.
+- Om LibreWXR är för gammal/felaktig provas RainViewer; om även reservkällan är för gammal visas ett begripligt fel i stället för att gammal radar kallas aktuell.
+- Tidslinjen visar nu vald rams klockslag, källa och ålder. Historiska ramar blir orange/röda efter ålder; framtida ramar märks som prognos.
+- Kartuttributeringen länkar till den aktiva leverantören, inte en fast RainViewer-länk.
+- Berörd fil: `VADER/RadarMapView.swift`.
+
+### Källor granskade
+- SMHI nederbörd/radar: https://www.smhi.se/data/nederbord-och-fuktighet/nederbord
+- SMHI radarfilkatalog: https://data-download.smhi.se/data/meteorology/radar/
+- LibreWXR web integration guide: https://librewxr.net/docs/doc-viewer?doc=web-integration-guide
+- LibreWXR health: https://api.librewxr.net/health
+
+### Verifiering
+- Kodändringen är committad på `feature/frost-notification-audit`.
+- XCTest, iOS Release-bygge och IPA-paketering måste verifieras i ny GitHub Actions-körning.
+- Fysisk iPhone-verifiering krävs för faktisk tile-ålder, leverantörsreserv och att gammal data inte visas som live.
+- PR #1 hålls fortsatt Draft och mergas inte före verifiering.
