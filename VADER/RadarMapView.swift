@@ -1644,6 +1644,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
         // Record only source identifiers here; all style mutations stay on the
         // map's idle callback, where the previous frame can be restored safely.
         private let radarTileErrorLock = NSLock()
+        // Track only sources that are still owned by this coordinator. MapLibre
+        // may deliver a late tile callback after a source has been removed.
+        private var trackedRadarSourceIDs: Set<String> = []
         private var failedRadarSourceIDs: Set<String> = []
         private var locationMarker: MLNPointAnnotation?
 
@@ -1851,7 +1854,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
             // this callback. It may arrive off the main thread.
             guard operation == .error, sourceID.hasPrefix("regnvakt-radar-source-") else { return }
             radarTileErrorLock.lock()
-            failedRadarSourceIDs.insert(sourceID)
+            if trackedRadarSourceIDs.contains(sourceID) {
+                failedRadarSourceIDs.insert(sourceID)
+            }
             radarTileErrorLock.unlock()
         }
 
@@ -1868,6 +1873,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
             radarTileErrorLock.lock()
             for sourceID in sourceIDs {
                 failedRadarSourceIDs.remove(sourceID)
+                trackedRadarSourceIDs.remove(sourceID)
             }
             radarTileErrorLock.unlock()
         }
@@ -1875,6 +1881,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
         private func resetRadarTileErrors() {
             radarTileErrorLock.lock()
             failedRadarSourceIDs.removeAll()
+            trackedRadarSourceIDs.removeAll()
             radarTileErrorLock.unlock()
         }
 
@@ -2001,6 +2008,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
             let suffix = String(radarLayerSequence)
             let sourceID = "regnvakt-radar-source-\(suffix)"
             let layerID = "regnvakt-radar-layer-\(suffix)"
+            radarTileErrorLock.lock()
+            trackedRadarSourceIDs.insert(sourceID)
+            radarTileErrorLock.unlock()
 
             if let image = latestImage {
                 let source = MLNImageSource(
