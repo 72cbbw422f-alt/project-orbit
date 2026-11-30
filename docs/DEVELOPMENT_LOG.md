@@ -2216,3 +2216,17 @@ completionHandler([.banner, .sound, .list])
 - **Filer:** `.github/workflows/build.yml` (concurrency och XCTest-timeout från commit `ae512f2b)); `docs/DEVELOPMENT_LOG.md` (tidigare och denna dokumentation). Ingen ny appkod ändrad i denna arbetsinsats.
 - **Branch:** `feature/frost-notification-audit`. PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** fysisk iPhone-testning via användarens signeringsflöde; kontrollera radaranimation, moln-/nederbördsmarkörer, UI och leverantörsstatus.
+
+
+## 2026-11-30 – Radarstart vid senaste observerade frame
+
+- Kodgranskning visade att LibreWXR returnerar en tidsordnad sekvens med både historiska observationer och framtida nowcast-frames.
+- `refreshRadar()` valde tidigare alltid `frames.count - 1`, vilket innebär att appen kunde starta på en framtida prognosframe i stället för den senaste observerade radarn.
+- Lade till `latestObservedFrameIndex`, som väljer sista frame med tidsstämpel mindre än eller lika med aktuell tid. Om ingen sådan frame finns används sista tillgängliga frame som defensiv fallback.
+- Scrubberns index synkroniseras med den valda startframen.
+- Uppspelningen kan därefter fortsätta framåt från observationen in i nowcast-sekvensen, utan att skapa syntetiska väderdata.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Kodcommit:** `aa5d5daea8d6a4f8252eaebdb4fe011587240096`.
+- **Tester:** ändringen inväntar GitHub Actions XCTest och Release-build. Ingen fysisk iPhone-verifiering utförd.
+- **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** verifiera byggkedjan och testa att tidslinjen startar vid senaste observation på fysisk enhet.
