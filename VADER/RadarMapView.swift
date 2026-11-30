@@ -741,14 +741,20 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                             .background(Color.white.opacity(0.09), in: Circle())
                     }
                     .accessibilityLabel("Visa min aktuella position på kartan")
-                    Button { Task { await refreshRadar() } } label: {
+                    Button {
+                        if showWind || showTemperature {
+                            Task { await refreshWindField(center: mapCoordinate) }
+                        } else {
+                            Task { await refreshRadar() }
+                        }
+                    } label: {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 44, height: 44)
                             .background(Color.white.opacity(0.09), in: Circle())
                     }
-                    .accessibilityLabel("Uppdatera radarn")
+                    .accessibilityLabel("Uppdatera valt kartlager")
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
