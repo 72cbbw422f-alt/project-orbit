@@ -22,6 +22,17 @@ private enum RadarImageError: LocalizedError {
     }
 }
 
+private enum RadarFeedError: LocalizedError {
+    case staleFrame(provider: String, ageMinutes: Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .staleFrame(let provider, let ageMinutes):
+            return "\(provider) har ingen tillräckligt aktuell radarbld (senaste observationen är \(ageMinutes) minuter gammal)."
+        }
+    }
+}
+
 private struct RadarFrame: Identifiable, Equatable {
     let time: Date
     let path: String
@@ -30,6 +41,22 @@ private struct RadarFrame: Identifiable, Equatable {
 }
 
 private enum RadarService {
+    // LibreWXR/RainViewer normally publish a new observed frame every ten minutes.
+    // Permit a short upstream delay, but never silently call an old image live.
+    private static let maximumObservedFrameAge: TimeInterval = 20 * 60
+    private static let allowedFutureClockSkew: TimeInterval = 5 * 60
+
+    private static func validateFreshness(of frames: [RadarFrame], provider: String) throws {
+        guard let latest = frames.last(where: { $0.time <= Date() }) else {
+            throw URLError(.dataNotAvailable)
+        }
+        let age = Date().timeIntervalSince(latest.time)
+        guard age >= -allowedFutureClockSkew,
+              age <= maximumObservedFrameAge else {
+            throw RadarFeedError.staleFrame(provider: provider, ageMinutes: max(0, Int(age / 60)))
+        }
+    }
+
     private struct RainViewerManifest: Decodable {
         struct Radar: Decodable {
             struct Frame: Decodable {
@@ -186,9 +213,12 @@ private enum RadarService {
         }
         let frames = (past + nowcast).sorted { $0.time < $1.time }
         guard !past.isEmpty else { throw URLError(.dataNotAllowed) }
-        // Validate the latest observed radar frame. Nowcast tiles are included
-        // for playback but must not make the provider fail if a forecast frame
-        // is temporarily not yet rendered.
+        // Reject stale observed data before tile validation. A valid PNG tile
+        // can still be an old cached observation and must not be called live.
+        let observed = past.sorted { $0.time < $1.time }
+        try validateFreshness(of: observed, provider: "LibreWXR")
+        // Nowcast tiles are included for playback but never used to determine
+        // the freshness of the observed radar feed.
         return (manifest.host, Array(frames.suffix(31)))
     }
 
@@ -207,6 +237,7 @@ private enum RadarService {
             RadarFrame(time: Date(timeIntervalSince1970: $0.time), path: $0.path, provider: .rainViewer)
         }.sorted { $0.time < $1.time }
         guard !frames.isEmpty else { throw URLError(.dataNotAllowed) }
+        try validateFreshness(of: frames, provider: "RainViewer")
         return (manifest.host, Array(frames.suffix(25)))
     }
 
@@ -699,6 +730,21 @@ struct RadarMapView: View {
         frames.indices.contains(selectedIndex) ? frames[selectedIndex] : nil
     }
 
+    private func radarFrameAgeText(for frame: RadarFrame) -> String {
+        let delta = Int(Date().timeIntervalSince(frame.time) / 60)
+        if delta < 0 { return "Prognos +\(abs(delta)) min" }
+        if delta == 0 { return "Nyss observerad" }
+        return "Observation • \(delta) min gammal"
+    }
+
+    private func radarFrameFreshnessColor(for frame: RadarFrame) -> Color {
+        let age = Date().timeIntervalSince(frame.time)
+        if age < 0 { return Color.cyan }
+        if age <= 12 * 60 { return Color.green }
+        if age <= 20 * 60 { return Color.orange }
+        return Color.red
+    }
+
     // Start at the newest observation, not the final array element: LibreWXR
     // appends future nowcast frames after the observed radar sequence.
     private var latestObservedFrameIndex: Int {
@@ -861,12 +907,20 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         VStack(alignment: .leading, spacing: 1) {
                             HStack {
-                                Text(provider == .libreWXR ? "LIBREWXR" : provider == .rainViewer ? "RAINVIEWER" : "RADAR").font(.system(size: 10, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
-                                Spacer()
                                 let previewIndex = min(max(0, Int(scrubberIndex.rounded())), frames.count - 1)
-                                Text(frames.indices.contains(previewIndex)
-                                     ? frames[previewIndex].time.formatted(date: .omitted, time: .shortened)
-                                     : selectedFrame.time.formatted(date: .omitted, time: .shortened))
+                                let previewFrame = frames.indices.contains(previewIndex) ? frames[previewIndex] : selectedFrame
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(provider == .libreWXR ? "LIBREWXR" : provider == .rainViewer ? "RAINVIEWER" : "SMHI")
+                                        .font(.system(size: 10, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
+                                    HStack(spacing: 5) {
+                                        Circle().fill(radarFrameFreshnessColor(for: previewFrame)).frame(width: 6, height: 6)
+                                        Text(radarFrameAgeText(for: previewFrame))
+                                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(.white.opacity(0.78))
+                                    }
+                                }
+                                Spacer()
+                                Text(previewFrame.time.formatted(date: .omitted, time: .shortened))
                                     .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
                             }
                             Slider(value: $scrubberIndex,
@@ -1248,7 +1302,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             radarHost = result.0
             provider = result.1
             frames = result.2
-            radarSourceStatus = result.3.map { "Reservkälla: \($0). Visar \(provider.rawValue)." }
+            let newestObserved = result.2.last(where: { $0.time <= Date() })
+            let observedAge = newestObserved.map { max(0, Int(Date().timeIntervalSince($0.time) / 60)) }
+            let freshness = observedAge.map { "Senaste observation: \($0) min gammal." } ?? "Observationstid saknas."
+            radarSourceStatus = result.3.map { "Reservkälla: \($0). Visar \(provider.rawValue). \(freshness)" }
+                ?? "Källa: \(provider.rawValue). \(freshness)"
             selectedIndex = latestObservedFrameIndex
             scrubberIndex = Double(selectedIndex)
             await loadSelectedImage()
