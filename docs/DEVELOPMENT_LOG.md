@@ -2171,3 +2171,16 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ändringen är ännu inte CI-byggd eller testad på fysisk iPhone. Nästa CI ska verifiera kompilering, XCTest och IPA-paketering. Enhetstest ska bekräfta att LibreWXR väljs utan SMHI-anrop och att RainViewer används om LibreWXR inte kan valideras.
 - **Begränsning:** detta ändrar inte SMHI-varningsflödet eller vädervakternas notiser. Det gäller endast valet av live-radarkälla.
 - PR #1 hålls Draft och ommergad. Ingen produktionsgren har ändrats.
+
+
+## 2026-11-30 – Begränsa parallella CI-körningar och XCTest-timeout
+
+- Två efterföljande PR-körningar (#1115 och #1116) stod samtidigt länge på samma steg, `Run frost risk unit tests`, medan förberedelserna passerat. Jobbloggarna kunde inte hämtas från GitHub (BlobNotFound), så det finns inget bekräftat underlag för att peka ut en specifik XCTest- eller simulatorrotorsak.
+- För att minska konkurrens mellan flera macOS-simulatorjobb infördes workflow-level concurrency per PR/ref med `cancel-in-progress: true`. Nyare PR-commit ersätter därmed äldre överflödiga körningar i samma grupp.
+- XCTest-steget har nu en egen `timeout-minutes: 15`, så ett fastnat teststeg avbryts tydligt innan hela jobbets 45-minutersgräns.
+- Ingen ändring gjordes i själva testfallen eller radarlogiken som en gissad lösning på den saknade loggen.
+- **Berörd fil:** `.github/workflows/build.yml`.
+- **Workflow-commit:** `ae512f2b32a3ddf8474cacfecc1d1d7d0010320a`.
+- **Tester:** GitHub Actions-körning för denna workflowändring inväntas. Befintliga #1115/#1116 hade ännu inte passerat XCTest vid kontrollen. Ingen lokal Xcode-miljö tillgänglig och ingen fysisk iPhone-testning utförd.
+- **Git:** branch `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** bekräfta att den nya concurrency-regeln behåller senaste PR-körningen, att XCTest avslutas inom timeout och att Release-build/IPA-paketering passerar. Därefter verifiera radarvalet på fysisk iPhone.
