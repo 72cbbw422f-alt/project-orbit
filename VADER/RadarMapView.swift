@@ -1942,8 +1942,8 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 // and hide the previous frame in the same main-thread style update,
                 // so the map never exposes an empty interval between radar frames.
                 if let activeLayer = activeRadarLayerID,
-                   let incomingLayer = style.layer(withIdentifier: activeLayer) {
-                    incomingLayer.isVisible = true
+                   let incomingLayer = style.layer(withIdentifier: activeLayer) as? MLNRasterStyleLayer {
+                    incomingLayer.rasterOpacity = NSExpression(forConstantValue: 0.76)
                 }
                 for item in retiredRadarLayers {
                     if let layer = style.layer(withIdentifier: item.layerID) {
@@ -2055,9 +2055,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 let layer = MLNRasterStyleLayer(identifier: layerID, source: source)
                 layer.rasterOpacity = NSExpression(forConstantValue: 0.76)
                 // A fade blends distinct observation times and creates a false
-                // trailing echo. The layer stays hidden until its tiles settle.
+                // trailing echo. Keep it active for tile requests but transparent until ready.
                 layer.rasterFadeDuration = NSExpression(forConstantValue: 0)
-                layer.isVisible = false
+                layer.rasterOpacity = NSExpression(forConstantValue: 0)
                 style.addSource(source)
                 style.addLayer(layer)
             }
