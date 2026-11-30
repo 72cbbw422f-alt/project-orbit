@@ -1941,6 +1941,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
             // There may be no incoming source to trigger mapViewDidBecomeIdle, so
             // deferring this cleanup could leave stale precipitation visible.
             guard latestImage != nil || latestTileURL != nil else {
+                let sourcesToClear = retiredRadarLayers.map(\.sourceID) + [activeRadarSourceID].compactMap { $0 }
                 if let layerID = activeRadarLayerID {
                     if let layer = style.layer(withIdentifier: layerID) {
                         style.removeLayer(layer)
@@ -1965,7 +1966,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                         style.removeSource(source)
                     }
                 }
-                discardRadarTileErrors(for: retiredRadarLayers.map(\.sourceID) + [activeRadarSourceID].compactMap { $0 })
+                discardRadarTileErrors(for: sourcesToClear)
                 retiredRadarLayers.removeAll()
                 appliedIdentity = identity
                 mapView?.setNeedsDisplay()
@@ -1989,6 +1990,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                     style.removeSource(source)
                 }
             }
+            discardRadarTileErrors(for: retiredRadarLayers.map(\.sourceID))
             retiredRadarLayers.removeAll()
 
             if let layerID = activeRadarLayerID, let sourceID = activeRadarSourceID {
