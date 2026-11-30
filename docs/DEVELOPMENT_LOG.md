@@ -2123,3 +2123,17 @@ completionHandler([.banner, .sound, .list])
 - Artifact ZIP/IPA laddades ned och inspekterades; integritet och appens versionsmetadata verifierades.
 - Ingen fysisk iPhone-testning. Radarens verkliga tile-fel/rollback, kartans moln-/nederbördslager och notiser i bakgrund/kallstart är fortfarande ej verifierade på enhet.
 - Nästa steg: fortsätt med separat granskning av radarens moln- och nederbördslager efter denna gröna baseline. PR hålls Draft tills enhetstestning och granskning är klar.
+
+
+## Moln- och nederbördsmarkörer – visuell täthetsjustering 2026-11-30
+
+### Ändring
+- `VADER/RadarMapView.swift`: molnmarkörernas radie sänkt från 8 till 5 punkter och oskärpa från 0,85 till 0,35. Opacitetsskalan sänkt marginellt.
+- Nederbördstypens geografiskt förankrade modellmarkörer har fått radie 10 i stället för 26 punkter, opacitet 0,68 i stället för 0,58 och oskärpa 0,35 i stället för 0,82.
+- Syftet är att minska sammansmältning av närliggande modellpunkter till stora klumpar och göra enskilda områden mer urskiljbara. Detta är en visuell hypotes baserad på källkodens tidigare symbolstorlek, inte ännu ett bekräftat användartest.
+
+### Verifiering
+- Kodcommit: `e4f7b7641e67cf7bf2945e2328ea40bbad0b894f` på `feature/frost-notification-audit`.
+- CI för denna commit inväntas. Ändringen är inte ännu byggverifierad eller testad på fysisk iPhone.
+- Kontrollera efter installation att kartan fortfarande visar tillräckligt sammanhängande nederbördsområden, att molnmarkörerna inte längre flyter ihop och att zoomnivåer i hela Sverige fungerar visuellt.
+- Ingen merge; PR #1 hålls Draft.
