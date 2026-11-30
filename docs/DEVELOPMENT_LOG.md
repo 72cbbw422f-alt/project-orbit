@@ -2044,3 +2044,15 @@ completionHandler([.banner, .sound, .list])
 - **Teknisk riktning:** koppla fel till det unika radar-source-ID:t och den aktuella frame-generationen. Vid fel på den inkommande aktiva radarkällan ska den tidigare fungerande källan inte pensioneras. Fel från baskartan eller moln-/prognoslagren ska ignoreras av radarens fallbacklogik. En kort felhistorik per source/generation och explicit hantering av callbackens trådkontext krävs.
 - **Ändringar:** endast dokumentation i denna arbetsomgång; ingen appkod ändrad. MapLibre API verifierad mot taggen `ios-v6.31.0`; Regnvakts faktiska CI-resolverade package revision är ännu inte tillgänglig i repot (XcodeGen-genererat projekt, ingen incheckad `Package.resolved` på de kontrollerade sökvägarna).
 - CI #1095 (run `46324673254`) var fortfarande `in_progress` vid senaste statuskontroll; XCTest-steget körde och device build/IPA-paketering väntade. Inget slutresultat ännu.
+
+ 
+## 2026-11-30 – Bevara senaste fungerande radarframe vid tile-fel
+
+- Implementerade källspecifik tile-feldetektering i `VADER/RadarMapView.swift` via MapLibre-delegatecallbacken `tileDidTriggerAction`. Endast `.error` från source-ID:n med prefixet `regnvakt-radar-source-` registreras; fel från baskarta och andra lager påverkar inte radarens fallback.
+- Callbacken gör ingen ändring av MapLibre-stil eller UI-state. Den registrerar endast source-ID under `NSLock`; rollback och lagerändringar görs i `mapViewDidBecomeIdle`.
+- När den aktiva radarkällan har rapporterat tile-fel tas det misslyckade inkommande lagret bort och föregående lager återställs som aktivt. Om ingen tidigare frame finns tas det misslyckade lagret bort och nästa SwiftUI-uppdatering får möjlighet att försöka igen genom att `appliedIdentity` nollställs.
+- Vid idle utan registrerat fel fortsätter befintlig städning av föregående lager. Playback-gaten frigörs även efter rollback.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Tester:** ingen lokal Xcode-/iOS-kompilering tillgänglig. CI måste verifiera Swift-signaturen mot den faktiskt resolverade MapLibre 6.31.x-versionen, kompilering och XCTest. Ingen fysisk iPhone-testning; förbättringen är därför implementerad men inte verifierad i faktisk tile-rendering.
+- **Git:** branch `feature/frost-notification-audit`; kodcommit `a9a3de9f36bd30eb533cbcafd8d246e0a2613f60`. PR #1 hålls Draft mot `feature/wind-radar`; ingen merge.
+- **Kvarstår:** kontrollera CI-resultat, testa misslyckade tile-requests och återgång till föregående frame på fysisk iPhone, samt kontrollera att fel från andra source-ID:n ignoreras. Den här ändringen bevisar inte att alla rapporterade blinkningar är lösta.
