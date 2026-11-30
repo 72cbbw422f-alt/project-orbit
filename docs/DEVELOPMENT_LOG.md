@@ -2184,3 +2184,20 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** GitHub Actions-körning för denna workflowändring inväntas. Befintliga #1115/#1116 hade ännu inte passerat XCTest vid kontrollen. Ingen lokal Xcode-miljö tillgänglig och ingen fysisk iPhone-testning utförd.
 - **Git:** branch `feature/frost-notification-audit`; PR #1 fortsatt Draft och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** bekräfta att den nya concurrency-regeln behåller senaste PR-körningen, att XCTest avslutas inom timeout och att Release-build/IPA-paketering passerar. Därefter verifiera radarvalet på fysisk iPhone.
+
+
+## 2026-11-30 – CI safeguards verifierade och IPA 1.0.1118 byggd
+
+- GitHub Actions #1118, run ID `46378847198`, commit `aea129e186dda3fd44d04a2cce05e65d18b734c4`: **completed / success**.
+- Samtliga steg godkända: Xcode/XcodeGen, appikon, projektgenerering, simulatorval, frost-/risk-XCTest, iOS device Release-build, osignerad IPA-paketering och artifact upload.
+- Äldre run #1117 avbröts av concurrency-regeln. Tidigare #1115 och #1116 avslutades också med success. #1118 bekräftar därmed att den senaste workflow-konfigurationen kan gå hela vägen igenom.
+- Artifact: `Regnvakt-1.0.1118-build-1118.1`, ID `15357279484`, ZIP 4 985 909 byte.
+- ZIP-integritet: OK. IPA-integritet: OK.
+- IPA: `Regnvakt-1.0.1118-build-1118.1.ipa`, 5 029 023 byte, SHA-256 `b3aa46855e753cd64f87851ad65d31363068f55ca3c9345374219da63d853a9a`.
+- Verifierad Info.plist: bundle ID `app.walnut8211.vadra`, version `1.0.1118`, build `1118.1`, bakgrundsläge `fetch`, BGTaskScheduler-ID `app.walnut8211.vadra.weather-refresh`.
+- IPA saknar `embedded.mobileprovision` och `_CodeSignature`; den är osignerad och kräver signering/provisionering före installation.
+- **Testomfång:** automatiserade GitHub XCTest och Release-build passerade. Ingen fysisk iPhone-verifiering av radarutseende, leverantörsbyte eller notisbeteende har gjorts i denna arbetsinsats.
+- **Berörda filer i tidigare workflow-commit:** `.github/workflows/build.yml`; dokumentationsändringen här gäller `docs/DEVELOPMENT_LOG.md`.
+- **Workflow-commit:** `aea129e186dda3fd44d04a2cce05e65d18b734c4`. **Dokumentationscommit:** inväntar GitHub-svar.
+- **Branch:** `feature/frost-notification-audit`. PR #1 är fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** installera via användarens signeringsflöde och testa visuellt på iPhone. Kontrollera särskilt om moln-/nederbördsmarkörer, radaranimation och LibreWXR→RainViewer-fallback beter sig korrekt i verklig nätverksmiljö.
