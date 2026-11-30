@@ -652,7 +652,7 @@ struct RadarMapView: View {
     @State private var windSamples: [WindSample] = []
     @State private var windLayer: WindLayer = .speed
     @State private var showWind = false
-    @State private var showTemperature = false
+    @State private var showTemperature = true
     @State private var showClouds = false
     @State private var showPrecipitationTypes = false
     @State private var windStatus = "Hämtar vindfält…"
@@ -747,8 +747,8 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 ZStack(alignment: .topLeading) {
                     RegnvaktMapView(
                         coordinate: mapCoordinate,
-                        radarImage: showRadar && provider == .smhi ? selectedImage : nil,
-                        radarTileURL: radarTileURL,
+                        radarImage: nil,
+                        radarTileURL: nil,
                         locationTitle: place,
                         cloudSamples: windSamples,
                         showClouds: showClouds,
@@ -836,7 +836,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .padding(.top, 5)
                 }
 
-                if !showWind, let selectedFrame {
+                if showRadar, let selectedFrame {
                     HStack(spacing: 9) {
                         Button { selectedIndex = max(0, selectedIndex - 1) } label: {
                             Image(systemName: "backward.end.fill").font(.system(size: 12, weight: .bold))
@@ -884,21 +884,6 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
 
                 VStack(spacing: 13) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                        Button {
-                            showWind = false
-                            showTemperature = false
-                            showClouds = false
-                            showPrecipitationTypes = false
-                            showRadar = true
-                        } label: {
-                            Label("Regn", systemImage: "cloud.rain.fill")
-                                .font(.system(size: 15, weight: .bold))
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .foregroundStyle(!showWind && !showPrecipitationTypes ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
-                                .background(!showWind && !showPrecipitationTypes ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
-                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(!showWind && !showPrecipitationTypes ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
 
                         Button {
                             showWind = true
