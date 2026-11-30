@@ -2056,3 +2056,14 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen lokal Xcode-/iOS-kompilering tillgänglig. CI måste verifiera Swift-signaturen mot den faktiskt resolverade MapLibre 6.31.x-versionen, kompilering och XCTest. Ingen fysisk iPhone-testning; förbättringen är därför implementerad men inte verifierad i faktisk tile-rendering.
 - **Git:** branch `feature/frost-notification-audit`; kodcommit `a9a3de9f36bd30eb533cbcafd8d246e0a2613f60`. PR #1 hålls Draft mot `feature/wind-radar`; ingen merge.
 - **Kvarstår:** kontrollera CI-resultat, testa misslyckade tile-requests och återgång till föregående frame på fysisk iPhone, samt kontrollera att fel från andra source-ID:n ignoreras. Den här ändringen bevisar inte att alla rapporterade blinkningar är lösta.
+
+ 
+## 2026-11-30 – Städa tile-fel när radar-source tas bort
+
+- Kompletterade tile-felhanteringen med explicit städning av felregistreringar när en radar-source pensioneras eller rensas. Detta förhindrar att sena/äldre fel-ID:n blir kvar i koordinatorns felmängd efter att källan tagits bort.
+- Felmängden nollställs även vid omladdning av MapLibre-stilen, då alla aktiva och pensionerade source-referenser återställs.
+- Städning sker under samma `NSLock` som registrering och konsumtion av tile-fel; inga MapLibre-stilobjekt nås från tile-callbacken.
+- **Berörd fil:** `VADER/RadarMapView.swift`.
+- **Tester:** ännu ingen CI-körning för denna komplettering och ingen lokal Xcode-kompilering. CI behöver verifiera syntax/API och befintliga tester. Fysisk iPhone-verifiering saknas.
+- **Git:** branch `feature/frost-notification-audit`; kodcommit `87d95139dd07e7d7cff86a9a69e96c4a46a2ba02`. PR #1 fortsatt Draft, ej mergad.
+- **Kvarstår:** CI för den nya commitserien, samt fysisk kontroll av tile-fel, frame rollback, playback och minnes-/lagerstädning.
