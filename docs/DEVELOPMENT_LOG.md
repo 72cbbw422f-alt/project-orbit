@@ -2257,3 +2257,17 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** statisk kontroll av övergångsvillkoret och granskning av frame-sortering/observationsindex. GitHub Actions för kodändringen inväntas; ingen fysisk iPhone-testning utförd.
 - **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** CI XCTest/Release-build och fysisk kontroll av att loopen inte längre gör ett stort tidsmässigt hopp bakåt och att den visuella sekvensen upplevs naturlig.
+
+
+## 2026-11-30 – Separera radarlager under uppspelning för att eliminera eko
+
+- Användarens iPhone-bild visade att nederbördsfältet rörde sig långsamt och lämnade en synlig eftersläpande skugga.
+- Kodgranskningen identifierade att föregående rasterlager låg synligt under nästa frame tills MapLibre nådde idle. Tillsammans med rasterfade kunde två olika observationstidpunkter blandas visuellt.
+- Införde separat beteende för uppspelning: föregående lager döljs omedelbart när nästa frame läggs till, men dess källa behålls tillfälligt som rollback. Om nya tiles rapporterar fel tas den felaktiga framen bort och föregående lager görs synligt igen. Vid lyckad frame städas det dolda föregående lagret bort vid idle.
+- Rasterfade är nu 0 ms under uppspelning och 250 ms vid vanliga manuella/providerbyten. Ingen syntetisk interpolation eller påhittad nederbördsdata har införts.
+- Uppspelningsklockan har kortats från 2,5 till 1,2 sekunder per frame. Frame-advance är fortsatt gated av MapLibre idle, så långsamma tilehämtningar kan fortfarande begränsa faktisk hastighet; inga frames köas i förväg.
+- **Berörda filer:** `VADER/RadarMapView.swift`.
+- **Kodcommits:** `ebb641b0cf51b4bd55cb054a64526e79bac69024` och `289747f20a6bb1256b1119735e418667f55abc65`.
+- **Tester:** statisk kontroll av propflöde, layer visibility, rollback och fade-värden. GitHub Actions för slutlig kodversion inväntas. Ingen lokal Xcode-byggning eller fysisk iPhone-verifiering tillgänglig i denna miljö.
+- **Branch:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** kontrollera CI XCTest/Release-build/IPA-paketering och låt användaren verifiera om ekoeffekten är borta samt om uppspelningen känns jämnare. Faktisk hastighet kan fortfarande bero på nätverk och MapLibre tileladdning.
