@@ -2201,3 +2201,18 @@ completionHandler([.banner, .sound, .list])
 - **Workflow-commit:** `aea129e186dda3fd44d04a2cce05e65d18b734c4`. **Dokumentationscommit:** inväntar GitHub-svar.
 - **Branch:** `feature/frost-notification-audit`. PR #1 är fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
 - **Kvarstår:** installera via användarens signeringsflöde och testa visuellt på iPhone. Kontrollera särskilt om moln-/nederbördsmarkörer, radaranimation och LibreWXR→RainViewer-fallback beter sig korrekt i verklig nätverksmiljö.
+
+
+## 2026-11-30 – CI #1119 och IPA 1.0.1119 verifierad
+
+- GitHub Actions #1119, run ID `46380570852`, commit `f1ce3d4e8ca752daf373203aa75a2d230dfc1ffb`: **completed / success**.
+- Samtliga steg godkända: Xcode/XcodeGen, appikon, projektgenerering, simulatorval, frost-/risk-XCTest, iOS device Release-build, osignerad IPA-paketering och artifact upload.
+- Artifact ID `15358777647`, namn `Regnvakt-1.0.1119-build-1119.1`, ZIP 4 985 892 byte. ZIP integrity test: OK.
+- IPA `Regnvakt-1.0.1119-build-1119.1.ipa`, 5 029 025 byte. IPA ZIP integrity test: OK.
+- Verifierad Info.plist: bundle ID `app.walnut8211.vadra`, version `1.0.1119`, build `1119.1`, `UIBackgroundModes = fetch`, BGTaskScheduler-ID `app.walnut8211.vadra.weather-refresh`.
+- Ingen `embedded.mobileprovision` eller `_CodeSignature`: IPA är osignerad och kräver signering/provisionering före installation.
+- SHA-256 IPA: `66887f69a7ae9a9630335361002ca5a0337314bfe913846a1ca97a322b62479d`. ZIP: `35e09b1e3719230615f92cc9eefbdc0bcad870f41a046015f31cfd4b41fdec3c`.
+- **Testomfång:** automatiserade XCTest och iOS Release-build passerade. Ingen fysisk iPhone-verifiering av radarens visuella utseende eller nätverksfallback har utförts.
+- **Filer:** `.github/workflows/build.yml` (concurrency och XCTest-timeout från commit `ae512f2b)); `docs/DEVELOPMENT_LOG.md` (tidigare och denna dokumentation). Ingen ny appkod ändrad i denna arbetsinsats.
+- **Branch:** `feature/frost-notification-audit`. PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren oförändrad.
+- **Kvarstår:** fysisk iPhone-testning via användarens signeringsflöde; kontrollera radaranimation, moln-/nederbördsmarkörer, UI och leverantörsstatus.
