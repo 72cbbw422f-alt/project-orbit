@@ -638,7 +638,7 @@ struct RadarMapView: View {
     @State private var lastUpdated: Date?
     @State private var isPlaying = false
     @State private var radarFrameReady = true
-    @State private var showRadar = true
+    @State private var showRadar = false
     @State private var precipitationType = "Hämtar nederbördstyp…"
     @State private var typeDetail = "Modellbedömning vid vald plats"
     @State private var radarAtPlace = "Kontrollerar radar över vald plats…"
@@ -883,7 +883,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 }
 
                 VStack(spacing: 13) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
 
                         Button {
                             showWind = true
