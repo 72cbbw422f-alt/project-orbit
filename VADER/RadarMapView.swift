@@ -419,7 +419,7 @@ private struct WindFieldOverlay: View {
                 let now = timeline.date.timeIntervalSinceReferenceDate
                 // Fewer, longer-lived trails create a calmer visual field and
                 // leave more rendering headroom on older iPhones.
-                let particleCount = 360
+                let particleCount = 300
                 for index in 0..<particleCount {
                     // Deterministic pseudo-random seed points; particles drift continuously
                     // through the interpolated Open-Meteo wind field and then respawn.
@@ -475,7 +475,7 @@ private struct WindFieldOverlay: View {
                     guard let head = trail.last else { continue }
                     let color = tint(localSpeed)
                     if trail.count > 2 {
-                        let visibleTrail = Array(trail.suffix(44))
+                        let visibleTrail = Array(trail.suffix(36))
                         var smoothPath = Path()
                         smoothPath.move(to: visibleTrail[0])
                         if visibleTrail.count > 2 {
@@ -493,7 +493,7 @@ private struct WindFieldOverlay: View {
                         // Soft halo plus a fine luminous core gives the trails
                         // the continuous, fluid appearance expected from a wind map.
                         context.stroke(smoothPath, with: .color(color.opacity(0.075)),
-                                       style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+                                       style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                         context.stroke(
                             smoothPath,
                             with: .linearGradient(
@@ -524,8 +524,8 @@ private struct TemperatureFieldOverlay: View {
     let projectedPoints: [WindScreenPoint]
     let show: Bool
 
-    private let columns = 26
-    private let rows = 20
+    private let columns = 120
+    private let rows = 90
 
     private func tint(_ value: Double) -> Color {
         switch value {
@@ -566,7 +566,7 @@ private struct TemperatureFieldOverlay: View {
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1,
                                       y: CGFloat(row) * cellHeight - 1,
                                       width: cellWidth + 2, height: cellHeight + 2)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.47)))
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.34)))
                 }
             }
         }
