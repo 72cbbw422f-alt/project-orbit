@@ -1766,14 +1766,12 @@ private struct RegnvaktMapView: UIViewRepresentable {
             let layerID = "regnvakt-cloud-layer"
             if style.layer(withIdentifier: layerID) == nil {
                 let layer = MLNCircleStyleLayer(identifier: layerID, source: source)
-                // Small, geographically anchored points prevent the sampled
-                // field from blending into one oversized blob.
+                // These are discrete model samples, not cloud polygons. Keep each
+                // marker compact so adjacent grid cells remain visually distinct.
                 layer.circleColor = NSExpression(forConstantValue: UIColor(red: 0.38, green: 0.68, blue: 0.94, alpha: 1))
-                layer.circleOpacity = NSExpression(format: "cloudCover / 100.0 * 0.22")
-                // The samples are model grid points, not cloud-shaped polygons.
-                // Keep their footprint restrained so the basemap remains readable.
-                layer.circleRadius = NSExpression(forConstantValue: 8)
-                layer.circleBlur = NSExpression(forConstantValue: 0.85)
+                layer.circleOpacity = NSExpression(format: "cloudCover / 100.0 * 0.20")
+                layer.circleRadius = NSExpression(forConstantValue: 5)
+                layer.circleBlur = NSExpression(forConstantValue: 0.35)
                 style.addLayer(layer)
             }
             if let layer = style.layer(withIdentifier: layerID) {
@@ -1821,17 +1819,14 @@ private struct RegnvaktMapView: UIViewRepresentable {
                     style.addSource(source)
                 }
                 if style.layer(withIdentifier: layerID) == nil {
-                    // Heatmap expressions are not rendered consistently by the
-                    // current MapLibre style/runtime. Use geographically anchored
-                    // blurred circles so each classified model point is visible.
+                    // Keep classified model samples geographically anchored and
+                    // individually legible. A restrained footprint avoids merging
+                    // distant precipitation cells into one continuous blob.
                     let layer = MLNCircleStyleLayer(identifier: layerID, source: source)
                     layer.circleColor = NSExpression(forConstantValue: definition.color)
-                    // Neighboring 9x9 model points are roughly 10–15 km apart
-                    // at this grid spacing. A wider, softer footprint blends
-                    // adjacent samples into a field without hiding the basemap.
-                    layer.circleOpacity = NSExpression(forConstantValue: 0.58)
-                    layer.circleRadius = NSExpression(forConstantValue: 26)
-                    layer.circleBlur = NSExpression(forConstantValue: 0.82)
+                    layer.circleOpacity = NSExpression(forConstantValue: 0.68)
+                    layer.circleRadius = NSExpression(forConstantValue: 10)
+                    layer.circleBlur = NSExpression(forConstantValue: 0.35)
                     style.addLayer(layer)
                 }
                 if let layer = style.layer(withIdentifier: layerID) {
