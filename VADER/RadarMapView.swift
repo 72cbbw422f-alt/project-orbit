@@ -2020,12 +2020,11 @@ private struct RegnvaktMapView: UIViewRepresentable {
 
             if let layerID = activeRadarLayerID, let sourceID = activeRadarSourceID {
                 retiredRadarLayers.append((layerID, sourceID))
-                if let previousLayer = style.layer(withIdentifier: layerID) {
-                    // Never blend two time-separated precipitation frames: that
-                    // produces a visible echo/ghost trail during timeline playback.
-                    // Keep the source alive only as rollback if the new frame fails.
-                    previousLayer.isVisible = false
-                }
+                // Keep the last successful radar frame visible while the incoming
+                // frame requests and loads its tiles. Hiding this layer here creates
+                // a blank map interval whenever the next frame is not ready yet.
+                // The old layer is removed only after mapViewDidBecomeIdle confirms
+                // that the incoming source settled without a tile error.
             }
 
             radarLayerSequence += 1
