@@ -2335,3 +2335,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** statisk kontroll av ändrade vyer och modellfält genomförd. GitHub Actions XCTest, Release-build och IPA-paketering inväntar CI. Ingen fysisk iPhone-verifiering ännu.
 - **Git:** `feature/frost-notification-audit`; PR #1 fortsatt Draft, öppen och ej mergad. Produktionsgren orörd.
 - **Kvarstår:** verifiera temperaturfältets visuella kontinuitet, vindanimationens prestanda och kartuppdatering vid panorering/zoom på fysisk iPhone. Temperaturfärgerna är interpolation mellan modellpunkter, inte en högupplöst observationskarta.
+
+
+## 2026-11-30 – Ta bort nederbördsvyer och täta vindfältets rendering
+
+- Användarens iPhone-inspelning visade att kartan fortfarande exponerade både Regn/radar och Nederbörd som valbara lägen, trots beslutet att ersätta nederbördsvisningen med temperatur.
+- Tog bort knappen för nederbördstyp och regnknappen från kartans lagergrid. Kartan startar nu i temperaturvyn; radarbild och radar-tiles skickas inte längre in i kartvyn. Radartidslinjen visas endast när radar uttryckligen är aktiv, vilket inte längre exponeras av lagerknapparna.
+- Ökade vindfältets interpolationsnät från 12×10 till 48×36 celler, partikelantalet från 150 till 360, integreringsbanan från 38 till 64 steg och synlig svans från 24 till 44 punkter.
+- **Viktig avgränsning:** detta är en förbättring av renderingstätheten, inte ännu en fullständig Earth Nullschool-likvärdig global atmosfärsmodell. Indata kommer fortfarande från Open-Meteos 9×9 lokala modellpunkter. Visuell jämförelse, rörelse och prestanda måste verifieras på iPhone innan effekten kan beskrivas som färdig.
+- **Berörd fil:** `VADER/RadarMapView.swift`. Denna dokumentationspost uppdaterar `docs/DEVELOPMENT_LOG.md`.
+- **Tester:** ingen ny CI-körning har ännu verifierats för dessa ändringar. XCTest, Release-build och IPA-paketering inväntar GitHub Actions. Fysisk iPhone-verifiering återstår.
+- **Git:** gren `feature/frost-notification-audit`; PR #1 ska fortsatt vara Draft och ej mergad. Produktionsgren orörd.
+- **Kvarstår:** kontrollera att ingen nederbörds-/radarväljare återstår i kartvyn, att temperatur är standardläget, att vindfältet följer lokala vektorer utan rutnätskänsla och att 360 partiklar/48×36 interpolering håller acceptabel bildfrekvens. För att närma sig Earth Nullschool ytterligare krävs tätare och mer konsekventa vindvektordata, inte bara fler renderingspunkter.
