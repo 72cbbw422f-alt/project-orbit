@@ -2090,3 +2090,13 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ingen lokal Xcode-kompilering eller fysisk iPhone-testning. CI #1102 (run 46365539116) har startat för tidigare kodcommit 9a67cfb...; den omfattar inte denna nya ändring. En ny CI-körning för commit cb6ea3b61a772df2dcf0cd6e84324d8474505936 måste verifieras.
 - **Git:** branch feature/frost-notification-audit; kodcommit cb6ea3b61a772df2dcf0cd6e84324d8474505936. PR #1 fortsatt Draft, ej mergad.
 - **Kvarstår:** CI för denna ändring, verifiering av sena callbacks och rollback på fysisk iPhone, samt separat granskning av moln-/nederbördslager och radartidslinjens UI.
+
+
+## 2026-11-30 – Bevara spårning av återställd radarkälla
+
+- Vid eftergranskning av den nya källspårningen hittades ett följdfel i rollback-grenen: felrensningen avregistrerande även den senast fungerande pensionerade källan, trots att den återställdes som aktiv radarframe.
+- Ändrade urvalet så att endast den misslyckade källan och äldre pensionerade källor avregistreras. Den återställda fallback-källan behåller sin registrering och kan därmed fortsätta rapportera tile-fel.
+- **Berörd fil:** VADER/RadarMapView.swift.
+- **Tester:** ingen lokal Xcode-kompilering eller fysisk iPhone-testning. CI #1104 byggdes för föregående kodcommit cb6ea3b... och kan inte verifiera denna komplettering. En ny CI-körning för kodcommit 39acc4fa0c897d74354d6166c08a099a600b1a51 inväntas.
+- **Git:** branch feature/frost-notification-audit; kodcommit 39acc4fa0c897d74354d6166c08a099a600b1a51. PR #1 fortsatt Draft, ej mergad.
+- **Kvarstår:** CI för denna commit, därefter fysisk verifiering av rollback och sena tile-callbacks. Ingen IPA godkänns innan rätt commit passerat CI.
