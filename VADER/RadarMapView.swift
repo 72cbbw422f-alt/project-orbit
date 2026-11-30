@@ -1938,8 +1938,16 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 appliedIdentity = nil
                 mapView.setNeedsDisplay()
             } else {
+                // The incoming source has settled without a tile error. Reveal it
+                // and hide the previous frame in the same main-thread style update,
+                // so the map never exposes an empty interval between radar frames.
+                if let activeLayer = activeRadarLayerID,
+                   let incomingLayer = style.layer(withIdentifier: activeLayer) {
+                    incomingLayer.isVisible = true
+                }
                 for item in retiredRadarLayers {
                     if let layer = style.layer(withIdentifier: item.layerID) {
+                        layer.isVisible = false
                         style.removeLayer(layer)
                     }
                     if let source = style.source(withIdentifier: item.sourceID) {
@@ -1993,12 +2001,12 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 return
             }
 
-            // Give every frame its own source/layer IDs. The previous frame is
-            // hidden immediately to prevent time-separated precipitation from
-            // blending into an echo trail, but its source is retained as a
-            // rollback until the incoming tiles settle. If the new source fails,
-            // mapViewDidBecomeIdle restores the previous layer. Keep at most one
-            // rollback frame so rapid refreshes cannot accumulate stale sources.
+            // Give every frame its own source/layer IDs. Keep the previous
+            // frame visible while the incoming source loads, but add the new layer
+            // hidden. mapViewDidBecomeIdle reveals the incoming layer and retires
+            // the old one only after tiles settle; on failure the old frame remains
+            // visible. This avoids both blank gaps and blending different times.
+            // Keep at most one rollback frame so refreshes cannot accumulate sources.
             for item in retiredRadarLayers {
                 if let layer = style.layer(withIdentifier: item.layerID) {
                     style.removeLayer(layer)
@@ -2047,8 +2055,9 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 let layer = MLNRasterStyleLayer(identifier: layerID, source: source)
                 layer.rasterOpacity = NSExpression(forConstantValue: 0.76)
                 // A fade blends distinct observation times and creates a false
-                // trailing echo. Keep radar frame hand-offs instantaneous.
+                // trailing echo. The layer stays hidden until its tiles settle.
                 layer.rasterFadeDuration = NSExpression(forConstantValue: 0)
+                layer.isVisible = false
                 style.addSource(source)
                 style.addLayer(layer)
             }
