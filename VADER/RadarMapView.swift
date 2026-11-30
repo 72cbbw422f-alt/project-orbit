@@ -28,7 +28,7 @@ private enum RadarFeedError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .staleFrame(let provider, let ageMinutes):
-            return "\(provider) har ingen tillräckligt aktuell radarbld (senaste observationen är \(ageMinutes) minuter gammal)."
+            return "\(provider) har ingen tillräckligt aktuell radarbild (senaste observationen är \(ageMinutes) minuter gammal)."
         }
     }
 }
@@ -48,7 +48,7 @@ private enum RadarService {
 
     private static func validateFreshness(of frames: [RadarFrame], provider: String) throws {
         guard let latest = frames.last(where: { $0.time <= Date() }) else {
-            throw URLError(.dataNotAvailable)
+            throw URLError(.dataNotAllowed)
         }
         let age = Date().timeIntervalSince(latest.time)
         guard age >= -allowedFutureClockSkew,
@@ -207,7 +207,7 @@ private enum RadarService {
         let manifest = try JSONDecoder().decode(RainViewerManifest.self, from: data)
         let past = manifest.radar.past.map {
             RadarFrame(time: Date(timeIntervalSince1970: $0.time), path: $0.path, provider: .libreWXR)
-        }
+        }.sorted { $0.time < $1.time }
         let nowcast = (manifest.radar.nowcast ?? []).map {
             RadarFrame(time: Date(timeIntervalSince1970: $0.time), path: $0.path, provider: .libreWXR)
         }
@@ -1316,7 +1316,9 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             frames = []
             selectedImage = nil
             radarSourceStatus = nil
-            errorMessage = "Ingen radarkälla kunde leverera användbar radardata. Kontrollera internetanslutningen och försök igen."
+            errorMessage = error is RadarFeedError
+                ? error.localizedDescription
+                : "Ingen radarkälla kunde leverera användbar radardata. Kontrollera internetanslutningen och försök igen."
         }
         isLoading = false
     }
