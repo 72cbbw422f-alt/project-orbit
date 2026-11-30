@@ -2067,3 +2067,15 @@ completionHandler([.banner, .sound, .list])
 - **Tester:** ännu ingen CI-körning för denna komplettering och ingen lokal Xcode-kompilering. CI behöver verifiera syntax/API och befintliga tester. Fysisk iPhone-verifiering saknas.
 - **Git:** branch `feature/frost-notification-audit`; kodcommit `87d95139dd07e7d7cff86a9a69e96c4a46a2ba02`. PR #1 fortsatt Draft, ej mergad.
 - **Kvarstår:** CI för den nya commitserien, samt fysisk kontroll av tile-fel, frame rollback, playback och minnes-/lagerstädning.
+
+ 
+## 2026-11-30 – Korrigera ordningen vid rensning av radar-felstatus
+
+- Kodgranskning hittade ett ordningsfel i grenen där radarflödet töms: `activeRadarSourceID` sattes till `nil` innan dess ID samlades in för att rensa tile-felstatus. Den aktiva källans eventuella felpost kunde därför bli kvar.
+- Korrigerade genom att samla alla source-ID:n som ska rensas innan aktiva referenser nollställs.
+- Lade även till rensning av felstatus för pensionerade sources när en ny frame appliceras och gamla lager tas bort.
+- CI #1101 (run `46365069124`) körde vid kontrollen frost-/risk-XCTest; Release-build och IPA-paketering väntade. Den körningen omfattar inte den nya korrigeringen i commit `9a67cfb154f5cbdc35dc77f92f1c51b558b8e47d`.
+- **Berörd fil:** `VADER/RadarMapView.swift`; endast riktad ändring av ordningen för felstatusrensning.
+- **Tester:** ingen lokal Xcode-kompilering. CI #1101 inväntas för den tidigare koden; korrigeringen behöver egen CI-körning. Ingen fysisk iPhone-testning.
+- **Git:** branch `feature/frost-notification-audit`; kodcommit `9a67cfb154f5cbdc35dc77f92f1c51b558b8e47d`. PR #1 fortsatt Draft, ej mergad.
+- **Kvarstår:** CI för korrigeringen och kontroll av sena tile-callbacks efter att source tagits bort. Fysisk verifiering av rollback och radaruppspelning återstår.
