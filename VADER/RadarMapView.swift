@@ -168,6 +168,7 @@ private enum RadarService {
     }
 
     private static func loadSMHIFrames() async throws -> [RadarFrame] {
+        // Open Data API migration verified against the live SMHI product listing.
         // Use SMHI's current Open Data API. The legacy data-download PNG
         // directory can return HTTP 401 even while the open API is healthy.
         let base = "https://opendata-download-radar.smhi.se/api/version/latest/area/sweden/product/comp"
