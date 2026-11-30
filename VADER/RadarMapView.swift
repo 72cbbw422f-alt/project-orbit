@@ -626,6 +626,12 @@ struct RadarMapView: View {
         frames.indices.contains(selectedIndex) ? frames[selectedIndex] : nil
     }
 
+    // Start at the newest observation, not the final array element: LibreWXR
+    // appends future nowcast frames after the observed radar sequence.
+    private var latestObservedFrameIndex: Int {
+        frames.lastIndex(where: { $0.time <= Date() }) ?? max(0, frames.count - 1)
+    }
+
     private var radarTileURL: String? {
         guard showRadar, let frame = selectedFrame, frame.provider == .rainViewer || frame.provider == .libreWXR else { return nil }
         let normalizedHost = radarHost.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -1127,7 +1133,8 @@ struct RadarMapView: View {
             provider = result.1
             frames = result.2
             radarSourceStatus = result.3.map { "Reservkälla: \($0). Visar \(provider.rawValue)." }
-            selectedIndex = frames.count - 1
+            selectedIndex = latestObservedFrameIndex
+            scrubberIndex = Double(selectedIndex)
             await loadSelectedImage()
             await refreshRadarAtPlace()
             lastUpdated = Date()
