@@ -1728,6 +1728,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
             activeRadarLayerID = nil
             activeRadarSourceID = nil
             retiredRadarLayers.removeAll()
+            resetRadarTileErrors()
             applyRadarIfReady()
             applyCloudsIfReady()
             applyPrecipitationTypesIfReady()
@@ -1862,6 +1863,21 @@ private struct RegnvaktMapView: UIViewRepresentable {
             return failed
         }
 
+        private func discardRadarTileErrors(for sourceIDs: [String]) {
+            guard !sourceIDs.isEmpty else { return }
+            radarTileErrorLock.lock()
+            for sourceID in sourceIDs {
+                failedRadarSourceIDs.remove(sourceID)
+            }
+            radarTileErrorLock.unlock()
+        }
+
+        private func resetRadarTileErrors() {
+            radarTileErrorLock.lock()
+            failedRadarSourceIDs.removeAll()
+            radarTileErrorLock.unlock()
+        }
+
         func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
             // Idle means requested tiles have settled, not that every tile
             // succeeded. Retain the previous frame if this radar source failed.
@@ -1897,6 +1913,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                     activeRadarLayerID = nil
                     activeRadarSourceID = nil
                 }
+                discardRadarTileErrors(for: [failedSourceID] + retiredRadarLayers.map(\.sourceID))
                 retiredRadarLayers.removeAll()
                 appliedIdentity = nil
                 mapView.setNeedsDisplay()
@@ -1909,6 +1926,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                         style.removeSource(source)
                     }
                 }
+                discardRadarTileErrors(for: retiredRadarLayers.map(\.sourceID))
                 retiredRadarLayers.removeAll()
             }
             onRadarFrameReady()
@@ -1947,6 +1965,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                         style.removeSource(source)
                     }
                 }
+                discardRadarTileErrors(for: retiredRadarLayers.map(\.sourceID) + [activeRadarSourceID].compactMap { $0 })
                 retiredRadarLayers.removeAll()
                 appliedIdentity = identity
                 mapView?.setNeedsDisplay()
