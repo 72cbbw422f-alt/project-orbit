@@ -636,6 +636,9 @@ private struct TemperatureFieldOverlay: View {
             guard show, valid.count >= 9, size.width > 0, size.height > 0 else { return }
             let cellWidth = size.width / CGFloat(columns)
             let cellHeight = size.height / CGFloat(rows)
+            // Blur the interpolated raster before compositing it over the map.
+            // Adjacent fractional-point rects otherwise expose antialiasing seams as a grid.
+            context.addFilter(.blur(radius: 3.5))
             for row in 0..<rows {
                 for column in 0..<columns {
                     let x = (Double(column) + 0.5) / Double(columns)
@@ -651,10 +654,10 @@ private struct TemperatureFieldOverlay: View {
                         total += weight
                     }
                     guard total > 0 else { continue }
-                    let rect = CGRect(x: CGFloat(column) * cellWidth - 1,
-                                      y: CGFloat(row) * cellHeight - 1,
-                                      width: cellWidth + 1, height: cellHeight + 1)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.22)))
+                    let rect = CGRect(x: CGFloat(column) * cellWidth - 1.5,
+                                      y: CGFloat(row) * cellHeight - 1.5,
+                                      width: cellWidth + 3, height: cellHeight + 3)
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.18)))
                 }
             }
         }
@@ -1351,13 +1354,20 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             radarHost = result.0
             provider = result.1
             frames = result.2
-            let newestObserved = result.2.last(where: { $0.time <= Date() })
-            let observedAge = newestObserved.map { max(0, Int(Date().timeIntervalSince($0.time) / 60)) }
+            // Compute the selected index from the freshly returned array. Reading
+            // the @State-backed frames immediately after assigning it can still
+            // observe the previous render's value, producing a stale scrubber time.
+            let now = Date()
+            let newestObservedIndex = result.2.lastIndex(where: { $0.time <= now })
+                ?? max(0, result.2.count - 1)
+            let newestObserved = result.2.indices.contains(newestObservedIndex)
+                ? result.2[newestObservedIndex] : nil
+            let observedAge = newestObserved.map { max(0, Int(now.timeIntervalSince($0.time) / 60)) }
             let freshness = observedAge.map { "Senaste observation: \($0) min gammal." } ?? "Observationstid saknas."
             radarSourceStatus = result.3.map { "Reservkälla: \($0). Visar \(provider.rawValue). \(freshness)" }
                 ?? "Källa: \(provider.rawValue). \(freshness)"
-            selectedIndex = latestObservedFrameIndex
-            scrubberIndex = Double(selectedIndex)
+            selectedIndex = newestObservedIndex
+            scrubberIndex = Double(newestObservedIndex)
             await loadSelectedImage()
             await refreshRadarAtPlace()
             lastUpdated = Date()
