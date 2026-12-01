@@ -638,7 +638,7 @@ private struct TemperatureFieldOverlay: View {
             let cellHeight = size.height / CGFloat(rows)
             // Blur the interpolated raster before compositing it over the map.
             // Adjacent fractional-point rects otherwise expose antialiasing seams as a grid.
-            context.addFilter(.blur(radius: 8.0))
+            context.addFilter(.blur(radius: 6.0))
             for row in 0..<rows {
                 for column in 0..<columns {
                     let x = (Double(column) + 0.5) / Double(columns)
@@ -657,7 +657,7 @@ private struct TemperatureFieldOverlay: View {
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1.5,
                                       y: CGFloat(row) * cellHeight - 1.5,
                                       width: cellWidth + 3, height: cellHeight + 3)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.34)))
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.22)))
                 }
             }
         }
