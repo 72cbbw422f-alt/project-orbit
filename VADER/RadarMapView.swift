@@ -346,7 +346,7 @@ private enum RadarService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("image/tiff,image/*;q=0.8", forHTTPHeaderField: "Accept")
         request.setValue("Regnvakt iOS", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
