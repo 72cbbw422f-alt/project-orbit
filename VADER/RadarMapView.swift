@@ -599,18 +599,18 @@ private struct TemperatureFieldOverlay: View {
     let projectedPoints: [WindScreenPoint]
     let show: Bool
 
-    private let columns = 96
-    private let rows = 72
+    private let columns = 160
+    private let rows = 120
 
     // Continuous colour interpolation avoids hard bands between temperature classes.
     private func tint(_ value: Double) -> Color {
         let stops: [(Double, SIMD3<Double>)] = [
-            (-20, SIMD3(0.20, 0.34, 0.88)),
-            (-5, SIMD3(0.22, 0.67, 0.96)),
-            (5, SIMD3(0.25, 0.78, 0.67)),
-            (15, SIMD3(0.62, 0.82, 0.36)),
-            (25, SIMD3(0.98, 0.72, 0.27)),
-            (35, SIMD3(0.92, 0.30, 0.24))
+            (-20, SIMD3(0.18, 0.32, 0.88)),
+            (-5, SIMD3(0.16, 0.62, 0.96)),
+            (5, SIMD3(0.20, 0.78, 0.72)),
+            (15, SIMD3(0.30, 0.76, 0.42)),
+            (25, SIMD3(0.96, 0.78, 0.24)),
+            (35, SIMD3(0.94, 0.30, 0.22))
         ]
         let clamped = min(stops.last!.0, max(stops.first!.0, value))
         for index in 0..<(stops.count - 1) {
@@ -638,7 +638,7 @@ private struct TemperatureFieldOverlay: View {
             let cellHeight = size.height / CGFloat(rows)
             // Blur the interpolated raster before compositing it over the map.
             // Adjacent fractional-point rects otherwise expose antialiasing seams as a grid.
-            context.addFilter(.blur(radius: 3.5))
+            context.addFilter(.blur(radius: 8.0))
             for row in 0..<rows {
                 for column in 0..<columns {
                     let x = (Double(column) + 0.5) / Double(columns)
@@ -657,7 +657,7 @@ private struct TemperatureFieldOverlay: View {
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1.5,
                                       y: CGFloat(row) * cellHeight - 1.5,
                                       width: cellWidth + 3, height: cellHeight + 3)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.18)))
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.34)))
                 }
             }
         }
