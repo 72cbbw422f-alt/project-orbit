@@ -17,7 +17,7 @@ private enum RadarImageError: LocalizedError {
         case .httpStatus(let status, let hint):
             return hint.map { "HTTP \(status) • \($0)" } ?? "HTTP \(status)"
         case .invalidImage:
-            return "Svaret kunde inte avkodas som radarbild (TIFF/PNG)"
+            return "Svaret kunde inte avkodas som PNG-radarbild"
         }
     }
 }
@@ -121,7 +121,7 @@ private enum RadarService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("image/tiff,image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
               let image = UIImage(data: data), image.cgImage != nil else {
@@ -214,9 +214,8 @@ private enum RadarService {
             let listing = try JSONDecoder().decode(SMHIDayResponse.self, from: data)
             for entry in listing.files {
                 guard let timestamp = formatter.date(from: entry.valid),
-                      let format = entry.formats.first(where: { $0.key.lowercased() == "tif" })
-                          ?? entry.formats.first(where: { $0.key.lowercased() == "png" }),
-                      let imageURL = URL(string: format.link),
+                      let png = entry.formats.first(where: { $0.key.lowercased() == "png" }),
+                      let imageURL = URL(string: png.link),
                       imageURL.scheme == "https" else { continue }
                 frames.append(RadarFrame(time: timestamp, path: imageURL.absoluteString, provider: .smhi))
             }
