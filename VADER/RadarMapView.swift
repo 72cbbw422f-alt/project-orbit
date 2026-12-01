@@ -14,8 +14,9 @@ private enum RadarImageError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .httpStatus(let status, let hint):
-            return hint.map { "HTTP \(status) • \($0)" } ?? "HTTP \(status)"
+        case .httpStatus(_, let hint):
+            // User-facing status stays human-readable; HTTP codes belong in logs.
+            return hint ?? "Radarkällan svarade med ett fel."
         case .invalidImage:
             return "Svaret kunde inte avkodas som PNG-radarbild"
         }
