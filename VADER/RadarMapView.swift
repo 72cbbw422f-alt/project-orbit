@@ -632,11 +632,11 @@ private struct TemperatureFieldOverlay: View {
             guard show, valid.count >= 9, size.width > 0, size.height > 0 else { return }
             let cellWidth = size.width / CGFloat(columns)
             let cellHeight = size.height / CGFloat(rows)
-            // Blur the interpolated raster before compositing it over the map.
-            // Adjacent fractional-point rects otherwise expose antialiasing seams as a grid.
-            // Keep the basemap legible. A broad blur over a full-canvas raster
-            // compounds opacity and washes out labels, roads and coastlines.
-            for row in 0..<rows {
+            // Render into a filtered layer so individual raster cells blend
+            // into a continuous field instead of creating a visible mesh.
+            context.drawLayer { layer in
+                layer.addFilter(.blur(radius: 9))
+                for row in 0..<rows {
                 for column in 0..<columns {
                     let x = (Double(column) + 0.5) / Double(columns)
                     let y = (Double(row) + 0.5) / Double(rows)
@@ -654,7 +654,8 @@ private struct TemperatureFieldOverlay: View {
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1.5,
                                       y: CGFloat(row) * cellHeight - 1.5,
                                       width: cellWidth + 3, height: cellHeight + 3)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.11)))
+                    layer.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.075)))
+                    }
                 }
             }
         }
@@ -1359,8 +1360,8 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 ?? max(0, result.2.count - 1)
             let newestObserved = result.2.indices.contains(newestObservedIndex)
                 ? result.2[newestObservedIndex] : nil
-            let observedAge = newestObserved.map { max(0, Int(now.timeIntervalSince($0.time) / 60)) }
-            let freshness = observedAge.map { "Senaste observation: \($0) min gammal." } ?? "Observationstid saknas."
+            let observationTime = newestObserved?.time.formatted(date: .omitted, time: .shortened)
+            let freshness = observationTime.map { "Senaste observation: kl. \($0)." } ?? "Observationstid saknas."
             radarSourceStatus = result.3.map { "Reservkälla: \($0). Visar \(provider.rawValue). \(freshness)" }
                 ?? "Källa: \(provider.rawValue). \(freshness)"
             selectedIndex = newestObservedIndex
