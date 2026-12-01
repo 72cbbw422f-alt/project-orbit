@@ -121,7 +121,7 @@ private enum RadarService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("image/tiff,image/*;q=0.8", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
               let image = UIImage(data: data), image.cgImage != nil else {
@@ -192,7 +192,7 @@ private enum RadarService {
         for day in days {
             let components = calendar.dateComponents([.year, .month, .day], from: day)
             guard let year = components.year, let month = components.month, let date = components.day,
-                  let url = URL(string: String(format: "%@/%04d/%02d/%02d.json?format=png", base, year, month, date)) else {
+                  let url = URL(string: String(format: "%@/%04d/%02d/%02d.json?format=tif", base, year, month, date)) else {
                 continue
             }
             var request = URLRequest(url: url)
@@ -214,8 +214,8 @@ private enum RadarService {
             let listing = try JSONDecoder().decode(SMHIDayResponse.self, from: data)
             for entry in listing.files {
                 guard let timestamp = formatter.date(from: entry.valid),
-                      let png = entry.formats.first(where: { $0.key.lowercased() == "png" }),
-                      let imageURL = URL(string: png.link),
+                      let geotiff = entry.formats.first(where: { $0.key.lowercased() == "tif" }),
+                      let imageURL = URL(string: geotiff.link),
                       imageURL.scheme == "https" else { continue }
                 frames.append(RadarFrame(time: timestamp, path: imageURL.absoluteString, provider: .smhi))
             }
@@ -232,7 +232,7 @@ private enum RadarService {
             throw RadarFeedError.staleFrame(provider: "SMHI", ageMinutes: max(0, Int(age / 60)))
         }
 
-        // Verify the exact API-provided PNG link before selecting SMHI.
+        // Verify the exact API-provided GeoTIFF link before selecting SMHI.
         _ = try await loadImage(for: newestFrame)
         return recent
     }
