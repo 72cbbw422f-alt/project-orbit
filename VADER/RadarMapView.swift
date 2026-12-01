@@ -1971,15 +1971,21 @@ private struct RegnvaktMapView: UIViewRepresentable {
 
         func publishWindProjectionIfNeeded(from mapView: MLNMapView, identity: String) {
             guard projectionSamplesIdentity != identity else { return }
+            // Do not cache an identity until the map has a real viewport and
+            // samples to project. MapLibre can call updateUIView while its
+            // bounds are still zero during the first presentation; caching the
+            // identity then would permanently suppress the first valid projection.
+            guard mapView.bounds.width > 0,
+                  mapView.bounds.height > 0,
+                  !latestCloudSamples.isEmpty else { return }
             projectionSamplesIdentity = identity
             publishWindProjection(from: mapView)
         }
 
         private func publishWindProjection(from mapView: MLNMapView) {
             guard mapView.bounds.width > 0, mapView.bounds.height > 0, !latestCloudSamples.isEmpty else {
-                DispatchQueue.main.async { [weak self] in
-                    self?.onWindProjectionChange([])
-                }
+                // Leave projectionSamplesIdentity untouched so a later layout or
+                // style callback can retry when the viewport/data becomes ready.
                 return
             }
             let width = Double(mapView.bounds.width)
