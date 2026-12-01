@@ -346,7 +346,7 @@ private enum RadarService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("image/tiff,image/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("image/png,image/*;q=0.8", forHTTPHeaderField: "Accept")
         request.setValue("Regnvakt iOS", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
@@ -494,7 +494,7 @@ private struct WindFieldOverlay: View {
                 let now = timeline.date.timeIntervalSinceReferenceDate
                 // Fewer, longer-lived trails create a calmer visual field and
                 // leave more rendering headroom on older iPhones.
-                let particleCount = 300
+                let particleCount = 180
                 for index in 0..<particleCount {
                     // Deterministic pseudo-random seed points; particles drift continuously
                     // through the interpolated Open-Meteo wind field and then respawn.
@@ -599,8 +599,8 @@ private struct TemperatureFieldOverlay: View {
     let projectedPoints: [WindScreenPoint]
     let show: Bool
 
-    private let columns = 180
-    private let rows = 135
+    private let columns = 96
+    private let rows = 72
 
     // Continuous colour interpolation avoids hard bands between temperature classes.
     private func tint(_ value: Double) -> Color {
@@ -653,7 +653,7 @@ private struct TemperatureFieldOverlay: View {
                     guard total > 0 else { continue }
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1,
                                       y: CGFloat(row) * cellHeight - 1,
-                                      width: cellWidth + 2, height: cellHeight + 2)
+                                      width: cellWidth + 1, height: cellHeight + 1)
                     context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.22)))
                 }
             }
