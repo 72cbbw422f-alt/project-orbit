@@ -92,7 +92,7 @@ private enum RadarService {
                 try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
                 return (host, .libreWXR, frames, "SMHI: \(smhiError)")
             } catch {
-                let libreError = error.localizedDescription
+                let libreError = "LibreWXR:s radarbild kunde inte hämtas"
                 // RainViewer is the final independent fallback.
                 let (host, frames) = try await loadRainViewerFrames()
                 guard let latest = frames.last(where: { $0.time <= Date() }) else {
@@ -353,12 +353,8 @@ private enum RadarService {
             throw URLError(.badServerResponse)
         }
         guard http.statusCode == 200 else {
-            let challenge = http.value(forHTTPHeaderField: "WWW-Authenticate")
-            let body = String(data: data.prefix(180), encoding: .utf8)?
-                .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let hint = challenge ?? body
-            throw RadarImageError.httpStatus(http.statusCode, hint)
+            // Do not leak upstream HTML, authentication challenges or proxy text.
+            throw RadarImageError.httpStatus(http.statusCode, "SMHI:s radarbild är inte tillgänglig")
         }
         guard let image = UIImage(data: data),
               image.cgImage != nil,
@@ -1415,8 +1411,8 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             guard imageLoadID == requestID, selectedFrame?.id == frame.id else { return }
             selectedImage = nil
             errorMessage = nil
-            let smhiImageError = error.localizedDescription
-            radarSourceStatus = "SMHI-bilden kunde inte hämtas (\(smhiImageError)). Provar LibreWXR."
+            let smhiImageError = "SMHI:s radarbild kunde inte hämtas"
+            radarSourceStatus = "\(smhiImageError). Provar reservkälla."
             do {
                 let (host, fallback) = try await RadarService.loadLibreWXRFrames()
                 guard let latestObserved = fallback.lastIndex(where: { $0.time <= Date() }) else {
@@ -1447,7 +1443,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     await refreshRadarAtPlace()
                 } catch {
                     guard imageLoadID == requestID else { return }
-                    errorMessage = "SMHI-bilden kunde inte hämtas. LibreWXR: \(libreError). RainViewer är inte tillgänglig."
+                    errorMessage = "Ingen radarkälla kunde leverera en användbar bild just nu. Försök igen senare."
                 }
             }
         }
