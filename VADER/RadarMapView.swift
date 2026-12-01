@@ -126,11 +126,9 @@ private enum RadarService {
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
               let image = UIImage(data: data), image.cgImage != nil else {
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-            let contentType = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "okänd content-type"
-            let body = String(data: data.prefix(180), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let detail = [contentType, body].compactMap { $0 }.joined(separator: " • ")
-            throw RadarImageError.httpStatus(status, "LibreWXR tile: \(detail) • \(url.absoluteString)")
+            // The response body may be an HTML error page (or contain proxy
+            // diagnostics). Do not surface raw server content or request URLs.
+            throw RadarImageError.httpStatus(status, "LibreWXR:s radartile är inte tillgänglig")
         }
     }
 
@@ -207,8 +205,9 @@ private enum RadarService {
             }
             if http.statusCode == 404 { continue }
             guard http.statusCode == 200 else {
-                let body = String(data: data.prefix(160), encoding: .utf8)
-                throw RadarImageError.httpStatus(http.statusCode, body)
+                // Never expose upstream HTML/error bodies in the app UI.
+                // Keep the fallback status concise and provider-specific.
+                throw RadarImageError.httpStatus(http.statusCode, "SMHI:s radarlista är inte tillgänglig")
             }
 
             let listing = try JSONDecoder().decode(SMHIDayResponse.self, from: data)
@@ -638,7 +637,8 @@ private struct TemperatureFieldOverlay: View {
             let cellHeight = size.height / CGFloat(rows)
             // Blur the interpolated raster before compositing it over the map.
             // Adjacent fractional-point rects otherwise expose antialiasing seams as a grid.
-            context.addFilter(.blur(radius: 6.0))
+            // Keep the basemap legible. A broad blur over a full-canvas raster
+            // compounds opacity and washes out labels, roads and coastlines.
             for row in 0..<rows {
                 for column in 0..<columns {
                     let x = (Double(column) + 0.5) / Double(columns)
@@ -657,7 +657,7 @@ private struct TemperatureFieldOverlay: View {
                     let rect = CGRect(x: CGFloat(column) * cellWidth - 1.5,
                                       y: CGFloat(row) * cellHeight - 1.5,
                                       width: cellWidth + 3, height: cellHeight + 3)
-                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.22)))
+                    context.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.11)))
                 }
             }
         }
