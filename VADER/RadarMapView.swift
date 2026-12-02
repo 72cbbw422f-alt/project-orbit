@@ -72,34 +72,34 @@ private enum RadarService {
     }
 
     static func loadFrames(coordinate: CLLocationCoordinate2D) async throws -> (String, RadarProvider, [RadarFrame], String?) {
-        // SMHI is the preferred source: official QCOMP composite, refreshed
-        // every five minutes. Validate the actual PNG before selecting it.
+        // LibreWXR's tiled radar is the preferred display source. It was
+        // verified in the app and avoids the blank-looking full-composite
+        // image path seen on some devices. Validate a real tile before use.
         do {
-            let frames = try await loadSMHIFrames()
-            guard frames.contains(where: { $0.time <= Date() }) else {
+            let (host, frames) = try await loadLibreWXRFrames()
+            guard let latestObserved = frames.last(where: { $0.time <= Date() }) else {
                 throw URLError(.dataNotAllowed)
             }
-            return ("", .smhi, frames, nil)
+            try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
+            return (host, .libreWXR, frames, nil)
         } catch {
-            let smhiError = smhiFailureDescription(error)
-            // LibreWXR is the first independent fallback. Validate an actual
-            // tile at the selected coordinate, not just its JSON manifest.
+            let libreError = "LibreWXR:s radarbild kunde inte hämtas"
+            // SMHI remains an independent fallback using its official composite.
             do {
-                let (host, frames) = try await loadLibreWXRFrames()
-                guard let latestObserved = frames.last(where: { $0.time <= Date() }) else {
+                let frames = try await loadSMHIFrames()
+                guard frames.contains(where: { $0.time <= Date() }) else {
                     throw URLError(.dataNotAllowed)
                 }
-                try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
-                return (host, .libreWXR, frames, "SMHI: \(smhiError)")
+                return ("", .smhi, frames, libreError)
             } catch {
-                let libreError = "LibreWXR:s radarbild kunde inte hämtas"
+                let smhiError = smhiFailureDescription(error)
                 // RainViewer is the final independent fallback.
                 let (host, frames) = try await loadRainViewerFrames()
                 guard let latest = frames.last(where: { $0.time <= Date() }) else {
                     throw URLError(.dataNotAllowed)
                 }
                 try await validateTile(host: host, frame: latest, coordinate: coordinate)
-                return (host, .rainViewer, frames, "SMHI: \(smhiError) • LibreWXR: \(libreError)")
+                return (host, .rainViewer, frames, "\(libreError) • SMHI: \(smhiError)")
             }
         }
     }
@@ -563,7 +563,7 @@ private struct WindFieldOverlay: View {
                         }
                         // Soft halo plus a fine luminous core gives the trails
                         // the continuous, fluid appearance expected from a wind map.
-                        context.stroke(smoothPath, with: .color(color.opacity(0.075)),
+                        context.stroke(smoothPath, with: .color(color.opacity(0.085)),
                                        style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                         context.stroke(
                             smoothPath,
@@ -595,8 +595,10 @@ private struct TemperatureFieldOverlay: View {
     let projectedPoints: [WindScreenPoint]
     let show: Bool
 
-    private let columns = 160
-    private let rows = 120
+    // A compact raster is sufficient for a smooth field and avoids millions
+    // of interpolation operations every time SwiftUI redraws the map.
+    private let columns = 72
+    private let rows = 54
 
     // Continuous colour interpolation avoids hard bands between temperature classes.
     private func tint(_ value: Double) -> Color {
@@ -635,7 +637,7 @@ private struct TemperatureFieldOverlay: View {
             // Render into a filtered layer so individual raster cells blend
             // into a continuous field instead of creating a visible mesh.
             context.drawLayer { layer in
-                layer.addFilter(.blur(radius: 9))
+                layer.addFilter(.blur(radius: 12))
                 for row in 0..<rows {
                 for column in 0..<columns {
                     let x = (Double(column) + 0.5) / Double(columns)
