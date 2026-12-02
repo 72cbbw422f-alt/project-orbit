@@ -631,12 +631,19 @@ private struct TemperatureFieldOverlay: View {
         // while rain/wind is selected, so this guard avoids needless CPU work.
         guard show else { return [] }
         let positions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
-        let valid = samples.compactMap { sample -> (CGPoint, Double)? in
+        let allValid = samples.compactMap { sample -> (CGPoint, Double)? in
             guard let point = positions[sample.id],
                   sample.temperature.isFinite,
                   point.x.isFinite, point.y.isFinite else { return nil }
             return (CGPoint(x: point.x, y: point.y), sample.temperature)
         }
+        // Prefer samples near the visible map. Distant points can otherwise
+        // flatten local temperature differences after zooming or panning.
+        let visible = allValid.filter { point, _ in
+            point.x >= -0.35 && point.x <= 1.35 &&
+            point.y >= -0.35 && point.y <= 1.35
+        }
+        let valid = visible.count >= 9 ? visible : allValid
         guard valid.count >= 9 else { return [] }
 
         var values = [Double](repeating: 0, count: columns * rows)
@@ -650,7 +657,7 @@ private struct TemperatureFieldOverlay: View {
                     let dx = x - point.x
                     let dy = y - point.y
                     let distanceSquared = dx * dx + dy * dy
-                    let weight = 1.0 / max(distanceSquared * distanceSquared, 0.000018)
+                    let weight = 1.0 / max(distanceSquared, 0.0025)
                     weighted += temperature * weight
                     total += weight
                 }
@@ -670,7 +677,7 @@ private struct TemperatureFieldOverlay: View {
             let cellWidth = size.width / CGFloat(columns)
             let cellHeight = size.height / CGFloat(rows)
             context.drawLayer { layer in
-                layer.addFilter(.blur(radius: 12))
+                layer.addFilter(.blur(radius: 9))
                 for row in 0..<rows {
                     for column in 0..<columns {
                         let value = grid[row * columns + column]
@@ -680,7 +687,7 @@ private struct TemperatureFieldOverlay: View {
                             width: cellWidth + 3,
                             height: cellHeight + 3
                         )
-                        layer.fill(Path(rect), with: .color(tint(value).opacity(0.075)))
+                        layer.fill(Path(rect), with: .color(tint(value).opacity(0.16)))
                     }
                 }
             }
