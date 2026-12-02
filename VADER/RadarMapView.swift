@@ -1707,12 +1707,13 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             for (index, root) in locations.enumerated() {
                 guard index < coordinates.count,
                       let current = root["current"] as? [String: Any],
-                      let speed = (current["wind_speed_10m"] as? NSNumber)?.doubleValue,
-                      let direction = (current["wind_direction_10m"] as? NSNumber)?.doubleValue,
                       let temperature = (current["temperature_2m"] as? NSNumber)?.doubleValue,
                       temperature.isFinite else { continue }
-                // Gusts are optional in some model responses. A missing gust
-                // value must not discard an otherwise valid wind observation.
+                // Temperature is the primary field for the temperature layer.
+                // Missing wind variables must not discard a valid temperature
+                // sample from the same Open-Meteo response.
+                let speed = (current["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0
+                let direction = (current["wind_direction_10m"] as? NSNumber)?.doubleValue ?? 0
                 let gust = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? speed
 
                 let cloud = (current["cloud_cover"] as? NSNumber)?.doubleValue ?? 0
@@ -1807,14 +1808,17 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             let mixedCount = results.filter { $0.precipitationType == 3 && $0.precipitation >= 0.05 }.count
             let wetCount = results.filter { $0.precipitation >= 0.05 }.count
             precipitationDiagnostics = "Nederbördsdata: \(wetCount) våta punkter • regn \(rainCount), snö \(snowCount), blandat \(mixedCount) av \(results.count) svar"
+            let layerName = showTemperature ? "Temperatur" : (showClouds ? "Molntäcke" : "Vindfält")
             windStatus = results.count == offsets.count
-                ? (showClouds ? "Molntäcke • 81 geografiskt placerade modellpunkter" : "Vindfält • 81 modellpunkter runt kartans mittpunkt")
-                : (showClouds ? "Molntäcke delvis tillgängligt • \(results.count) av 81 punkter" : "Vindfält delvis tillgängligt • \(results.count) av 81 punkter")
+                ? "\(layerName) • 121 geografiskt placerade modellpunkter"
+                : "\(layerName) delvis tillgängligt • \(results.count) av 121 punkter"
         } catch {
             guard !Task.isCancelled, windRequestID == requestID else { return }
             windStatus = windSamples.isEmpty
                 ? "Kunde inte hämta vinddata för kartområdet. Försök igen."
-                : "Kunde inte uppdatera kartområdet. Visar senast hämtade modellvärden."
+                : (showTemperature
+                    ? "Kunde inte uppdatera temperaturkartområdet. Visar senast hämtade temperaturvärden."
+                    : "Kunde inte uppdatera kartområdet. Visar senast hämtade modellvärden.")
         }
     }
 
