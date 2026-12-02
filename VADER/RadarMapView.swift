@@ -595,12 +595,11 @@ private struct TemperatureFieldOverlay: View {
     let projectedPoints: [WindScreenPoint]
     let show: Bool
 
-    // A compact raster is sufficient for a smooth field and avoids millions
-    // of interpolation operations every time SwiftUI redraws the map.
+    // Keep the compact raster from build 1177.1. Interpolation is prepared
+    // before Canvas drawing so map redraws only paint cached cell values.
     private let columns = 72
     private let rows = 54
 
-    // Continuous colour interpolation avoids hard bands between temperature classes.
     private func tint(_ value: Double) -> Color {
         let stops: [(Double, SIMD3<Double>)] = [
             (-20, SIMD3(0.18, 0.32, 0.88)),
@@ -624,39 +623,61 @@ private struct TemperatureFieldOverlay: View {
         return Color(red: rgb.x, green: rgb.y, blue: rgb.z)
     }
 
-    var body: some View {
+    // Derived once when SwiftUI evaluates this view body, not inside Canvas'
+    // drawing closure. Canvas can then redraw without repeating 72×54×81
+    // inverse-distance calculations.
+    private var temperatureGrid: [Double] {
         let positions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
         let valid = samples.compactMap { sample -> (CGPoint, Double)? in
-            guard let point = positions[sample.id], sample.temperature.isFinite else { return nil }
+            guard let point = positions[sample.id],
+                  sample.temperature.isFinite,
+                  point.x.isFinite, point.y.isFinite else { return nil }
             return (CGPoint(x: point.x, y: point.y), sample.temperature)
         }
+        guard valid.count >= 9 else { return [] }
+
+        var values = [Double](repeating: 0, count: columns * rows)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let x = (Double(column) + 0.5) / Double(columns)
+                let y = (Double(row) + 0.5) / Double(rows)
+                var weighted = 0.0
+                var total = 0.0
+                for (point, temperature) in valid {
+                    let dx = x - point.x
+                    let dy = y - point.y
+                    let distanceSquared = dx * dx + dy * dy
+                    let weight = 1.0 / max(distanceSquared * distanceSquared, 0.000018)
+                    weighted += temperature * weight
+                    total += weight
+                }
+                if total > 0 {
+                    values[row * columns + column] = weighted / total
+                }
+            }
+        }
+        return values
+    }
+
+    var body: some View {
+        let grid = temperatureGrid
         Canvas { context, size in
-            guard show, valid.count >= 9, size.width > 0, size.height > 0 else { return }
+            guard show, grid.count == columns * rows,
+                  size.width > 0, size.height > 0 else { return }
             let cellWidth = size.width / CGFloat(columns)
             let cellHeight = size.height / CGFloat(rows)
-            // Render into a filtered layer so individual raster cells blend
-            // into a continuous field instead of creating a visible mesh.
             context.drawLayer { layer in
                 layer.addFilter(.blur(radius: 12))
                 for row in 0..<rows {
-                for column in 0..<columns {
-                    let x = (Double(column) + 0.5) / Double(columns)
-                    let y = (Double(row) + 0.5) / Double(rows)
-                    var weighted = 0.0
-                    var total = 0.0
-                    for (point, temperature) in valid {
-                        let dx = x - point.x
-                        let dy = y - point.y
-                        let distanceSquared = dx * dx + dy * dy
-                        let weight = 1.0 / max(distanceSquared * distanceSquared, 0.000018)
-                        weighted += temperature * weight
-                        total += weight
-                    }
-                    guard total > 0 else { continue }
-                    let rect = CGRect(x: CGFloat(column) * cellWidth - 1.5,
-                                      y: CGFloat(row) * cellHeight - 1.5,
-                                      width: cellWidth + 3, height: cellHeight + 3)
-                    layer.fill(Path(rect), with: .color(tint(weighted / total).opacity(0.075)))
+                    for column in 0..<columns {
+                        let value = grid[row * columns + column]
+                        let rect = CGRect(
+                            x: CGFloat(column) * cellWidth - 1.5,
+                            y: CGFloat(row) * cellHeight - 1.5,
+                            width: cellWidth + 3,
+                            height: cellHeight + 3
+                        )
+                        layer.fill(Path(rect), with: .color(tint(value).opacity(0.075)))
                     }
                 }
             }
@@ -665,7 +686,6 @@ private struct TemperatureFieldOverlay: View {
         .accessibilityHidden(true)
     }
 }
-
 
 private enum SWEREF99 {
     static func toWGS84(easting: Double, northing: Double) -> CLLocationCoordinate2D {
