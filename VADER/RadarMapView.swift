@@ -627,6 +627,9 @@ private struct TemperatureFieldOverlay: View {
     // drawing closure. Canvas can then redraw without repeating 72×54×81
     // inverse-distance calculations.
     private var temperatureGrid: [Double] {
+        // Do not interpolate a hidden layer. The overlay remains in the view tree
+        // while rain/wind is selected, so this guard avoids needless CPU work.
+        guard show else { return [] }
         let positions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
         let valid = samples.compactMap { sample -> (CGPoint, Double)? in
             guard let point = positions[sample.id],
