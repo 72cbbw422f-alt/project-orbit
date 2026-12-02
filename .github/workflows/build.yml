@@ -5,7 +5,7 @@ on:
   # both push and pull_request for every PR commit doubles expensive macOS
   # simulator/build jobs and can starve the queue.
   push:
-    branches: [main]
+    branches: [main, feature/frost-notification-audit]
   pull_request:
     branches: [feature/wind-radar]
   workflow_dispatch:
