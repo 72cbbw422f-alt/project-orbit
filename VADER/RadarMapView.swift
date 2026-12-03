@@ -698,7 +698,7 @@ private struct TemperatureFieldOverlay: View {
                             width: cellWidth + 1.5,
                             height: cellHeight + 1.5
                         )
-                        layer.fill(Path(rect), with: .color(tint(value, minimum: minimum, maximum: maximum).opacity(0.20)))
+                        layer.fill(Path(rect), with: .color(tint(value, minimum: minimum, maximum: maximum).opacity(0.28)))
                     }
                 }
             }
