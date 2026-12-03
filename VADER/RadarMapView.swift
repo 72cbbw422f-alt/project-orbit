@@ -600,28 +600,27 @@ private struct TemperatureFieldOverlay: View {
     private let columns = 72
     private let rows = 54
 
-    private func tint(_ value: Double) -> Color {
-        // A winter-sensitive meteorological scale: spread the sub-zero
-        // range so typical Nordic temperatures do not collapse into one blue.
+    private func tint(_ value: Double, minimum: Double, maximum: Double) -> Color {
+        // Local contrast keeps real temperature differences visible over a
+        // compact region. The legend reports the actual model min/max.
+        let span = max(3.0, maximum - minimum)
+        let lower = (minimum + maximum - span) / 2
+        let position = min(1, max(0, (value - lower) / span))
         let stops: [(Double, SIMD3<Double>)] = [
-            (-30, SIMD3(0.10, 0.20, 0.68)),
-            (-20, SIMD3(0.16, 0.38, 0.92)),
-            (-12, SIMD3(0.12, 0.68, 0.98)),
-            (-6, SIMD3(0.12, 0.82, 0.88)),
-            (0, SIMD3(0.18, 0.78, 0.56)),
-            (4, SIMD3(0.42, 0.82, 0.30)),
-            (10, SIMD3(0.94, 0.84, 0.22)),
-            (18, SIMD3(0.98, 0.56, 0.20)),
-            (26, SIMD3(0.92, 0.26, 0.20)),
-            (35, SIMD3(0.62, 0.12, 0.24))
+            (0.00, SIMD3(0.10, 0.28, 0.86)),
+            (0.20, SIMD3(0.08, 0.68, 0.98)),
+            (0.40, SIMD3(0.12, 0.82, 0.72)),
+            (0.60, SIMD3(0.38, 0.82, 0.30)),
+            (0.78, SIMD3(0.96, 0.82, 0.20)),
+            (0.90, SIMD3(0.98, 0.48, 0.18)),
+            (1.00, SIMD3(0.86, 0.18, 0.20))
         ]
-        let clamped = min(stops.last!.0, max(stops.first!.0, value))
         for index in 0..<(stops.count - 1) {
-            let lower = stops[index]
-            let upper = stops[index + 1]
-            if clamped <= upper.0 {
-                let t = (clamped - lower.0) / (upper.0 - lower.0)
-                let rgb = lower.1 + (upper.1 - lower.1) * t
+            let lowerStop = stops[index]
+            let upperStop = stops[index + 1]
+            if position <= upperStop.0 {
+                let t = (position - lowerStop.0) / (upperStop.0 - lowerStop.0)
+                let rgb = lowerStop.1 + (upperStop.1 - lowerStop.1) * t
                 return Color(red: rgb.x, green: rgb.y, blue: rgb.z)
             }
         }
@@ -677,6 +676,9 @@ private struct TemperatureFieldOverlay: View {
 
     var body: some View {
         let grid = temperatureGrid
+        let values = samples.map(\.temperature).filter(\.isFinite)
+        let minimum = values.min() ?? -1.5
+        let maximum = values.max() ?? 1.5
         Canvas { context, size in
             guard show, grid.count == columns * rows,
                   size.width > 0, size.height > 0 else { return }
@@ -693,7 +695,7 @@ private struct TemperatureFieldOverlay: View {
                             width: cellWidth + 3,
                             height: cellHeight + 3
                         )
-                        layer.fill(Path(rect), with: .color(tint(value).opacity(0.48)))
+                        layer.fill(Path(rect), with: .color(tint(value, minimum: minimum, maximum: maximum).opacity(0.52)))
                     }
                 }
             }
