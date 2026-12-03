@@ -2062,6 +2062,25 @@ private struct RegnvaktMapView: UIViewRepresentable {
             onRegionChange(mapView.centerCoordinate, mapView.zoomLevel, mapView.bounds.size)
         }
 
+        // MapLibre may report a valid viewport before the first fully rendered
+        // frame has settled. Re-project once after that first render for each
+        // model dataset so the initial temperature field matches the visible map,
+        // without waiting for the user to pan.
+        private var lastFullyRenderedProjectionDataIdentity: String?
+
+        func mapViewDidFinishRenderingMap(_ mapView: MLNMapView, fullyRendered: Bool) {
+            guard fullyRendered,
+                  mapView.bounds.width > 0,
+                  mapView.bounds.height > 0,
+                  !latestCloudSamples.isEmpty else { return }
+            let dataIdentity = latestCloudSamples
+                .map { "\($0.id):\($0.latitude):\($0.longitude)" }
+                .joined(separator: "|")
+            guard lastFullyRenderedProjectionDataIdentity != dataIdentity else { return }
+            lastFullyRenderedProjectionDataIdentity = dataIdentity
+            publishWindProjection(from: mapView)
+        }
+
         func publishWindProjectionIfNeeded(from mapView: MLNMapView, identity: String) {
             guard projectionSamplesIdentity != identity else { return }
             // Do not cache an identity until the map has a real viewport and
