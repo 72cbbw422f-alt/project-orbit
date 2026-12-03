@@ -919,12 +919,21 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                                 windStatus = windSamples.isEmpty
                                     ? "Kartområdet ändras – hämtar nya modellvärden…"
                                     : "Kartområdet ändras – visar senast hämtade data tills nya värden är klara…"
-                                // Debounce intermediate map-camera updates during a pan.
+                                // On the first presentation there is no previous field
+                                // to preserve. Start the model request immediately instead
+                                // of adding the pan debounce to the initial loading delay.
+                                // Once a field exists, keep debouncing camera movement.
                                 windRefreshTask?.cancel()
-                                windRefreshTask = Task { @MainActor in
-                                    try? await Task.sleep(nanoseconds: 700_000_000)
-                                    guard !Task.isCancelled else { return }
-                                    await refreshWindField(center: center, zoom: zoom, size: size)
+                                if windSamples.isEmpty {
+                                    windRefreshTask = Task { @MainActor in
+                                        await refreshWindField(center: center, zoom: zoom, size: size)
+                                    }
+                                } else {
+                                    windRefreshTask = Task { @MainActor in
+                                        try? await Task.sleep(nanoseconds: 700_000_000)
+                                        guard !Task.isCancelled else { return }
+                                        await refreshWindField(center: center, zoom: zoom, size: size)
+                                    }
                                 }
                             }
                         }
