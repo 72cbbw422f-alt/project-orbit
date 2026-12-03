@@ -688,7 +688,7 @@ private struct TemperatureFieldOverlay: View {
             let cellWidth = size.width / CGFloat(columns)
             let cellHeight = size.height / CGFloat(rows)
             context.drawLayer { layer in
-                layer.addFilter(.blur(radius: 3))
+                layer.addFilter(.blur(radius: 2))
                 for row in 0..<rows {
                     for column in 0..<columns {
                         let value = grid[row * columns + column]
@@ -698,7 +698,7 @@ private struct TemperatureFieldOverlay: View {
                             width: cellWidth + 1.5,
                             height: cellHeight + 1.5
                         )
-                        layer.fill(Path(rect), with: .color(tint(value, minimum: minimum, maximum: maximum).opacity(0.30)))
+                        layer.fill(Path(rect), with: .color(tint(value, minimum: minimum, maximum: maximum).opacity(0.20)))
                     }
                 }
             }
