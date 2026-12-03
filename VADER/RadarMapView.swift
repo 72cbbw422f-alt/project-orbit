@@ -601,13 +601,19 @@ private struct TemperatureFieldOverlay: View {
     private let rows = 54
 
     private func tint(_ value: Double) -> Color {
+        // A winter-sensitive meteorological scale: spread the sub-zero
+        // range so typical Nordic temperatures do not collapse into one blue.
         let stops: [(Double, SIMD3<Double>)] = [
-            (-20, SIMD3(0.18, 0.32, 0.88)),
-            (-5, SIMD3(0.16, 0.62, 0.96)),
-            (5, SIMD3(0.20, 0.78, 0.72)),
-            (15, SIMD3(0.30, 0.76, 0.42)),
-            (25, SIMD3(0.96, 0.78, 0.24)),
-            (35, SIMD3(0.94, 0.30, 0.22))
+            (-30, SIMD3(0.10, 0.20, 0.68)),
+            (-20, SIMD3(0.16, 0.38, 0.92)),
+            (-12, SIMD3(0.12, 0.68, 0.98)),
+            (-6, SIMD3(0.12, 0.82, 0.88)),
+            (0, SIMD3(0.18, 0.78, 0.56)),
+            (4, SIMD3(0.42, 0.82, 0.30)),
+            (10, SIMD3(0.94, 0.84, 0.22)),
+            (18, SIMD3(0.98, 0.56, 0.20)),
+            (26, SIMD3(0.92, 0.26, 0.20)),
+            (35, SIMD3(0.62, 0.12, 0.24))
         ]
         let clamped = min(stops.last!.0, max(stops.first!.0, value))
         for index in 0..<(stops.count - 1) {
