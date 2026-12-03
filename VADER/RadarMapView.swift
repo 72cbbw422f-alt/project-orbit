@@ -1142,7 +1142,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                     .monospacedDigit()
                             }
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                            if let center = windSamples.first(where: { $0.id == 60 }) {
+                            if let center = windSamples.first(where: { $0.id == 40 }) {
                                 Text("Temperatur vid kartans mittpunkt: \(String(format: "%.1f", center.temperature)) °C")
                                     .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             }
@@ -1708,10 +1708,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             * max(0.08, cos(center.latitude * .pi / 180.0))
         let halfLongitude = min(45.0, max(0.04, longitudeSpan * 0.65))
         let halfLatitude = min(35.0, max(0.04, latitudeSpan * 0.65))
-        // 11×11 real model locations provide a denser vector field without
-        // fabricating wind between distant model samples.
-        let latitudeGrid = (-5...5).map { Double($0) * halfLatitude / 5.0 }
-        let longitudeGrid = (-5...5).map { Double($0) * halfLongitude / 5.0 }
+        // Open-Meteo accepts at most 100 locations in one multi-coordinate
+        // request. A 9×9 grid stays below that limit while retaining enough
+        // real model points for smooth interpolation.
+        let latitudeGrid = (-4...4).map { Double($0) * halfLatitude / 4.0 }
+        let longitudeGrid = (-4...4).map { Double($0) * halfLongitude / 4.0 }
         let offsets: [(Double, Double)] = latitudeGrid.flatMap { lat in
             longitudeGrid.map { lon in (lat, lon) }
         }
