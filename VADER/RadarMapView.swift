@@ -1845,6 +1845,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             }
 
             guard !Task.isCancelled, windRequestID == requestID else { return }
+            // Screen projections belong to the previous model coordinates until
+            // MapLibre projects this new sample set. Clear them before publishing
+            // the replacement samples so the temperature field never briefly
+            // paints new values at stale screen positions during initial loading.
+            windScreenPoints = []
             windSamples = results.sorted { $0.id < $1.id }
             windSamplesCenter = center
             windUpdated = Date()
