@@ -1142,7 +1142,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                     .monospacedDigit()
                             }
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                            if let center = windSamples.first(where: { $0.id == 40 }) {
+                            if let center = windSamples.first(where: { $0.id == 60 }) {
                                 Text("Temperatur vid kartans mittpunkt: \(String(format: "%.1f", center.temperature)) °C")
                                     .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             }
@@ -1182,7 +1182,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     if showWind {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(windStatus).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                            if let sample = windSamples.first(where: { $0.id == 40 }) {
+                            if let sample = windSamples.first(where: { $0.id == 60 }) {
                                 Text("\(windLayer == .gust ? "Byvind" : "Vind") vid kartans mittpunkt: \(String(format: "%.1f", windLayer == .gust ? sample.gust : sample.speed)) m/s • \(Int(sample.direction.rounded()))°")
                                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.82))
                             }
@@ -1208,7 +1208,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                     .monospacedDigit()
                             }
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                            if let center = windSamples.first(where: { $0.id == 40 }) {
+                            if let center = windSamples.first(where: { $0.id == 60 }) {
                                 Text("Molnighet vid kartans mittpunkt: \(Int(center.cloudCover.rounded())) %")
                                     .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             }
