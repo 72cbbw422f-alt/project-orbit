@@ -628,27 +628,28 @@ private struct TemperatureFieldOverlay: View {
         return Color(red: rgb.x, green: rgb.y, blue: rgb.z)
     }
 
+    // Keep interpolation and color scaling tied to exactly the same projected
+    // samples. Using off-screen model points for the legend compresses the
+    // visible contrast and can make a varied field look almost monochrome.
+    private var visibleTemperatureSamples: [(point: CGPoint, value: Double)] {
+        guard show else { return [] }
+        let positions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
+        return samples.compactMap { sample in
+            guard let point = positions[sample.id],
+                  sample.temperature.isFinite,
+                  point.x.isFinite, point.y.isFinite,
+                  point.x >= -0.20, point.x <= 1.20,
+                  point.y >= -0.20, point.y <= 1.20 else { return nil }
+            return (CGPoint(x: point.x, y: point.y), sample.temperature)
+        }
+    }
+
     // Derived once when SwiftUI evaluates this view body, not inside Canvas'
     // drawing closure. Canvas can then redraw without repeating 72×54×81
     // inverse-distance calculations.
     private var temperatureGrid: [Double] {
-        // Do not interpolate a hidden layer. The overlay remains in the view tree
-        // while rain/wind is selected, so this guard avoids needless CPU work.
         guard show else { return [] }
-        let positions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
-        let allValid = samples.compactMap { sample -> (CGPoint, Double)? in
-            guard let point = positions[sample.id],
-                  sample.temperature.isFinite,
-                  point.x.isFinite, point.y.isFinite else { return nil }
-            return (CGPoint(x: point.x, y: point.y), sample.temperature)
-        }
-        // Prefer samples near the visible map. Distant points can otherwise
-        // flatten local temperature differences after zooming or panning.
-        let visible = allValid.filter { point, _ in
-            point.x >= -0.35 && point.x <= 1.35 &&
-            point.y >= -0.35 && point.y <= 1.35
-        }
-        let valid = visible.count >= 9 ? visible : allValid
+        let valid = visibleTemperatureSamples
         guard valid.count >= 9 else { return [] }
 
         var values = [Double](repeating: 0, count: columns * rows)
@@ -658,12 +659,14 @@ private struct TemperatureFieldOverlay: View {
                 let y = (Double(row) + 0.5) / Double(rows)
                 var weighted = 0.0
                 var total = 0.0
-                for (point, temperature) in valid {
-                    let dx = x - point.x
-                    let dy = y - point.y
+                for sample in valid {
+                    let dx = x - sample.point.x
+                    let dy = y - sample.point.y
                     let distanceSquared = dx * dx + dy * dy
-                    let weight = 1.0 / max(distanceSquared, 0.0025)
-                    weighted += temperature * weight
+                    // A steeper inverse-distance curve preserves local gradients
+                    // instead of averaging the whole viewport into one color.
+                    let weight = 1.0 / pow(max(distanceSquared, 0.0016), 1.35)
+                    weighted += sample.value * weight
                     total += weight
                 }
                 if total > 0 {
@@ -676,7 +679,7 @@ private struct TemperatureFieldOverlay: View {
 
     var body: some View {
         let grid = temperatureGrid
-        let values = samples.map(\.temperature).filter(\.isFinite)
+        let values = visibleTemperatureSamples.map(\.value)
         let minimum = values.min() ?? -1.5
         let maximum = values.max() ?? 1.5
         Canvas { context, size in
