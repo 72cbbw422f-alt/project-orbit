@@ -677,7 +677,7 @@ private struct TemperatureFieldOverlay: View {
             let cellWidth = size.width / CGFloat(columns)
             let cellHeight = size.height / CGFloat(rows)
             context.drawLayer { layer in
-                layer.addFilter(.blur(radius: 9))
+                layer.addFilter(.blur(radius: 7))
                 for row in 0..<rows {
                     for column in 0..<columns {
                         let value = grid[row * columns + column]
@@ -687,7 +687,7 @@ private struct TemperatureFieldOverlay: View {
                             width: cellWidth + 3,
                             height: cellHeight + 3
                         )
-                        layer.fill(Path(rect), with: .color(tint(value).opacity(0.16)))
+                        layer.fill(Path(rect), with: .color(tint(value).opacity(0.48)))
                     }
                 }
             }
@@ -1081,7 +1081,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                             showClouds = false
                             showPrecipitationTypes = false
                             showRadar = false
-                            if windSamples.isEmpty { Task { await refreshWindField() } }
+                            // Refresh on every explicit temperature selection.
+                            // Existing samples may belong to a previous map region
+                            // or may be the stale fallback from a failed request.
+                            windRefreshTask?.cancel()
+                            Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
                         } label: {
                             Label("Temperatur", systemImage: "thermometer.medium")
                                 .font(.system(size: 15, weight: .bold))
