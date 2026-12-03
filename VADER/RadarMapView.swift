@@ -1143,13 +1143,34 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                 Text("Temperatur vid kartans mittpunkt: \(String(format: "%.1f", center.temperature)) °C")
                                     .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             }
-                            HStack(spacing: 10) {
-                                ForEach([("≤ −10°", Color.blue), ("−10–0°", Color.cyan), ("0–10°", Color.green), ("10–20°", Color.yellow), ("20°+", Color.red)], id: \.0) { item in
-                                    HStack(spacing: 4) {
-                                        Circle().fill(item.1).frame(width: 7, height: 7)
-                                        Text(item.0).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
-                                    }
+                            let temperatureValues = windSamples.map(\.temperature).filter(\.isFinite)
+                            let minimumTemperature = temperatureValues.min() ?? 0
+                            let maximumTemperature = temperatureValues.max() ?? 0
+                            VStack(alignment: .leading, spacing: 5) {
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.10, green: 0.28, blue: 0.86),
+                                        Color(red: 0.08, green: 0.68, blue: 0.98),
+                                        Color(red: 0.12, green: 0.82, blue: 0.72),
+                                        Color(red: 0.38, green: 0.82, blue: 0.30),
+                                        Color(red: 0.96, green: 0.82, blue: 0.20),
+                                        Color(red: 0.98, green: 0.48, blue: 0.18),
+                                        Color(red: 0.86, green: 0.18, blue: 0.20)
+                                    ],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                                .frame(height: 8)
+                                .clipShape(Capsule())
+                                HStack {
+                                    Text(String(format: "%.1f °C", minimumTemperature))
+                                    Spacer()
+                                    Text("Temperaturskala • lokalt intervall")
+                                    Spacer()
+                                    Text(String(format: "%.1f °C", maximumTemperature))
                                 }
+                                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(.white.opacity(0.72))
                             }
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
