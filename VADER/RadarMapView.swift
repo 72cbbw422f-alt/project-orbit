@@ -1808,17 +1808,31 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             let mixedCount = results.filter { $0.precipitationType == 3 && $0.precipitation >= 0.05 }.count
             let wetCount = results.filter { $0.precipitation >= 0.05 }.count
             precipitationDiagnostics = "Nederbördsdata: \(wetCount) våta punkter • regn \(rainCount), snö \(snowCount), blandat \(mixedCount) av \(results.count) svar"
-            let layerName = showTemperature ? "Temperatur" : (showClouds ? "Molntäcke" : "Vindfält")
-            windStatus = results.count == offsets.count
-                ? "\(layerName) • 121 geografiskt placerade modellpunkter"
-                : "\(layerName) delvis tillgängligt • \(results.count) av 121 punkter"
+            if showTemperature {
+                let temperatures = results.map(\.temperature).filter(\.isFinite)
+                let minimum = temperatures.min()
+                let maximum = temperatures.max()
+                if let minimum, let maximum {
+                    windStatus = "Temperatur • \(results.count)/\(offsets.count) punkter • \(Int(minimum.rounded())) till \(Int(maximum.rounded())) °C"
+                } else {
+                    windStatus = "Temperaturdata saknas i svaret från Open-Meteo."
+                }
+            } else {
+                let layerName = showClouds ? "Molntäcke" : "Vindfält"
+                windStatus = results.count == offsets.count
+                    ? "\(layerName) • \(results.count) geografiskt placerade modellpunkter"
+                    : "\(layerName) delvis tillgängligt • \(results.count) av \(offsets.count) punkter"
+            }
         } catch {
             guard !Task.isCancelled, windRequestID == requestID else { return }
+            let detail = error.localizedDescription
             windStatus = windSamples.isEmpty
-                ? "Kunde inte hämta vinddata för kartområdet. Försök igen."
+                ? (showTemperature
+                    ? "Kunde inte hämta temperaturdata: \(detail)"
+                    : "Kunde inte hämta vinddata för kartområdet: \(detail)")
                 : (showTemperature
-                    ? "Kunde inte uppdatera temperaturkartområdet. Visar senast hämtade temperaturvärden."
-                    : "Kunde inte uppdatera kartområdet. Visar senast hämtade modellvärden.")
+                    ? "Temperaturuppdatering misslyckades: \(detail). Visar senast hämtade värden."
+                    : "Kunde inte uppdatera kartområdet: \(detail). Visar senast hämtade modellvärden.")
         }
     }
 
