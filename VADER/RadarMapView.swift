@@ -1146,7 +1146,15 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                 Text("Temperatur vid kartans mittpunkt: \(String(format: "%.1f", center.temperature)) °C")
                                     .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             }
-                            let temperatureValues = windSamples.map(\.temperature).filter(\.isFinite)
+                            let projectedTemperaturePoints = Dictionary(uniqueKeysWithValues: windScreenPoints.map { ($0.id, $0) })
+                            let temperatureValues = windSamples.compactMap { sample -> Double? in
+                                guard let point = projectedTemperaturePoints[sample.id],
+                                      sample.temperature.isFinite,
+                                      point.x.isFinite, point.y.isFinite,
+                                      point.x >= -0.20, point.x <= 1.20,
+                                      point.y >= -0.20, point.y <= 1.20 else { return nil }
+                                return sample.temperature
+                            }
                             let minimumTemperature = temperatureValues.min() ?? 0
                             let maximumTemperature = temperatureValues.max() ?? 0
                             VStack(alignment: .leading, spacing: 5) {
