@@ -9,6 +9,14 @@ enum FrostRiskRules {
         temperature <= temperatureThreshold(forLocalHour: localHour)
     }
 
+    /// Applies the same day/night threshold using Swedish local time for a forecast timestamp.
+    static func isFrostRisk(temperature: Int, at date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
+        let localHour = calendar.component(.hour, from: date)
+        return isFrostRisk(temperature: temperature, localHour: localHour)
+    }
+
     static func isWetNearFreeze(
         temperature: Int,
         hasRecentWetWeather: Bool,
