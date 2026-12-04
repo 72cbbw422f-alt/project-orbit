@@ -302,7 +302,15 @@ private struct WatchDetailSheet: View {
     }
 
     private var relevantHours: [HourForecast] {
-        if watch.id == "frost" { return nearTermHours.filter { $0.temperature <= 1 } }
+        if watch.id == "frost" {
+            // Match the exact day/night frost threshold used by the dashboard and scheduler.
+            // A daytime value of +1°C is not a frost event, even though it remains relevant
+            // to the overnight buffer.
+            return nearTermHours.filter { hour in
+                guard let date = hour.date else { return false }
+                return FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
+            }
+        }
         if watch.id == "precipitation" { return nearTermHours.filter { let c = $0.condition.lowercased(); return c.contains("regn") || c.contains("snö") || c.contains("dugg") || c.contains("skur") } }
         if watch.id == "wind" { return nearTermHours.filter { $0.gust >= WeatherWatchRules.windGustThreshold || $0.wind >= 11 } }
         if watch.id == "thunder" { return nearTermHours.filter { $0.condition.localizedCaseInsensitiveContains("åska") } }
