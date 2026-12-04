@@ -212,11 +212,24 @@ struct NotificationSettingsView: View {
         .onChange(of: notificationsEnabled) { _, enabled in
             if !enabled {
                 SMHIWarningService.clearPendingNotifications()
+                WeatherNotificationScheduler.refreshFromStoredForecast()
             } else {
                 SMHIWarningService.notificationsReenabled()
                 refreshSMHIWarnings()
+
+                // Enabling the master switch is an explicit user action:
+                // request iOS permission here on first use instead of silently
+                // leaving all weather alerts unscheduled.
+                Task { @MainActor in
+                    let settings = await UNUserNotificationCenter.current().notificationSettings()
+                    if settings.authorizationStatus == .notDetermined {
+                        requestNotificationPermission()
+                    } else {
+                        await refreshPermissionStatus()
+                        WeatherNotificationScheduler.refreshFromStoredForecast()
+                    }
+                }
             }
-            WeatherNotificationScheduler.refreshFromStoredForecast()
         }
         .onChange(of: rainEnabled) { _, _ in WeatherNotificationScheduler.refreshFromStoredForecast() }
         .onChange(of: snowEnabled) { _, _ in WeatherNotificationScheduler.refreshFromStoredForecast() }
