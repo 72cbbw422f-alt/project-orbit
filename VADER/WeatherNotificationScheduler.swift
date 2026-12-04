@@ -1105,7 +1105,10 @@ enum WeatherNotificationScheduler {
             let leadMinutes = defaults.object(forKey: "Regnvakt.notifications.leadMinutes") == nil
                 ? 30 : max(0, defaults.integer(forKey: "Regnvakt.notifications.leadMinutes"))
             let quietSetting = defaults.string(forKey: "Regnvakt.notifications.quietHours") ?? "22–07"
-            for event in active where !emittedTypes.contains(event.type) {
+            // Frost is deduplicated by local calendar day above, not globally
+            // by risk type: a frost warning tonight must not suppress tomorrow's.
+            // Other risk types still emit only their first schedulable event.
+            for event in active where event.type == "frost" || !emittedTypes.contains(event.type) {
                 guard WeatherWatchRules.canScheduleForecastEvent(
                     eventDate: event.date,
                     safetyCritical: event.safetyCritical,
@@ -1113,7 +1116,9 @@ enum WeatherNotificationScheduler {
                     now: now,
                     quietHours: quietSetting
                 ) else { continue }
-                emittedTypes.insert(event.type)
+                if event.type != "frost" {
+                    emittedTypes.insert(event.type)
+                }
                 result.append(event)
             }
 
