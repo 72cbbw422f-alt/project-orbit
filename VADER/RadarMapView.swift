@@ -1101,11 +1101,14 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                             showClouds = false
                             showPrecipitationTypes = false
                             showRadar = false
-                            // Refresh on every explicit temperature selection.
-                            // Existing samples may belong to a previous map region
-                            // or may be the stale fallback from a failed request.
-                            windRefreshTask?.cancel()
-                            Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
+                            // Reuse the last valid model field when returning from
+                            // rain or wind. Camera changes already trigger a debounced
+                            // refresh; fetching again on every layer switch adds latency
+                            // and can replace a working overlay with a transient URL error.
+                            if windSamples.isEmpty {
+                                windRefreshTask?.cancel()
+                                Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
+                            }
                         } label: {
                             Label("Temperatur", systemImage: "thermometer.medium")
                                 .font(.system(size: 15, weight: .bold))
@@ -1854,11 +1857,10 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
             }
 
             guard !Task.isCancelled, windRequestID == requestID else { return }
-            // Screen projections belong to the previous model coordinates until
-            // MapLibre projects this new sample set. Clear them before publishing
-            // the replacement samples so the temperature field never briefly
-            // paints new values at stale screen positions during initial loading.
-            windScreenPoints = []
+            // Keep the last valid projection while replacing values for the same
+            // grid. Projection identity is coordinate-based; clearing screen points
+            // here would leave the overlay blank when the next grid has identical
+            // coordinates and MapLibre correctly skips a redundant projection.
             windSamples = results.sorted { $0.id < $1.id }
             windSamplesCenter = center
             windUpdated = Date()
