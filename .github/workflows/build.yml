@@ -1,12 +1,10 @@
 name: Build Regnvakt iOS
 
 on:
-  # Feature branches are validated by pull_request; the push trigger also
-  # ensures connector-authored source updates receive a fresh build. Running
-  # both push and pull_request for every PR commit doubles expensive macOS
-  # simulator/build jobs and can starve the queue.
+  # Feature branches are validated through their pull request only.
+  # This avoids running the same macOS build twice for each PR commit.
   push:
-    branches: [main, feature/frost-notification-audit]
+    branches: [main]
   pull_request:
     branches: [feature/wind-radar]
   workflow_dispatch:
