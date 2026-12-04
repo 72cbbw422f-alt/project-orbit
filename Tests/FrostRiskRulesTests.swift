@@ -22,6 +22,17 @@ final class FrostRiskRulesTests: XCTestCase {
         XCTAssertTrue(FrostRiskRules.isFrostRisk(temperature: -5, localHour: 12))
     }
 
+    func testDateBasedFrostRiskUsesStockholmDayAndNightHours() {
+        let formatter = ISO8601DateFormatter()
+        let daytime = formatter.date(from: "2026-12-04T12:00:00+01:00")!
+        let overnight = formatter.date(from: "2026-12-04T22:00:00+01:00")!
+
+        XCTAssertFalse(FrostRiskRules.isFrostRisk(temperature: 1, at: daytime))
+        XCTAssertTrue(FrostRiskRules.isFrostRisk(temperature: 1, at: overnight))
+        XCTAssertTrue(FrostRiskRules.isFrostRisk(temperature: 0, at: daytime))
+        XCTAssertFalse(FrostRiskRules.isFrostRisk(temperature: 2, at: overnight))
+    }
+
     func testIceRiskRequiresMoistureOrFreezingPrecipitation() {
         XCTAssertTrue(FrostRiskRules.isWetNearFreeze(temperature: 1, hasRecentWetWeather: true, freezingPrecipitation: false))
         XCTAssertTrue(FrostRiskRules.isWetNearFreeze(temperature: 0, hasRecentWetWeather: false, freezingPrecipitation: true))
