@@ -1,3 +1,5 @@
+import Foundation
+
 /// Shared frost and ice thresholds used by both the watch UI and notification scheduler.
 /// Forecast temperatures are supplied as whole degrees by the current forecast model.
 enum FrostRiskRules {
