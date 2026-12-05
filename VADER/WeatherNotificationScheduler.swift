@@ -1028,23 +1028,21 @@ enum WeatherNotificationScheduler {
 
             // Rain: notify for a meaningful forecast probability or measurable amount.
             if defaults.object(forKey: "Regnvakt.notifications.rain") as? Bool ?? true,
-               isRain,
-               (hour.precipitationChance >= 40 || hour.precipitation >= 0.3) {
+               WeatherWatchRules.isRainRisk(hour) {
                 active.append(Event(type: "rain", title: "Regn väntas",
                     body: "Regn väntas omkring \(hour.time). Sannolikhet \(hour.precipitationChance)%, mängd cirka \(String(format: "%.1f", hour.precipitation)) mm.",
                     date: date, safetyCritical: false))
             }
             // Snow: require either a reasonable probability or measurable snowfall.
             if defaults.object(forKey: "Regnvakt.notifications.snow") as? Bool ?? true,
-               isSnow,
-               (hour.precipitationChance >= 40 || hour.precipitation >= 0.2) {
+               WeatherWatchRules.isSnowRisk(hour) {
                 active.append(Event(type: "snow", title: "Snöfall väntas",
                     body: "Snöfall väntas omkring \(hour.time). Sannolikhet \(hour.precipitationChance)%.",
                     date: date, safetyCritical: false))
             }
             // Wind: consider both sustained wind and gusts; gusts carry the higher threshold.
             if (defaults.object(forKey: "Regnvakt.notifications.wind") as? Bool ?? true),
-               (hour.gust >= WeatherWatchRules.windGustThreshold || hour.wind >= 11) {
+               WeatherWatchRules.isWindRisk(hour) {
                 active.append(Event(type: "wind", title: "Kraftig vind väntas",
                     body: String(format: "Vind cirka %.0f m/s med byar upp mot %.0f m/s omkring %@.", hour.wind, hour.gust, hour.time),
                     date: date, safetyCritical: false))
