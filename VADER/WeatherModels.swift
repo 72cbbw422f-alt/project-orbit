@@ -35,15 +35,8 @@ struct WeatherRiskAssessment {
             return (hour, date)
         }.sorted { $0.1 < $1.1 }.map { $0.0 }
 
-        let rain = upcoming.contains { hour in
-            let condition = hour.condition.lowercased()
-            let isRain = condition.contains("regn") || condition.contains("duggregn") || condition.contains("skur")
-            return isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3)
-        }
-        let snow = upcoming.contains {
-            $0.condition.localizedCaseInsensitiveContains("snö")
-                && ($0.precipitationChance >= 40 || $0.precipitation >= 0.2)
-        }
+        let rain = upcoming.contains(WeatherWatchRules.isRainRisk)
+        let snow = upcoming.contains(WeatherWatchRules.isSnowRisk)
         let thunder = upcoming.contains { $0.condition.localizedCaseInsensitiveContains("åska") }
         let maxGust = max(weather.windGust, upcoming.map(\.gust).max() ?? 0)
         let maxWind = max(weather.wind, upcoming.map(\.wind).max() ?? 0)
