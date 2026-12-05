@@ -42,6 +42,28 @@ final class FrostRiskRulesTests: XCTestCase {
 }
 
 final class WeatherWatchRulesTests: XCTestCase {
+    private func hour(_ condition: String, chance: Int = 0, precipitation: Double = 0,
+                      wind: Double = 0, gust: Double = 0) -> HourForecast {
+        HourForecast(id: "2026-12-05T12:00", time: "12", symbol: "cloud.fill",
+                     condition: condition, precipitationChance: chance, temperature: 5,
+                     precipitation: precipitation, wind: wind, gust: gust)
+    }
+
+    func testSharedRainAndSnowThresholdBoundaries() {
+        XCTAssertFalse(WeatherWatchRules.isRainRisk(hour("Regn", chance: 39, precipitation: 0.29)))
+        XCTAssertTrue(WeatherWatchRules.isRainRisk(hour("Regn", chance: 40)))
+        XCTAssertTrue(WeatherWatchRules.isRainRisk(hour("Duggregn", precipitation: 0.3)))
+        XCTAssertFalse(WeatherWatchRules.isSnowRisk(hour("Snö", chance: 39, precipitation: 0.19)))
+        XCTAssertTrue(WeatherWatchRules.isSnowRisk(hour("Snö", chance: 40)))
+        XCTAssertTrue(WeatherWatchRules.isSnowRisk(hour("Snö", precipitation: 0.2)))
+    }
+
+    func testSharedWindThresholdBoundaries() {
+        XCTAssertFalse(WeatherWatchRules.isWindRisk(hour("Mulet", wind: 10.9, gust: 14.9)))
+        XCTAssertTrue(WeatherWatchRules.isWindRisk(hour("Mulet", gust: 15)))
+        XCTAssertTrue(WeatherWatchRules.isWindRisk(hour("Mulet", wind: 11)))
+    }
+
     private func stockholmDate(_ iso8601: String) -> Date {
         ISO8601DateFormatter().date(from: iso8601)!
     }
