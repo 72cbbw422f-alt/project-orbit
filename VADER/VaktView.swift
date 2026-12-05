@@ -301,6 +301,8 @@ private struct WatchDetailSheet: View {
         return hours.filter { hour in
             guard let date = hour.date else { return false }
             return date >= now && date <= horizon
+        }.sorted {
+            ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture)
         }
     }
 
@@ -335,7 +337,15 @@ private struct WatchDetailSheet: View {
                 return FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
             }
         }
-        if watch.id == "precipitation" { return nearTermHours.filter { let c = $0.condition.lowercased(); return c.contains("regn") || c.contains("snö") || c.contains("dugg") || c.contains("skur") } }
+        if watch.id == "precipitation" {
+            return nearTermHours.filter { hour in
+                let condition = hour.condition.lowercased()
+                let isSnow = condition.contains("snö")
+                let isRain = condition.contains("regn") || condition.contains("duggregn") || condition.contains("skur")
+                return (isSnow && (hour.precipitationChance >= 40 || hour.precipitation >= 0.2))
+                    || (isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3))
+            }
+        }
         if watch.id == "wind" { return nearTermHours.filter { $0.gust >= WeatherWatchRules.windGustThreshold || $0.wind >= 11 } }
         if watch.id == "thunder" { return nearTermHours.filter { $0.condition.localizedCaseInsensitiveContains("åska") } }
         // SMHI warnings are event data, not hourly precipitation forecast rows.
