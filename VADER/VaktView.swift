@@ -273,6 +273,9 @@ private struct WatchDetailSheet: View {
     @AppStorage("Regnvakt.notifications.frost") private var frostEnabled = true
     @AppStorage("Regnvakt.notifications.smhi") private var smhiEnabled = true
     @AppStorage("Regnvakt.notifications.enabled") private var notificationsEnabled = true
+    @AppStorage("Regnvakt.smhi.summary") private var smhiSummary = "Ingen aktuell sammanfattning från SMHI."
+    @AppStorage("Regnvakt.smhi.level") private var smhiLevel = ""
+    @AppStorage("Regnvakt.smhi.updated") private var smhiUpdated = ""
 
     private var isWatchEnabled: Bool {
         guard notificationsEnabled else { return false }
@@ -314,6 +317,8 @@ private struct WatchDetailSheet: View {
         if watch.id == "precipitation" { return nearTermHours.filter { let c = $0.condition.lowercased(); return c.contains("regn") || c.contains("snö") || c.contains("dugg") || c.contains("skur") } }
         if watch.id == "wind" { return nearTermHours.filter { $0.gust >= WeatherWatchRules.windGustThreshold || $0.wind >= 11 } }
         if watch.id == "thunder" { return nearTermHours.filter { $0.condition.localizedCaseInsensitiveContains("åska") } }
+        // SMHI warnings are event data, not hourly precipitation forecast rows.
+        if watch.id == "official" { return [] }
         return nearTermHours.filter {
             let c = $0.condition.lowercased()
             return c.contains("regn") || c.contains("snö") || c.contains("dugg") || c.contains("skur")
@@ -342,27 +347,56 @@ private struct WatchDetailSheet: View {
                     Text(displayedDetail).font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
                         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                         .background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text("KOMMANDE PROGNOSPUNKTER").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
-                        if relevantHours.isEmpty {
-                            Text("Inga relevanta händelser hittades i den hämtade timprognosen.").font(.system(size: 15)).foregroundStyle(WatchPalette.muted)
-                        } else {
-                            ForEach(relevantHours.prefix(12)) { hour in
-                                HStack {
-                                    Text(hour.time).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                                    Spacer()
-                                    Text("\(hour.temperature)°").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                    Text(hour.condition).font(.system(size: 16)).foregroundStyle(WatchPalette.muted)
-                                    if watch.id == "frost" {
-                                        Text(String(format: "%.1f mm", hour.precipitation)).font(.system(size: 14, weight: .medium)).foregroundStyle(WatchPalette.muted)
-                                    }
+                    if watch.id == "official" {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("SMHI:S OFFICIELLA VARNING")
+                                .font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
+                            HStack {
+                                Text(smhiLevel.isEmpty ? (watch.riskDetected ? "Aktiv varning" : "Ingen aktiv varning") : smhiLevel)
+                                    .font(.system(size: 17, weight: .bold)).foregroundStyle(watch.tint)
+                                Spacer()
+                                if watch.riskDetected {
+                                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(watch.tint)
                                 }
-                                .padding(.vertical, 5)
-                                Divider().overlay(WatchPalette.line)
+                            }
+                            Text(smhiSummary)
+                                .font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !smhiUpdated.isEmpty {
+                                Text("Senast uppdaterad: " + smhiUpdated)
+                                    .font(.system(size: 12, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                            }
+                            Button(action: refreshSMHIWarnings) {
+                                Label("Uppdatera SMHI-varningar", systemImage: "arrow.clockwise")
+                                    .font(.system(size: 13, weight: .bold)).frame(maxWidth: .infinity).padding(11)
+                                    .background(WatchPalette.cyan.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
+                                    .foregroundStyle(WatchPalette.cyan)
+                            }.buttonStyle(.plain)
+                        }
+                        .padding(13).background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+                    } else {
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text("KOMMANDE PROGNOSPUNKTER").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
+                            if relevantHours.isEmpty {
+                                Text("Inga relevanta händelser hittades i den hämtade timprognosen.").font(.system(size: 15)).foregroundStyle(WatchPalette.muted)
+                            } else {
+                                ForEach(relevantHours.prefix(12)) { hour in
+                                    HStack {
+                                        Text(hour.time).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                                        Spacer()
+                                        Text("\(hour.temperature)°").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                        Text(hour.condition).font(.system(size: 16)).foregroundStyle(WatchPalette.muted)
+                                        if watch.id == "frost" {
+                                            Text(String(format: "%.1f mm", hour.precipitation)).font(.system(size: 14, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                                        }
+                                    }
+                                    .padding(.vertical, 5)
+                                    Divider().overlay(WatchPalette.line)
+                                }
                             }
                         }
+                        .padding(13).background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
                     }
-                    .padding(13).background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
                     VStack(alignment: .leading, spacing: 7) {
                         Text("LOKALA AVISERINGAR").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
                         Text(notificationStatus).font(.system(size: 14, weight: .medium)).foregroundStyle(WatchPalette.muted)
