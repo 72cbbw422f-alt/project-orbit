@@ -304,6 +304,27 @@ private struct WatchDetailSheet: View {
         }
     }
 
+    private func metricText(for hour: HourForecast) -> String {
+        switch watch.id {
+        case "precipitation":
+            return "\(hour.precipitationChance)% · \(String(format: "%.1f", hour.precipitation)) mm"
+        case "wind":
+            return "Vind \(String(format: "%.1f", hour.wind)) · byar \(String(format: "%.1f", hour.gust)) m/s"
+        case "frost":
+            return "\(String(format: "%.1f", hour.precipitation)) mm nederbörd"
+        case "thunder":
+            return hour.precipitation > 0
+                ? "\(hour.precipitationChance)% · \(String(format: "%.1f", hour.precipitation)) mm"
+                : "Åska i prognosen"
+        default:
+            return hour.condition
+        }
+    }
+
+    private var firstRelevantTime: String? {
+        relevantHours.first?.time
+    }
+
     private var relevantHours: [HourForecast] {
         if watch.id == "frost" {
             // Match the exact day/night frost threshold used by the dashboard and scheduler.
@@ -380,18 +401,30 @@ private struct WatchDetailSheet: View {
                             if relevantHours.isEmpty {
                                 Text("Inga relevanta händelser hittades i den hämtade timprognosen.").font(.system(size: 15)).foregroundStyle(WatchPalette.muted)
                             } else {
+                                if let firstRelevantTime {
+                                    Text("Första relevanta prognospunkt: kl. " + firstRelevantTime)
+                                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(WatchPalette.muted)
+                                        .padding(.bottom, 2)
+                                }
                                 ForEach(relevantHours.prefix(12)) { hour in
-                                    HStack {
-                                        Text(hour.time).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                                        Spacer()
-                                        Text("\(hour.temperature)°").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                        Text(hour.condition).font(.system(size: 16)).foregroundStyle(WatchPalette.muted)
-                                        if watch.id == "frost" {
-                                            Text(String(format: "%.1f mm", hour.precipitation)).font(.system(size: 14, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                                    HStack(alignment: .center, spacing: 8) {
+                                        Text(hour.time).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                            .frame(width: 48, alignment: .leading)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(hour.condition).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                                .lineLimit(1)
+                                            Text(metricText(for: hour)).font(.system(size: 11, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                                                .lineLimit(1)
                                         }
+                                        Spacer(minLength: 4)
+                                        Text("\(hour.temperature)°").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                     }
                                     .padding(.vertical, 5)
                                     Divider().overlay(WatchPalette.line)
+                                }
+                                if relevantHours.count > 12 {
+                                    Text("+ \(relevantHours.count - 12) ytterligare prognospunkter")
+                                        .font(.system(size: 11, weight: .medium)).foregroundStyle(WatchPalette.muted)
                                 }
                             }
                         }
