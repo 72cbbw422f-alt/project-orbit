@@ -67,6 +67,8 @@ jobs:
             -scheme VADERTests \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${SIMULATOR_ID}" \
+            -parallel-testing-enabled NO \
+            -maximum-concurrent-test-simulator-destinations 1 \
             CODE_SIGNING_ALLOWED=NO \
             test
 
