@@ -18,6 +18,26 @@ enum WeatherWatchRules {
     static let notificationHorizonHours: TimeInterval = 24
     static let windGustThreshold = 15.0
 
+    /// Shared precipitation thresholds keep dashboard and detail rows in sync.
+    static func isRainRisk(_ hour: HourForecast) -> Bool {
+        let condition = hour.condition.lowercased()
+        let isRain = condition.contains("regn") || condition.contains("dugg") || condition.contains("skur")
+        return isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3)
+    }
+
+    static func isSnowRisk(_ hour: HourForecast) -> Bool {
+        hour.condition.localizedCaseInsensitiveContains("snö")
+            && (hour.precipitationChance >= 40 || hour.precipitation >= 0.2)
+    }
+
+    static func isWindRisk(_ hour: HourForecast) -> Bool {
+        hour.gust >= windGustThreshold || hour.wind >= 11
+    }
+
+    static func isPrecipitationRisk(_ hour: HourForecast) -> Bool {
+        isRainRisk(hour) || isSnowRisk(hour)
+    }
+
     /// A missing registry is a valid empty state; malformed persisted data is not.
     /// Returning nil for corrupt data lets callers fail closed without destructive cleanup.
     static func decodeForecastRegistry<Value: Decodable>(_ data: Data?) -> [String: Value]? {
