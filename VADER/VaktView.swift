@@ -72,13 +72,7 @@ struct VaktDashboard: View {
         let currentFrost = FrostRiskRules.isFrostRisk(temperature: weather.temperature, localHour: currentHourOfDay)
         let frost = assessment.frost
         let precipitationTitle = "NEDERBÖRDSVAKTEN"
-        let firstPrecipitation = upcoming.first { hour in
-            let condition = hour.condition.lowercased()
-            let isSnow = condition.contains("snö")
-            let isRain = condition.contains("regn") || condition.contains("duggregn") || condition.contains("skur")
-            return (isSnow && (hour.precipitationChance >= 40 || hour.precipitation >= 0.2))
-                || (isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3))
-        }
+        let firstPrecipitation = upcoming.first { WeatherWatchRules.isPrecipitationRisk($0) }
         let precipitationDetail = firstPrecipitation.map { "\($0.condition) väntas kl. \($0.time)" }
             ?? (snow && rain ? "Snö och regn når aviseringsgränsen i timprognosen"
                 : snow ? "Snöfall når aviseringsgränsen i timprognosen"
@@ -339,14 +333,10 @@ private struct WatchDetailSheet: View {
         }
         if watch.id == "precipitation" {
             return nearTermHours.filter { hour in
-                let condition = hour.condition.lowercased()
-                let isSnow = condition.contains("snö")
-                let isRain = condition.contains("regn") || condition.contains("duggregn") || condition.contains("skur")
-                return (isSnow && (hour.precipitationChance >= 40 || hour.precipitation >= 0.2))
-                    || (isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3))
+                WeatherWatchRules.isPrecipitationRisk(hour)
             }
         }
-        if watch.id == "wind" { return nearTermHours.filter { $0.gust >= WeatherWatchRules.windGustThreshold || $0.wind >= 11 } }
+        if watch.id == "wind" { return nearTermHours.filter { WeatherWatchRules.isWindRisk($0) } }
         if watch.id == "thunder" { return nearTermHours.filter { $0.condition.localizedCaseInsensitiveContains("åska") } }
         // SMHI warnings are event data, not hourly precipitation forecast rows.
         if watch.id == "official" { return [] }
