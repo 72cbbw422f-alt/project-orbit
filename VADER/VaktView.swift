@@ -72,15 +72,18 @@ struct VaktDashboard: View {
         let currentFrost = FrostRiskRules.isFrostRisk(temperature: weather.temperature, localHour: currentHourOfDay)
         let frost = assessment.frost
         let precipitationTitle = "NEDERBÖRDSVAKTEN"
-        let firstPrecipitation = upcoming.first { WeatherWatchRules.isPrecipitationRisk($0) }
-        let precipitationDetail = firstPrecipitation.map { "\($0.condition) väntas kl. \($0.time)" }
-            ?? (snow && rain ? "Snö och regn når aviseringsgränsen i timprognosen"
-                : snow ? "Snöfall når aviseringsgränsen i timprognosen"
-                : rain ? "Regn når aviseringsgränsen i timprognosen"
-                : "Ingen nederbörd når aviseringsgränsen kommande timmar")
-        let enabledPrecipitationRisk = (rain && rainEnabled) || (snow && snowEnabled)
+        let anyPrecipitationWatchEnabled = rainEnabled || snowEnabled
+        let enabledPrecipitationHours = upcoming.filter { hour in
+            (rainEnabled && WeatherWatchRules.isRainRisk(hour)) ||
+            (snowEnabled && WeatherWatchRules.isSnowRisk(hour))
+        }
+        let enabledPrecipitationRisk = !enabledPrecipitationHours.isEmpty
+        let precipitationDetail = enabledPrecipitationHours.first.map { "\($0.condition) väntas kl. \($0.time)" }
+            ?? (!anyPrecipitationWatchEnabled && (rain || snow)
+                ? "Risk finns i prognosen, men både regn- och snöbevakningen är avstängda"
+                : "Ingen aktiverad nederbördsrisk når aviseringsgränsen kommande timmar")
         return [
-            WatchItem(id: "precipitation", title: precipitationTitle, subtitle: "Nederbörd · regn · snö · duggregn", symbol: snow ? "cloud.snow.fill" : "cloud.rain.fill", active: notificationsEnabled && enabledPrecipitationRisk, isEnabled: notificationsEnabled && (rainEnabled || snowEnabled), riskDetected: rain || snow, detail: precipitationDetail, level: !notificationsEnabled || !(rainEnabled || snowEnabled) ? "AVSTÄNGD" : enabledPrecipitationRisk ? "RISK I PROGNOS" : (rain || snow) ? "RISK FINNS · VAKT AV" : "LUGNT", tint: WatchPalette.cyan),
+            WatchItem(id: "precipitation", title: precipitationTitle, subtitle: "Nederbörd · regn · snö · duggregn", symbol: snowEnabled && !rainEnabled ? "cloud.snow.fill" : "cloud.rain.fill", active: notificationsEnabled && enabledPrecipitationRisk, isEnabled: notificationsEnabled && anyPrecipitationWatchEnabled, riskDetected: enabledPrecipitationRisk || (!anyPrecipitationWatchEnabled && (rain || snow)), detail: precipitationDetail, level: !notificationsEnabled || !anyPrecipitationWatchEnabled ? "AVSTÄNGD" : enabledPrecipitationRisk ? "RISK I PROGNOS" : "LUGNT", tint: WatchPalette.cyan),
             WatchItem(id: "thunder", title: "ÅSKVAKTEN", subtitle: "Åska · blixtar · åskrisk", symbol: "cloud.bolt.rain.fill", active: notificationsEnabled && thunder && thunderEnabled, isEnabled: notificationsEnabled && thunderEnabled, riskDetected: thunder, detail: thunder ? "Åska förekommer i prognosen" : "Ingen åska identifierad i prognosen", level: !notificationsEnabled || !thunderEnabled ? "AVSTÄNGD" : thunder ? "RISK I PROGNOS" : "LUGNT", tint: Color.orange),
             WatchItem(id: "wind", title: "VINDVAKTEN", subtitle: "Vindstyrka · hårda vindbyar", symbol: "wind", active: notificationsEnabled && wind && windEnabled, isEnabled: notificationsEnabled && windEnabled, riskDetected: wind, detail: String(format: "Vind upp till %.1f m/s • byvind %.1f m/s", maxWind, maxGust), level: !notificationsEnabled || !windEnabled ? "AVSTÄNGD" : wind ? "FÖRHÖJD VIND" : "LUGNT", tint: Color(red: 0.54, green: 0.72, blue: 1.0)),
             WatchItem(id: "frost", title: "FROSTVAKTEN", subtitle: "Frostbildning · temperatur · separat halkrisk", symbol: "thermometer.snowflake", active: notificationsEnabled && frost && frostEnabled, isEnabled: notificationsEnabled && frostEnabled, riskDetected: frost, detail: wetNearFreeze.map { "Fukt/nederbörd och cirka \($0.temperature)° omkring kl. \($0.time) – risk för halka" } ?? (currentFrost ? "Frostrisk just nu: cirka \(weather.temperature)°. Frost kan bildas även utan nederbörd." : frostHour.map { "Frostrisk: cirka \($0.temperature)° kl. \($0.time). Frost kan bildas även utan nederbörd." } ?? "Ingen tydlig frostrisk i timprognosen"), level: !notificationsEnabled || !frostEnabled ? "AVSTÄNGD" : wetNearFreeze != nil ? "HALKRISK" : frost ? "FROSTRISK" : "LUGNT", tint: Color.cyan),
@@ -283,10 +286,23 @@ private struct WatchDetailSheet: View {
         }
     }
 
-    private var displayedLevel: String { isWatchEnabled ? watch.level : "AVSTÄNGD" }
+    private var displayedLevel: String {
+        guard isWatchEnabled else { return "AVSTÄNGD" }
+        if watch.id == "precipitation" {
+            return relevantHours.isEmpty ? "LUGNT" : "RISK I PROGNOS"
+        }
+        return watch.level
+    }
     private var displayedDetail: String {
         if !notificationsEnabled { return "Aviseringar är avstängda globalt i Regnvakt." }
-        return isWatchEnabled ? watch.detail : "Bevakningen är avstängd. Inga aviseringar skickas från den här vakten."
+        guard isWatchEnabled else { return "Bevakningen är avstängd. Inga aviseringar skickas från den här vakten." }
+        if watch.id == "precipitation" {
+            if let next = relevantHours.first {
+                return "\(next.condition) väntas kl. \(next.time). Händelsen matchar en aktiverad nederbördsbevakning."
+            }
+            return "Ingen regn- eller snöhändelse når aviseringsgränsen för de nederbördsbevakningar som är aktiverade."
+        }
+        return watch.detail
     }
 
     private var nearTermHours: [HourForecast] {
