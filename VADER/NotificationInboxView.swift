@@ -320,8 +320,22 @@ enum SMHIWarningService {
                 return start > now
             }
             defaults.set(!active.isEmpty, forKey: "Regnvakt.smhi.active")
-            let activeSummary = active.prefix(2).map { "\($0.title) – \($0.area)" }
-            let upcomingSummary = upcoming.prefix(2).map { "Kommande: \($0.title) – \($0.area)" }
+            let summaryFormatter = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: "sv_SE"))
+            func validity(_ warning: SMHIWarning) -> String {
+                let startText = SMHIWarningNotificationPolicy.parseDate(warning.start)?.formatted(summaryFormatter)
+                let endText = SMHIWarningNotificationPolicy.parseDate(warning.end)?.formatted(summaryFormatter)
+                if let startText, let endText { return "\(startText)–\(endText)" }
+                if let startText { return "Från \(startText)" }
+                return ""
+            }
+            let activeSummary = active.prefix(2).map { warning in
+                let period = validity(warning)
+                return "\(warning.title) – \(warning.area)" + (period.isEmpty ? "" : " • \(period)")
+            }
+            let upcomingSummary = upcoming.prefix(2).map { warning in
+                let period = validity(warning)
+                return "Kommande: \(warning.title) – \(warning.area)" + (period.isEmpty ? "" : " • \(period)")
+            }
             let summary = (activeSummary + upcomingSummary).joined(separator: " • ")
             defaults.set(summary.isEmpty ? "Inga aktiva eller kommande SMHI-varningar nära din plats" : summary,
                          forKey: "Regnvakt.smhi.summary")
@@ -683,6 +697,10 @@ struct NotificationInboxView: View {
                                 Text("Start: " + startDate.formatted(date: .abbreviated, time: .shortened))
                                     .font(.system(size: 13)).foregroundStyle(.white.opacity(0.65))
                             }
+                            if let endDate = SMHIWarningNotificationPolicy.parseDate(warning.end) {
+                                Text("Slutar: " + endDate.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.78))
+                            }
                         }.padding(13).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15)).overlay(RoundedRectangle(cornerRadius: 15).stroke(warning.color.opacity(0.5), lineWidth: 1))
                     }
                     Text("SCHEMALAGDA AVISERINGAR").font(.system(size: 16, weight: .heavy)).tracking(1).foregroundStyle(cyan).padding(.top, 4)
@@ -976,11 +994,13 @@ struct NationalWarningsView: View {
                 Text("ATT TÄNKA PÅ").font(.system(size: 15, weight: .heavy)).foregroundStyle(cyan)
                 Text(warning.advice).font(.system(size: 15)).foregroundStyle(.white.opacity(0.78))
             }
-            if !warning.start.isEmpty {
-                            if let startDate = SMHIWarningNotificationPolicy.parseDate(warning.start) {
+            if let startDate = SMHIWarningNotificationPolicy.parseDate(warning.start) {
                 Text("Start: " + startDate.formatted(date: .abbreviated, time: .shortened))
                     .font(.system(size: 13)).foregroundStyle(.white.opacity(0.65))
             }
+            if let endDate = SMHIWarningNotificationPolicy.parseDate(warning.end) {
+                Text("Slutar: " + endDate.formatted(date: .abbreviated, time: .shortened))
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.78))
             }
         }.padding(14).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(warning.color.opacity(0.5), lineWidth: 1))
