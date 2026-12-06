@@ -852,9 +852,28 @@ struct NotificationInboxView: View {
         isLoading = true
         errorMessage = nil
 
-        if let coordinate {
+        // Match the global SMHI status: include the current place and every
+        // explicitly monitored saved place, not only the phone's GPS position.
+        var warningCoordinates: [CLLocationCoordinate2D] = []
+        if let coordinate { warningCoordinates.append(coordinate) }
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: "Regnvakt.savedPlaces.v1"),
+           let savedPlaces = try? JSONDecoder().decode([SavedWeatherPlace].self, from: data),
+           let monitoredIDs = defaults.array(forKey: "Regnvakt.monitoredPlaces.v1") as? [String] {
+            let monitored = savedPlaces.filter { monitoredIDs.contains($0.id.uuidString) }
+            for savedPlace in monitored {
+                let candidate = CLLocationCoordinate2D(latitude: savedPlace.latitude, longitude: savedPlace.longitude)
+                let duplicate = warningCoordinates.contains {
+                    abs($0.latitude - candidate.latitude) < 0.015 &&
+                    abs($0.longitude - candidate.longitude) < 0.015
+                }
+                if !duplicate { warningCoordinates.append(candidate) }
+            }
+        }
+
+        if !warningCoordinates.isEmpty {
             do {
-                let refreshedWarnings = try await SMHIWarningService.warnings(at: coordinate)
+                let refreshedWarnings = try await SMHIWarningService.warnings(at: warningCoordinates)
                 guard SMHIWarningNotificationPolicy.isCurrentInboxLoad(generation, currentGeneration: loadGeneration) else { return }
                 warnings = refreshedWarnings
             } catch {
@@ -864,7 +883,7 @@ struct NotificationInboxView: View {
             }
         } else {
             warnings = []
-            errorMessage = "Väntar på en giltig position från vädertjänsten."
+            errorMessage = "Väntar på en giltig position eller en bevakad plats."
         }
 
         guard SMHIWarningNotificationPolicy.isCurrentInboxLoad(generation, currentGeneration: loadGeneration) else { return }
