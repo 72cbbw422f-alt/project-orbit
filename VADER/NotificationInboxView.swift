@@ -928,6 +928,7 @@ struct NationalWarningsView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var lastUpdated: Date?
+    @State private var loadGeneration = UUID()
     private let cyan = Color(red: 0.04, green: 0.78, blue: 0.98)
 
     private var yellowCount: Int { warnings.filter { $0.level.localizedCaseInsensitiveContains("gul") }.count }
@@ -1026,13 +1027,20 @@ struct NationalWarningsView: View {
     }
 
     @MainActor private func load() async {
-        isLoading = true; errorMessage = nil
+        let generation = UUID()
+        loadGeneration = generation
+        isLoading = true
+        errorMessage = nil
         do {
-            warnings = try await SMHIWarningService.nationwideWarnings()
+            let refreshedWarnings = try await SMHIWarningService.nationwideWarnings()
+            guard SMHIWarningNotificationPolicy.isCurrentInboxLoad(generation, currentGeneration: loadGeneration) else { return }
+            warnings = refreshedWarnings
             lastUpdated = Date()
         } catch {
+            guard SMHIWarningNotificationPolicy.isCurrentInboxLoad(generation, currentGeneration: loadGeneration) else { return }
             errorMessage = "Kunde inte hämta Sveriges varningar. Kontrollera anslutningen och försök igen."
         }
+        guard SMHIWarningNotificationPolicy.isCurrentInboxLoad(generation, currentGeneration: loadGeneration) else { return }
         isLoading = false
     }
 }
