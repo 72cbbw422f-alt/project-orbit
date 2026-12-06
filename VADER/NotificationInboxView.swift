@@ -679,7 +679,7 @@ struct NotificationInboxView: View {
                     if isLoading { ProgressView().tint(cyan).frame(maxWidth: .infinity).padding() }
                     if let errorMessage { Text(errorMessage).font(.system(size: 15)).foregroundStyle(.orange) }
                     if !isLoading && warnings.isEmpty && errorMessage == nil {
-                        emptyCard("Inga aktiva SMHI-varningar för den här positionen.", icon: "checkmark.shield.fill")
+                        emptyCard("Inga aktiva eller kommande SMHI-varningar för dina bevakade platser.", icon: "checkmark.shield.fill")
                     }
                     ForEach(warnings) { warning in
                         VStack(alignment: .leading, spacing: 9) {
