@@ -225,3 +225,91 @@ final class WeatherWatchRulesTests: XCTestCase {
     }
 
 }
+
+
+final class WeatherRiskAssessmentTests: XCTestCase {
+    private func date(_ value: String) -> Date {
+        ISO8601DateFormatter().date(from: value)!
+    }
+
+    private func weather(temperature: Int = 12, wind: Double = 0, gust: Double = 0) -> WeatherSnapshot {
+        WeatherSnapshot(
+            place: "Testplats", condition: "Mulet", temperature: temperature,
+            feelsLike: temperature, wind: wind, windGust: gust,
+            windDirectionDegrees: 0, windDirectionText: "N",
+            humidity: 70, uvIndex: 0, precipitationToday: 0
+        )
+    }
+
+    private func hour(
+        at date: Date,
+        condition: String,
+        chance: Int = 0,
+        precipitation: Double = 0,
+        wind: Double = 0,
+        gust: Double = 0,
+        temperature: Int = 8
+    ) -> HourForecast {
+        HourForecast(
+            id: "@\\(Int64(date.timeIntervalSince1970))",
+            time: "12", symbol: "cloud.fill", condition: condition,
+            precipitationChance: chance, temperature: temperature,
+            precipitation: precipitation, wind: wind, gust: gust
+        )
+    }
+
+    func testAssessmentUsesEightHourHorizonAndSharedRiskThresholds() {
+        let now = date("2026-12-06T10:00:00+01:00")
+        let withinHorizon = hour(at: now.addingTimeInterval(7 * 3600), condition: "Regn", chance: 40)
+        let outsideHorizon = hour(at: now.addingTimeInterval(9 * 3600), condition: "Snö", chance: 80)
+
+        let result = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [withinHorizon, outsideHorizon],
+            smhiActive: false, smhiLevel: "", now: now
+        )
+
+        XCTAssertTrue(result.rain)
+        XCTAssertFalse(result.snow)
+        XCTAssertTrue(result.hasForecastData)
+    }
+
+    func testAssessmentIncludesWindFromCurrentConditionsAndForecast() {
+        let now = date("2026-12-06T10:00:00+01:00")
+        let forecast = hour(at: now.addingTimeInterval(2 * 3600), condition: "Mulet", gust: 15)
+
+        let currentWind = WeatherRiskAssessment.evaluate(
+            weather: weather(wind: 11), hours: [],
+            smhiActive: false, smhiLevel: "", now: now
+        )
+        let forecastWind = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [forecast],
+            smhiActive: false, smhiLevel: "", now: now
+        )
+
+        XCTAssertTrue(currentWind.wind)
+        XCTAssertTrue(forecastWind.wind)
+    }
+
+    func testOfficialWarningIsRiskOnlyWhenActiveAndRedLevelIsExplicit() {
+        let now = date("2026-12-06T10:00:00+01:00")
+        let inactive = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [],
+            smhiActive: false, smhiLevel: "Röd", now: now
+        )
+        let activeRed = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [],
+            smhiActive: true, smhiLevel: "Röd", now: now
+        )
+        let activeYellow = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [],
+            smhiActive: true, smhiLevel: "Gul", now: now
+        )
+
+        XCTAssertFalse(inactive.hasOfficialWarning)
+        XCTAssertFalse(inactive.isRed)
+        XCTAssertTrue(activeRed.hasOfficialWarning)
+        XCTAssertTrue(activeRed.isRed)
+        XCTAssertTrue(activeYellow.hasOfficialWarning)
+        XCTAssertFalse(activeYellow.isRed)
+    }
+}
