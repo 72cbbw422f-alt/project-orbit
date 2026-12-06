@@ -161,7 +161,7 @@ struct VaktDashboard: View {
             .padding(.horizontal, 14).padding(.top, 22)
         }
         .sheet(item: $selectedWatch) { watch in
-            WatchDetailSheet(watch: watch, hours: nearTermHours, refreshSMHIWarnings: refreshSMHIWarnings)
+            WatchDetailSheet(watch: watch, hours: hours, refreshSMHIWarnings: refreshSMHIWarnings)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Color(red: 0.008, green: 0.025, blue: 0.055))
@@ -291,7 +291,7 @@ private struct WatchDetailSheet: View {
 
     private var nearTermHours: [HourForecast] {
         let now = Date()
-        let horizon = WeatherWatchRules.forecastHorizon(from: now)
+        let horizon = WeatherWatchRules.notificationForecastHorizon(from: now)
         return hours.filter { hour in
             guard let date = hour.date else { return false }
             return date >= now && date <= horizon
@@ -397,7 +397,7 @@ private struct WatchDetailSheet: View {
                         .padding(13).background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
                     } else {
                         VStack(alignment: .leading, spacing: 9) {
-                            Text("KOMMANDE PROGNOSPUNKTER").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
+                            Text("KOMMANDE AVISERINGSUNDERLAG · 24 H").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
                             if relevantHours.isEmpty {
                                 Text("Inga relevanta händelser hittades i den hämtade timprognosen.").font(.system(size: 15)).foregroundStyle(WatchPalette.muted)
                             } else {
