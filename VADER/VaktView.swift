@@ -432,6 +432,9 @@ private struct WatchDetailSheet: View {
                     } else {
                         VStack(alignment: .leading, spacing: 9) {
                             Text("KOMMANDE AVISERINGSUNDERLAG · 24 H").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
+                             Text("Det här är riskhändelser i prognosen – inte en lista över redan schemalagda notiser. Se väntande iOS-notiser nedan.")
+                                 .font(.system(size: 12, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                                 .fixedSize(horizontal: false, vertical: true)
                             if relevantHours.isEmpty {
                                 Text(isWatchEnabled
                                     ? "Inga relevanta händelser hittades i den hämtade timprognosen."
