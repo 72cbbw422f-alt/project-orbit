@@ -351,6 +351,9 @@ private struct WatchDetailSheet: View {
     }
 
     private var relevantHours: [HourForecast] {
+        // This section is an alert-candidate view, not a generic weather forecast:
+        // never show candidates for a watch that is globally or individually disabled.
+        guard isWatchEnabled else { return [] }
         if watch.id == "frost" {
             // Frost and ice are separate scheduled event types but belong in the same
             // safety detail view. Keep the date-aware frost threshold and mirror the
@@ -363,7 +366,8 @@ private struct WatchDetailSheet: View {
         }
         if watch.id == "precipitation" {
             return nearTermHours.filter { hour in
-                WeatherWatchRules.isPrecipitationRisk(hour)
+                (rainEnabled && WeatherWatchRules.isRainRisk(hour)) ||
+                (snowEnabled && WeatherWatchRules.isSnowRisk(hour))
             }
         }
         if watch.id == "wind" { return nearTermHours.filter { WeatherWatchRules.isWindRisk($0) } }
@@ -429,7 +433,10 @@ private struct WatchDetailSheet: View {
                         VStack(alignment: .leading, spacing: 9) {
                             Text("KOMMANDE AVISERINGSUNDERLAG · 24 H").font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(WatchPalette.cyan)
                             if relevantHours.isEmpty {
-                                Text("Inga relevanta händelser hittades i den hämtade timprognosen.").font(.system(size: 15)).foregroundStyle(WatchPalette.muted)
+                                Text(isWatchEnabled
+                                    ? "Inga relevanta händelser hittades i den hämtade timprognosen."
+                                    : "Bevakningen är avstängd. Inga aviseringskandidater visas.")
+                                    .font(.system(size: 15)).foregroundStyle(WatchPalette.muted)
                             } else {
                                 if let firstRelevantTime {
                                     Text("Första relevanta prognospunkt: kl. " + firstRelevantTime)
