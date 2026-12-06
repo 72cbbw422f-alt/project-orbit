@@ -515,6 +515,9 @@ enum SMHIWarningService {
 
             return true
         } catch {
+            // A failed older request must not overwrite the summary produced by
+            // a newer successful location snapshot.
+            guard isCurrentCheck(generation) else { return false }
             defaults.set("Kunde inte uppdatera SMHI – senast kända status visas",
                          forKey: "Regnvakt.smhi.summary")
             // Preserve previous active state and signatures on fetch failure.
