@@ -676,7 +676,7 @@ struct NotificationInboxView: View {
                 VStack(alignment: .leading, spacing: 15) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("AVISERINGAR").font(.system(size: 29, weight: .black, design: .rounded)).foregroundStyle(.white)
-                        Text("Väderhändelser och officiella SMHI-varningar för \(place). Källan anges alltid.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.65))
+                        Text("Väderhändelser och officiella SMHI-varningar för \(place) och dina bevakade platser. Källan anges alltid.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.65))
                     }
                     HStack { Text("SMHI-VARNINGAR").font(.system(size: 16, weight: .heavy)).tracking(1).foregroundStyle(cyan); Spacer(); Button("Uppdatera") { Task { await load() } }.font(.system(size: 15, weight: .bold)).foregroundStyle(cyan) }
                     if isLoading { ProgressView().tint(cyan).frame(maxWidth: .infinity).padding() }
