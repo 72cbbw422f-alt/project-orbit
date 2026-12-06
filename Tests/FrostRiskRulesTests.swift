@@ -251,7 +251,7 @@ final class WeatherRiskAssessmentTests: XCTestCase {
         temperature: Int = 8
     ) -> HourForecast {
         HourForecast(
-            id: "@\\(Int64(date.timeIntervalSince1970))",
+            id: "@\(Int64(date.timeIntervalSince1970))",
             time: "12", symbol: "cloud.fill", condition: condition,
             precipitationChance: chance, temperature: temperature,
             precipitation: precipitation, wind: wind, gust: gust
