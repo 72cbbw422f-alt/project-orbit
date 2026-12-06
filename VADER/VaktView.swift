@@ -307,7 +307,8 @@ private struct WatchDetailSheet: View {
         case "wind":
             return "Vind \(String(format: "%.1f", hour.wind)) · byar \(String(format: "%.1f", hour.gust)) m/s"
         case "frost":
-            return "\(String(format: "%.1f", hour.precipitation)) mm nederbörd"
+            return isIceRisk(hour) ? "Halkrisk · \(String(format: "%.1f", hour.precipitation)) mm nederbörd"
+                : "Frostrisk · \(String(format: "%.1f", hour.precipitation)) mm nederbörd"
         case "thunder":
             return hour.precipitation > 0
                 ? "\(hour.precipitationChance)% · \(String(format: "%.1f", hour.precipitation)) mm"
@@ -321,14 +322,43 @@ private struct WatchDetailSheet: View {
         relevantHours.first?.time
     }
 
+    private func isIceRisk(_ hour: HourForecast, index: Int? = nil) -> Bool {
+        let ordered = nearTermHours
+        guard let index = index ?? ordered.firstIndex(where: { $0.id == hour.id }) else { return false }
+        let condition = hour.condition.lowercased()
+        let freezingPrecipitation = condition.contains("underkylt")
+        let wetCondition = condition.contains("regn") || condition.contains("dugg") ||
+            condition.contains("skur") || condition.contains("snö") || freezingPrecipitation
+        let wetNow = hour.precipitation >= 0.2 ||
+            (hour.precipitationChance >= 50 && wetCondition)
+        let currentDate = hour.date
+        let recentWet = ordered.prefix(index).reversed().contains { previous in
+            guard let previousDate = previous.date, let currentDate else { return false }
+            let elapsed = currentDate.timeIntervalSince(previousDate)
+            guard elapsed > 0, elapsed <= 3 * 60 * 60 else { return false }
+            let previousCondition = previous.condition.lowercased()
+            let previousWetCondition = previousCondition.contains("regn") || previousCondition.contains("dugg") ||
+                previousCondition.contains("skur") || previousCondition.contains("snö") ||
+                previousCondition.contains("underkylt")
+            return previous.precipitation >= 0.2 ||
+                (previous.precipitationChance >= 50 && previousWetCondition)
+        }
+        return FrostRiskRules.isWetNearFreeze(
+            temperature: hour.temperature,
+            hasRecentWetWeather: wetNow || recentWet,
+            freezingPrecipitation: freezingPrecipitation
+        )
+    }
+
     private var relevantHours: [HourForecast] {
         if watch.id == "frost" {
-            // Match the exact day/night frost threshold used by the dashboard and scheduler.
-            // A daytime value of +1°C is not a frost event, even though it remains relevant
-            // to the overnight buffer.
-            return nearTermHours.filter { hour in
-                guard let date = hour.date else { return false }
-                return FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
+            // Frost and ice are separate scheduled event types but belong in the same
+            // safety detail view. Keep the date-aware frost threshold and mirror the
+            // scheduler's recent-wet-weather window for ice risk.
+            return nearTermHours.enumerated().compactMap { index, hour in
+                guard let date = hour.date else { return nil }
+                let frost = FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
+                return (frost || isIceRisk(hour, index: index)) ? hour : nil
             }
         }
         if watch.id == "precipitation" {
