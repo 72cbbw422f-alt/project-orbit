@@ -279,6 +279,7 @@ private struct WatchDetailSheet: View {
     @State private var smhiWarnings: [SMHIWarning] = []
     @State private var smhiWarningsLoading = false
     @State private var smhiWarningsError: String?
+    @State private var smhiWarningsLoadGeneration = UUID()
     @AppStorage("Regnvakt.notifications.rain") private var rainEnabled = true
     @AppStorage("Regnvakt.notifications.snow") private var snowEnabled = true
     @AppStorage("Regnvakt.notifications.wind") private var windEnabled = true
@@ -598,19 +599,27 @@ private struct WatchDetailSheet: View {
 
     @MainActor private func loadSMHIWarnings() async {
         guard watch.id == "official" else { return }
+        let generation = UUID()
+        smhiWarningsLoadGeneration = generation
         guard let coordinate else {
             smhiWarnings = []
             smhiWarningsError = "Väntar på en giltig position för att hämta lokala SMHI-varningar."
+            smhiWarningsLoading = false
             return
         }
         smhiWarningsLoading = true
         smhiWarningsError = nil
         do {
             let fetched = try await SMHIWarningService.warnings(at: coordinate)
+            // A slower earlier request must never overwrite a newer manual refresh.
+            guard smhiWarningsLoadGeneration == generation else { return }
             smhiWarnings = fetched
+            smhiWarningsError = nil
         } catch {
+            guard smhiWarningsLoadGeneration == generation else { return }
             smhiWarningsError = "Kunde inte hämta SMHI-varningar. Kontrollera anslutningen och försök igen."
         }
+        guard smhiWarningsLoadGeneration == generation else { return }
         smhiWarningsLoading = false
     }
 
