@@ -1048,7 +1048,8 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .padding(.top, 5)
                 }
 
-                if showRadar, let selectedFrame {
+                Group {
+                    if showRadar, let selectedFrame {
                     HStack(spacing: 9) {
                         Button { selectedIndex = max(0, selectedIndex - 1) } label: {
                             Image(systemName: "backward.end.fill").font(.system(size: 12, weight: .bold))
@@ -1100,7 +1101,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .padding(.horizontal, 11).padding(.vertical, 6)
                     .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
                     .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 3)
+                    } else {
+                        Color.clear
+                    }
                 }
+                .frame(height: 76, alignment: .center)
 
                 VStack(spacing: 12) {
                     HStack(spacing: 9) {
@@ -1144,6 +1149,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
 
+                    Group {
                     if showWind {
                         HStack(spacing: 10) {
                             ForEach(WindLayer.allCases, id: \.self) { layer in
@@ -1165,7 +1171,12 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                 .font(.system(size: 11, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(.white.opacity(0.55))
                         }
+                    } else {
+                        Color.clear
                     }
+                    }
+                    .frame(height: 38, alignment: .center)
+
                     if showTemperature {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("TEMPERATUR ÖVER KARTOMRÅDET")
