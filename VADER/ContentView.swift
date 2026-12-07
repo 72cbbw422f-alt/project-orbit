@@ -73,6 +73,7 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.easeInOut(duration: 0.24), value: selectedTab)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RTheme.bg.ignoresSafeArea())
@@ -164,7 +165,6 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .tint(RTheme.cyan)
-        .transaction { transaction in transaction.animation = nil }
     }
 }
 
@@ -1784,7 +1784,7 @@ private struct RTabBar:View {
     var body:some View {
         HStack(spacing:3) {
             ForEach(WeatherTab.allCases) { tab in
-                Button { selection = tab } label: {
+                Button { withAnimation(.easeInOut(duration: 0.24)) { selection = tab } } label: {
                     VStack(spacing:5) {
                         Image(systemName:tab.symbol).font(.system(size:20,weight:.semibold))
                         Text(tab == .watch ? "Vädervakter" : tab == .more ? "Inställningar" : tab.rawValue)
@@ -1793,6 +1793,7 @@ private struct RTabBar:View {
                     .foregroundStyle(selection == tab ? RTheme.cyan:.white.opacity(0.68))
                     .frame(maxWidth:.infinity).frame(height:58)
                     .background(selection == tab ? LinearGradient(colors:[RTheme.blue.opacity(0.58),RTheme.cyan.opacity(0.08)],startPoint:.top,endPoint:.bottom) : LinearGradient(colors:[.clear,.clear],startPoint:.top,endPoint:.bottom),in:RoundedRectangle(cornerRadius:15))
+                    .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selection == tab)
                 }.buttonStyle(.plain)
             }
         }.padding(6)
