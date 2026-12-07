@@ -461,7 +461,10 @@ private struct ReferenceWeatherHome: View {
                 .frame(width: 84)
             Text("\(weather.temperature)°")
                 .font(.system(size: 72, weight: .bold, design: .rounded))
-                .tracking(-4).foregroundStyle(.white)
+                .tracking(-4)
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+                .animation(.spring(response: 0.42, dampingFraction: 0.82), value: weather.temperature)
             VStack(alignment: .leading, spacing: 5) {
                 Text(weather.condition)
                     .font(.system(size: 19, weight: .bold)).foregroundStyle(.white)
