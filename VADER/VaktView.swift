@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 import UserNotifications
 
 private enum WatchPalette {
@@ -35,6 +36,7 @@ struct VaktDashboard: View {
     @AppStorage("Regnvakt.notifications.smhi") private var smhiNotificationsEnabled = true
     @AppStorage("Regnvakt.notifications.enabled") private var notificationsEnabled = true
     let weather: WeatherSnapshot
+    let coordinate: CLLocationCoordinate2D
     let days: [DayForecast]
     let hours: [HourForecast]
     let refreshSMHIWarnings: () -> Void
@@ -164,7 +166,7 @@ struct VaktDashboard: View {
             .padding(.horizontal, 14).padding(.top, 22)
         }
         .sheet(item: $selectedWatch) { watch in
-            WatchDetailSheet(watch: watch, hours: hours, refreshSMHIWarnings: refreshSMHIWarnings)
+            WatchDetailSheet(watch: watch, coordinate: coordinate, hours: hours, refreshSMHIWarnings: refreshSMHIWarnings)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Color(red: 0.008, green: 0.025, blue: 0.055))
@@ -258,11 +260,15 @@ struct VaktDashboard: View {
 
 private struct WatchDetailSheet: View {
     let watch: WatchItem
+    let coordinate: CLLocationCoordinate2D
     let hours: [HourForecast]
     let refreshSMHIWarnings: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var notificationStatus = "Kontrollerar schemalagda aviseringar…"
     @State private var testStatus = ""
+    @State private var smhiWarnings: [SMHIWarning] = []
+    @State private var smhiWarningsLoading = false
+    @State private var smhiWarningsError: String?
     @AppStorage("Regnvakt.notifications.rain") private var rainEnabled = true
     @AppStorage("Regnvakt.notifications.snow") private var snowEnabled = true
     @AppStorage("Regnvakt.notifications.wind") private var windEnabled = true
@@ -433,11 +439,46 @@ private struct WatchDetailSheet: View {
                             Text(smhiSummary)
                                 .font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
                                 .fixedSize(horizontal: false, vertical: true)
+                            if smhiWarningsLoading {
+                                ProgressView("Hämtar varningar från SMHI…").tint(WatchPalette.cyan)
+                                    .font(.system(size: 12, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                            } else if let smhiWarningsError {
+                                Text(smhiWarningsError).font(.system(size: 12, weight: .medium)).foregroundStyle(.orange)
+                            } else if smhiWarnings.isEmpty {
+                                Text("Inga aktiva eller kommande SMHI-varningar för den här platsen.")
+                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                            } else {
+                                ForEach(smhiWarnings) { warning in
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack {
+                                            Text(warning.level.uppercased()).font(.system(size: 11, weight: .heavy)).tracking(0.7).foregroundStyle(warning.color)
+                                            Spacer()
+                                            Text(SMHIWarningNotificationPolicy.parseDate(warning.start).map { $0 > Date() ? "KOMMANDE" : "AKTIV" } ?? "VARNING")
+                                                .font(.system(size: 10, weight: .heavy)).foregroundStyle(WatchPalette.muted)
+                                        }
+                                        Text(warning.title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                                        Text(warning.area).font(.system(size: 12, weight: .semibold)).foregroundStyle(WatchPalette.cyan)
+                                        if !warning.description.isEmpty {
+                                            Text(warning.description).font(.system(size: 12, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                                        }
+                                        if !warning.advice.isEmpty {
+                                            Text("RÅD: " + warning.advice).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                                        }
+                                        Text("Gäller: \(warning.start)" + (warning.end.isEmpty ? "" : " – \(warning.end)"))
+                                            .font(.system(size: 10, weight: .medium)).foregroundStyle(WatchPalette.muted)
+                                    }
+                                    .padding(.vertical, 8)
+                                    Divider().overlay(WatchPalette.line)
+                                }
+                            }
                             if !smhiUpdated.isEmpty {
                                 Text("Senast uppdaterad: " + smhiUpdated)
                                     .font(.system(size: 12, weight: .medium)).foregroundStyle(WatchPalette.muted)
                             }
-                            Button(action: refreshSMHIWarnings) {
+                            Button {
+                                refreshSMHIWarnings()
+                                Task { await loadSMHIWarnings() }
+                            } label: {
                                 Label("Uppdatera SMHI-varningar", systemImage: "arrow.clockwise")
                                     .font(.system(size: 13, weight: .bold)).frame(maxWidth: .infinity).padding(11)
                                     .background(WatchPalette.cyan.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
@@ -504,7 +545,10 @@ private struct WatchDetailSheet: View {
             }
             .navigationTitle("Bevakningsdetaljer").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Stäng") { dismiss() }.foregroundStyle(WatchPalette.cyan) } }
-            .task { await loadPendingNotifications() }
+            .task {
+                await loadPendingNotifications()
+                if watch.id == "official" { await loadSMHIWarnings() }
+            }
         }
     }
 
@@ -540,6 +584,19 @@ private struct WatchDetailSheet: View {
             Text("Ingen separat inställning finns för den här bevakningen.")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(WatchPalette.muted)
         }
+    }
+
+    @MainActor private func loadSMHIWarnings() async {
+        guard watch.id == "official" else { return }
+        smhiWarningsLoading = true
+        smhiWarningsError = nil
+        do {
+            let fetched = try await SMHIWarningService.warnings(at: coordinate)
+            smhiWarnings = fetched
+        } catch {
+            smhiWarningsError = "Kunde inte hämta SMHI-varningar. Kontrollera anslutningen och försök igen."
+        }
+        smhiWarningsLoading = false
     }
 
     @MainActor private func loadPendingNotifications() async {
