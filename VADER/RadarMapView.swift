@@ -1051,7 +1051,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         Color.clear
                     }
                 }
-                .frame(height: 38, alignment: .center)
+                .frame(height: 52, alignment: .center)
 
                 Group {
                     if showRadar, let selectedFrame {
