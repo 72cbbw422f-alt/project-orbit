@@ -1049,6 +1049,48 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 }
                 
 
+                VStack(spacing: 12) {
+                    HStack(spacing: 9) {
+                        RadarLayerButton(title: "Regn", symbol: "cloud.rain.fill", isSelected: showRadar) {
+                            withAnimation(.easeInOut(duration: 0.32)) {
+                                showWind = false
+                                showTemperature = false
+                                showClouds = false
+                                showPrecipitationTypes = false
+                                showRadar = true
+                                isPlaying = false
+                            }
+                            if frames.isEmpty { Task { await refreshRadar() } }
+                            else { selectedIndex = latestObservedFrameIndex }
+                        }
+                        RadarLayerButton(title: "Vind", symbol: "wind", isSelected: showWind) {
+                            withAnimation(.easeInOut(duration: 0.32)) {
+                                showWind = true
+                                showTemperature = false
+                                showClouds = false
+                                showPrecipitationTypes = false
+                                showRadar = false
+                            }
+                            if windSamples.isEmpty { Task { await refreshWindField() } }
+                        }
+                        RadarLayerButton(title: "Temperatur", symbol: "thermometer.medium", isSelected: showTemperature) {
+                            withAnimation(.easeInOut(duration: 0.32)) {
+                                showWind = false
+                                showTemperature = true
+                                showClouds = false
+                                showPrecipitationTypes = false
+                                showRadar = false
+                            }
+                            if windSamples.isEmpty {
+                                windRefreshTask?.cancel()
+                                Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
+                            }
+                        }
+                    }
+                    .padding(5)
+                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
+
                 Group {
                     if showRadar, let selectedFrame {
                     HStack(spacing: 9) {
@@ -1106,49 +1148,6 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         EmptyView()
                     }
                 }
-                
-
-                VStack(spacing: 12) {
-                    HStack(spacing: 9) {
-                        RadarLayerButton(title: "Regn", symbol: "cloud.rain.fill", isSelected: showRadar) {
-                            withAnimation(.easeInOut(duration: 0.32)) {
-                                showWind = false
-                                showTemperature = false
-                                showClouds = false
-                                showPrecipitationTypes = false
-                                showRadar = true
-                                isPlaying = false
-                            }
-                            if frames.isEmpty { Task { await refreshRadar() } }
-                            else { selectedIndex = latestObservedFrameIndex }
-                        }
-                        RadarLayerButton(title: "Vind", symbol: "wind", isSelected: showWind) {
-                            withAnimation(.easeInOut(duration: 0.32)) {
-                                showWind = true
-                                showTemperature = false
-                                showClouds = false
-                                showPrecipitationTypes = false
-                                showRadar = false
-                            }
-                            if windSamples.isEmpty { Task { await refreshWindField() } }
-                        }
-                        RadarLayerButton(title: "Temperatur", symbol: "thermometer.medium", isSelected: showTemperature) {
-                            withAnimation(.easeInOut(duration: 0.32)) {
-                                showWind = false
-                                showTemperature = true
-                                showClouds = false
-                                showPrecipitationTypes = false
-                                showRadar = false
-                            }
-                            if windSamples.isEmpty {
-                                windRefreshTask?.cancel()
-                                Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
-                            }
-                        }
-                    }
-                    .padding(5)
-                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
 
                     Group {
                     if showWind {
