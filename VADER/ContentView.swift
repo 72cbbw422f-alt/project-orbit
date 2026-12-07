@@ -720,12 +720,15 @@ private struct ReferenceWeatherHome: View {
                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.white)
                                     .monospacedDigit()
+                                    .contentTransition(.numericText())
+                                    .animation(.easeInOut(duration: 0.3), value: hour.precipitation)
                                 ZStack(alignment: .bottom) {
                                     Capsule().fill(RTheme.line.opacity(0.35))
                                     Capsule()
                                         .fill(LinearGradient(colors: [RTheme.cyan, RTheme.blue], startPoint: .top, endPoint: .bottom))
                                         .frame(height: max(4, 58 * CGFloat(hour.precipitation / maximum)))
                                         .opacity(hour.precipitation > 0 ? 1 : 0.28)
+                                        .animation(.easeInOut(duration: 0.38), value: hour.precipitation)
                                 }
                                 .frame(width: 22, height: 58)
                                 Text(hour.time)
@@ -995,7 +998,9 @@ private struct ReferenceWeatherHome: View {
                 HStack(spacing: 0) {
                     ForEach(nextHours) { hour in
                         VStack(spacing: 5) {
-                            Text(hour.time).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                            Text(hour.time)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
                             Image(systemName: hour.symbol).symbolRenderingMode(.palette)
                                 .foregroundStyle(Color(red: 0.82, green: 0.90, blue: 1), RTheme.cyan)
                                 .font(.system(size: 18)).frame(height: 22)
