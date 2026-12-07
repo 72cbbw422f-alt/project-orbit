@@ -91,6 +91,20 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             defaults.set(value, forKey: diagnosticPrefix + key)
         }
 
+        // Reset per-run values before any early return so the settings screen
+        // never presents counters or an error from a previous background run.
+        saveDiagnostic("placeCount", 0)
+        saveDiagnostic("successCount", 0)
+        saveDiagnostic("failureCount", 0)
+        saveDiagnostic("skippedCount", 0)
+        saveDiagnostic("durationSeconds", 0)
+        saveDiagnostic("diagnostic", "Bakgrundskörningen har startat")
+        defer {
+            // Also record duration when configuration is missing or there are
+            // no active watches; those paths return before the fetch loop.
+            saveDiagnostic("durationSeconds", Date().timeIntervalSince(startedAt))
+        }
+
         guard let placesData = defaults.data(forKey: "Regnvakt.savedPlaces.v1"),
               let places = try? JSONDecoder().decode([SavedWeatherPlace].self, from: placesData),
               let storedIDs = defaults.array(forKey: "Regnvakt.monitoredPlaces.v1") as? [String] else {
