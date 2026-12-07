@@ -1041,7 +1041,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                 .foregroundStyle(.white)
                         }
                         Spacer()
-                        if let updated = showWind || showTemperature || showClouds || showPrecipitationTypes ? windUpdated : lastUpdated {
+                        if let updated = (showWind || showTemperature || showClouds || showPrecipitationTypes) ? windUpdated : lastUpdated {
                             Label(updated.formatted(date: .omitted, time: .shortened), systemImage: "clock")
                                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                                 .foregroundStyle(.white.opacity(0.52))
