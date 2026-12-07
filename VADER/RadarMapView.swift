@@ -403,37 +403,33 @@ private struct RadarLayerButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
+            HStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
                 Text(title)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white.opacity(0.86))
+            .foregroundStyle(isSelected ? accent : .white.opacity(0.72))
             .frame(maxWidth: .infinity)
-            .frame(height: 66)
+            .frame(height: 46)
             .background {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(isSelected
-                        ? LinearGradient(colors: [accent, Color(red: 0.96, green: 0.48, blue: 0.31)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        : LinearGradient(colors: [Color(red: 0.15, green: 0.22, blue: 0.31), Color(red: 0.11, green: 0.17, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(isSelected ? accent.opacity(0.15) : Color.white.opacity(0.035))
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .stroke(isSelected ? .white.opacity(0.55) : .white.opacity(0.13), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .stroke(isSelected ? accent.opacity(0.42) : .white.opacity(0.055), lineWidth: 1)
             }
-            .shadow(color: isSelected ? accent.opacity(0.20) : .clear, radius: 9, y: 3)
-            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
-
 private struct WindFieldOverlay: View {
     private typealias WindVector = (u: Double, v: Double, speed: Double)
 
@@ -1048,10 +1044,10 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .padding(.horizontal, 12)
                     .padding(.top, 5)
                     } else {
-                        Color.clear
+                        EmptyView()
                     }
                 }
-                .frame(height: 52, alignment: .center)
+                
 
                 Group {
                     if showRadar, let selectedFrame {
@@ -1107,10 +1103,10 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
                     .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 3)
                     } else {
-                        Color.clear
+                        EmptyView()
                     }
                 }
-                .frame(height: 76, alignment: .center)
+                
 
                 VStack(spacing: 12) {
                     HStack(spacing: 9) {
@@ -1177,10 +1173,10 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                                 .foregroundStyle(.white.opacity(0.55))
                         }
                     } else {
-                        Color.clear
+                        EmptyView()
                     }
                     }
-                    .frame(height: 38, alignment: .center)
+                    
 
                     if showTemperature {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1239,7 +1235,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        .frame(height: 148, alignment: .top)
+                        
                     }
                     if showWind {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1256,7 +1252,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        .frame(height: 148, alignment: .top)
+                        
                     }
                     if showClouds {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1278,7 +1274,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        .frame(height: 148, alignment: .top)
+                        
                     }
                     if showPrecipitationTypes {
                         let rainCount = windSamples.filter { $0.precipitationType == 1 && $0.precipitation >= 0.05 }.count
@@ -1302,7 +1298,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        .frame(height: 148, alignment: .top)
+                        
                     } else if showRadar {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("NEDERBÖRDSRADAR")
@@ -1319,7 +1315,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        .frame(height: 148, alignment: .top)
+                        
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
