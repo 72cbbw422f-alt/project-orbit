@@ -1027,59 +1027,47 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 .frame(maxWidth: .infinity)
                 .frame(height: 340)
 
-                Group {
-                    if let radarSourceStatus, !showWind {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(Color(red: 0.98, green: 0.68, blue: 0.40))
-                        Text(radarSourceStatus)
-                            .foregroundStyle(.white.opacity(0.86))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
+                // One cohesive radar workspace: layer selection, layer-specific
+                // controls and live context share a single visual surface.
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("KARTLAGER")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .tracking(1.6)
+                                .foregroundStyle(.white.opacity(0.48))
+                            Text(showWind ? "Vindförhållanden" : (showTemperature ? "Temperatur" : "Nederbörd"))
+                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                        }
+                        Spacer()
+                        if let updated = showWind || showTemperature || showClouds || showPrecipitationTypes ? windUpdated : lastUpdated {
+                            Label(updated.formatted(date: .omitted, time: .shortened), systemImage: "clock")
+                                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .foregroundStyle(.white.opacity(0.52))
+                        }
                     }
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(11)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                    .padding(.horizontal, 12)
-                    .padding(.top, 5)
-                    } else {
-                        EmptyView()
-                    }
-                }
-                
 
-                VStack(spacing: 12) {
-                    HStack(spacing: 9) {
+                    HStack(spacing: 7) {
                         RadarLayerButton(title: "Regn", symbol: "cloud.rain.fill", isSelected: showRadar) {
-                            withAnimation(.easeInOut(duration: 0.32)) {
-                                showWind = false
-                                showTemperature = false
-                                showClouds = false
-                                showPrecipitationTypes = false
-                                showRadar = true
-                                isPlaying = false
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                                showWind = false; showTemperature = false; showClouds = false
+                                showPrecipitationTypes = false; showRadar = true; isPlaying = false
                             }
                             if frames.isEmpty { Task { await refreshRadar() } }
                             else { selectedIndex = latestObservedFrameIndex }
                         }
                         RadarLayerButton(title: "Vind", symbol: "wind", isSelected: showWind) {
-                            withAnimation(.easeInOut(duration: 0.32)) {
-                                showWind = true
-                                showTemperature = false
-                                showClouds = false
-                                showPrecipitationTypes = false
-                                showRadar = false
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                                showWind = true; showTemperature = false; showClouds = false
+                                showPrecipitationTypes = false; showRadar = false
                             }
                             if windSamples.isEmpty { Task { await refreshWindField() } }
                         }
                         RadarLayerButton(title: "Temperatur", symbol: "thermometer.medium", isSelected: showTemperature) {
-                            withAnimation(.easeInOut(duration: 0.32)) {
-                                showWind = false
-                                showTemperature = true
-                                showClouds = false
-                                showPrecipitationTypes = false
-                                showRadar = false
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                                showWind = false; showTemperature = true; showClouds = false
+                                showPrecipitationTypes = false; showRadar = false
                             }
                             if windSamples.isEmpty {
                                 windRefreshTask?.cancel()
@@ -1087,235 +1075,183 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                             }
                         }
                     }
-                    .padding(5)
-                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
 
-                Group {
                     if showRadar, let selectedFrame {
-                    HStack(spacing: 9) {
-                        Button { selectedIndex = max(0, selectedIndex - 1) } label: {
-                            Image(systemName: "backward.end.fill").font(.system(size: 12, weight: .bold))
-                                .frame(width: 28, height: 34)
+                        VStack(spacing: 10) {
+                            HStack(spacing: 10) {
+                                Button { selectedIndex = max(0, selectedIndex - 1) } label: {
+                                    Image(systemName: "backward.end.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .frame(width: 34, height: 34)
+                                        .background(.white.opacity(0.07), in: Circle())
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Circle().fill(radarFrameFreshnessColor(for: selectedFrame)).frame(width: 6, height: 6)
+                                        Text(provider.rawValue.uppercased())
+                                            .font(.system(size: 9, weight: .heavy)).tracking(1.1)
+                                            .foregroundStyle(.white.opacity(0.56))
+                                    }
+                                    Text(radarFrameAgeText(for: selectedFrame))
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.82))
+                                }
+                                Spacer()
+                                Text(selectedFrame.time.formatted(date: .omitted, time: .shortened))
+                                    .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                Button { isPlaying.toggle() } label: {
+                                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(Color(red: 0.06, green: 0.09, blue: 0.13))
+                                        .frame(width: 36, height: 36)
+                                        .background(Color(red: 0.98, green: 0.62, blue: 0.43), in: Circle())
+                                }
+                                Button { selectedIndex = min(frames.count - 1, selectedIndex + 1) } label: {
+                                    Image(systemName: "forward.end.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .frame(width: 30, height: 34)
+                                }
+                            }
+                            Slider(value: $scrubberIndex, in: 0...Double(max(0, frames.count - 1)), onEditingChanged: { editing in
+                                if editing { isPlaying = false }
+                                else { selectedIndex = min(max(0, Int(scrubberIndex.rounded())), frames.count - 1) }
+                            })
+                            .tint(Color(red: 0.98, green: 0.62, blue: 0.43))
+                            .disabled(frames.count < 2)
                         }
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack {
-                                let previewIndex = min(max(0, Int(scrubberIndex.rounded())), frames.count - 1)
-                                let previewFrame = frames.indices.contains(previewIndex) ? frames[previewIndex] : selectedFrame
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(provider == .libreWXR ? "LIBREWXR" : provider == .rainViewer ? "RAINVIEWER" : "SMHI")
-                                        .font(.system(size: 10, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
-                                    HStack(spacing: 5) {
-                                        Circle().fill(radarFrameFreshnessColor(for: previewFrame)).frame(width: 6, height: 6)
-                                        Text(radarFrameAgeText(for: previewFrame))
-                                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .padding(.horizontal, 12).padding(.vertical, 11)
+                        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    }
+
+                    if showWind {
+                        VStack(spacing: 11) {
+                            HStack(spacing: 8) {
+                                ForEach(WindLayer.allCases, id: \.self) { layer in
+                                    Button {
+                                        withAnimation(.easeInOut(duration: 0.2)) { windLayer = layer }
+                                        if windSamples.isEmpty { Task { await refreshWindField() } }
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: layer == .gust ? "wind" : "wind")
+                                                .font(.system(size: 12, weight: .semibold))
+                                            Text(layer.rawValue)
+                                                .font(.system(size: 13, weight: .semibold))
+                                        }
+                                        .frame(maxWidth: .infinity).frame(height: 40)
+                                        .foregroundStyle(windLayer == layer ? Color.white : .white.opacity(0.62))
+                                        .background(windLayer == layer ? Color(red: 0.98, green: 0.62, blue: 0.43).opacity(0.16) : .white.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(windLayer == layer ? Color(red: 0.98, green: 0.62, blue: 0.43).opacity(0.5) : .white.opacity(0.06), lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            HStack(spacing: 7) {
+                                Image(systemName: "wind").foregroundStyle(Color(red: 0.98, green: 0.62, blue: 0.43))
+                                Text(windStatus)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.72))
+                                    .lineLimit(2)
+                                Spacer(minLength: 4)
+                            }
+                            if let sample = windSamples.first(where: { $0.id == 60 }) {
+                                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                    Text(String(format: "%.1f", windLayer == .gust ? sample.gust : sample.speed))
+                                        .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                                        .foregroundStyle(.white)
+                                    Text("m/s")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.55))
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text("VID KARTANS MITTPUNKT")
+                                            .font(.system(size: 8, weight: .bold)).tracking(1)
+                                            .foregroundStyle(.white.opacity(0.42))
+                                        Text("\(Int(sample.direction.rounded()))° • \(windLayer == .gust ? "Byvind" : "Vind")")
+                                            .font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(.white.opacity(0.78))
                                     }
                                 }
-                                Spacer()
-                                Text(previewFrame.time.formatted(date: .omitted, time: .shortened))
-                                    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
                             }
-                            Slider(value: $scrubberIndex,
-                                   in: 0...Double(max(0, frames.count - 1)),
-                                   onEditingChanged: { editing in
-                                       if editing {
-                                           isPlaying = false
-                                       } else {
-                                           selectedIndex = min(max(0, Int(scrubberIndex.rounded())), frames.count - 1)
-                                       }
-                                   })
-                            .tint(Color(red: 0.98, green: 0.58, blue: 0.40))
-                            .disabled(frames.count < 2)
+                            HStack(spacing: 0) {
+                                ForEach([("0–4", Color.cyan), ("4–8", Color.green), ("8–12", Color.yellow), ("12–17", Color.orange), ("17+", Color.red)], id: \.0) { item in
+                                    HStack(spacing: 4) {
+                                        Circle().fill(item.1).frame(width: 6, height: 6)
+                                        Text(item.0).font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                            .foregroundStyle(.white.opacity(0.62))
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
                         }
-                        Button { isPlaying.toggle() } label: {
-                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 13, weight: .bold))
-                                .frame(width: 34, height: 34)
-                                .background(Color(red: 0.98, green: 0.66, blue: 0.47), in: Circle())
-                                .foregroundStyle(Color(red: 0.07, green: 0.10, blue: 0.14))
+                        .padding(13)
+                        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    } else if showTemperature {
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text("LUFTTEMPERATUR • OPEN-METEO")
+                                .font(.system(size: 9, weight: .bold)).tracking(1.1)
+                                .foregroundStyle(.white.opacity(0.48))
+                            if let center = windSamples.first(where: { $0.id == 40 }) {
+                                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                    Text(String(format: "%.1f°", center.temperature))
+                                        .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                                        .foregroundStyle(.white)
+                                    Text("vid kartans mittpunkt")
+                                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.56))
+                                }
+                            }
+                            Text(windStatus).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.68))
                         }
-                        Button { selectedIndex = min(frames.count - 1, selectedIndex + 1) } label: {
-                            Image(systemName: "forward.end.fill").font(.system(size: 12, weight: .bold))
-                                .frame(width: 28, height: 34)
+                        .padding(13)
+                        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    } else if showClouds || showPrecipitationTypes {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(showClouds ? "MOLNTÄCKE ÖVER KARTOMRÅDET" : "NEDERBÖRDSTYP ÖVER KARTAN")
+                                .font(.system(size: 10, weight: .bold)).tracking(1)
+                                .foregroundStyle(.white.opacity(0.56))
+                            Text(showClouds ? windStatus : precipitationDiagnostics)
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.72))
                         }
-                    }
-                    .foregroundStyle(Color(red: 0.98, green: 0.66, blue: 0.47))
-                    .padding(.horizontal, 11).padding(.vertical, 6)
-                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
-                    .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 3)
+                        .padding(13)
+                        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                     } else {
-                        EmptyView()
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                                    .foregroundStyle(Color(red: 0.98, green: 0.62, blue: 0.43))
+                                Text("RADARÖVERSIKT")
+                                    .font(.system(size: 9, weight: .bold)).tracking(1.1)
+                                    .foregroundStyle(.white.opacity(0.52))
+                            }
+                            Text("Observerad nederbörd från \(provider.rawValue).")
+                                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.86))
+                            if let radarSourceStatus {
+                                Text(radarSourceStatus)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.55))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(13)
+                        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                     }
                 }
-
-                    Group {
-                    if showWind {
-                        HStack(spacing: 10) {
-                            ForEach(WindLayer.allCases, id: \.self) { layer in
-                                Button {
-                                    windLayer = layer
-                                    if windSamples.isEmpty { Task { await refreshWindField() } }
-                                } label: {
-                                    Text(layer.rawValue)
-                                        .font(.system(size: 13, weight: .bold))
-                                        .frame(maxWidth: .infinity).frame(height: 38)
-                                        .foregroundStyle(windLayer == layer ? Color.white : .white.opacity(0.72))
-                                        .background(windLayer == layer ? Color(red: 0.10, green: 0.47, blue: 0.62) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(windLayer == layer ? Color.cyan.opacity(0.9) : Color.white.opacity(0.14), lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            Spacer(minLength: 0)
-                            Text(windUpdated?.formatted(date: .omitted, time: .shortened) ?? "—")
-                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(.white.opacity(0.55))
-                        }
-                    } else {
-                        EmptyView()
-                    }
-                    }
-                    
-
-                    if showTemperature {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("TEMPERATUR ÖVER KARTOMRÅDET")
-                                .font(.system(size: 12, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
-                            Text("Open-Meteo • aktuell lufttemperatur på 2 meters höjd")
-                                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
-                            HStack {
-                                Text(windStatus)
-                                Spacer()
-                                Text(windUpdated?.formatted(date: .omitted, time: .shortened) ?? "—")
-                                    .monospacedDigit()
-                            }
-                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                            if let center = windSamples.first(where: { $0.id == 40 }) {
-                                Text("Temperatur vid kartans mittpunkt: \(String(format: "%.1f", center.temperature)) °C")
-                                    .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                            }
-                            let projectedTemperaturePoints = Dictionary(uniqueKeysWithValues: windScreenPoints.map { ($0.id, $0) })
-                            let temperatureValues = windSamples.compactMap { sample -> Double? in
-                                guard let point = projectedTemperaturePoints[sample.id],
-                                      sample.temperature.isFinite,
-                                      point.x.isFinite, point.y.isFinite,
-                                      point.x >= -0.20, point.x <= 1.20,
-                                      point.y >= -0.20, point.y <= 1.20 else { return nil }
-                                return sample.temperature
-                            }
-                            let minimumTemperature = temperatureValues.min() ?? 0
-                            let maximumTemperature = temperatureValues.max() ?? 0
-                            VStack(alignment: .leading, spacing: 5) {
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 0.10, green: 0.28, blue: 0.86),
-                                        Color(red: 0.08, green: 0.68, blue: 0.98),
-                                        Color(red: 0.12, green: 0.82, blue: 0.72),
-                                        Color(red: 0.38, green: 0.82, blue: 0.30),
-                                        Color(red: 0.96, green: 0.82, blue: 0.20),
-                                        Color(red: 0.98, green: 0.48, blue: 0.18),
-                                        Color(red: 0.86, green: 0.18, blue: 0.20)
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                                .frame(height: 8)
-                                .clipShape(Capsule())
-                                HStack {
-                                    Text(String(format: "%.1f °C", minimumTemperature))
-                                    Spacer()
-                                    Text("Temperaturskala • lokalt intervall")
-                                    Spacer()
-                                    Text(String(format: "%.1f °C", maximumTemperature))
-                                }
-                                .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(.white.opacity(0.72))
-                            }
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        
-                    }
-                    if showWind {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(windStatus).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                            if let sample = windSamples.first(where: { $0.id == 60 }) {
-                                Text("\(windLayer == .gust ? "Byvind" : "Vind") vid kartans mittpunkt: \(String(format: "%.1f", windLayer == .gust ? sample.gust : sample.speed)) m/s • \(Int(sample.direction.rounded()))°")
-                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.82))
-                            }
-                            HStack(spacing: 10) {
-                                ForEach([("0–4", Color.cyan), ("4–8", Color.green), ("8–12", Color.yellow), ("12–17", Color.orange), ("17+", Color.red)], id: \.0) { item in
-                                    HStack(spacing: 4) { Circle().fill(item.1).frame(width: 7, height: 7); Text(item.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.75)) }
-                                }
-                            }
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        
-                    }
-                    if showClouds {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("MOLNTÄCKE ÖVER KARTOMRÅDET")
-                                .font(.system(size: 12, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
-                            Text("Open-Meteo-modell • geografiskt placerade mätpunkter, inte satellitbilder.")
-                                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
-                            HStack {
-                                Text(windStatus)
-                                Spacer()
-                                Text(windUpdated?.formatted(date: .omitted, time: .shortened) ?? "—")
-                                    .monospacedDigit()
-                            }
-                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-                            if let center = windSamples.first(where: { $0.id == 60 }) {
-                                Text("Molnighet vid kartans mittpunkt: \(Int(center.cloudCover.rounded())) %")
-                                    .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                            }
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        
-                    }
-                    if showPrecipitationTypes {
-                        let rainCount = windSamples.filter { $0.precipitationType == 1 && $0.precipitation >= 0.05 }.count
-                        let snowCount = windSamples.filter { $0.precipitationType == 2 && $0.precipitation >= 0.05 }.count
-                        let mixedCount = windSamples.filter { $0.precipitationType == 3 && $0.precipitation >= 0.05 }.count
-                        VStack(alignment: .leading, spacing: 9) {
-                            Text("NEDERBÖRDSTYP ÖVER KARTAN")
-                                .font(.system(size: 12, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
-                            Text("Prognosmodell från Open-Meteo – inte en klassificering av radarbildens pixlar.")
-                                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68))
-                            Text("Vill du se uppmätt nederbörd? Slå på regnlagret för radardata.")
-                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(red: 0.98, green: 0.68, blue: 0.49))
-                            Text(precipitationDiagnostics)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.82))
-                            HStack(spacing: 12) {
-                                legendItem("Regn", color: Color(red: 0.18, green: 0.58, blue: 0.96), count: rainCount)
-                                legendItem("Snö", color: Color(red: 0.82, green: 0.92, blue: 1.0), count: snowCount)
-                                legendItem("Blandat", color: Color(red: 0.68, green: 0.42, blue: 0.88), count: mixedCount)
-                            }
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        
-                    } else if showRadar {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("NEDERBÖRDSRADAR")
-                                .font(.system(size: 12, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
-                            Text("Observerad nederbörd från \(provider.rawValue).")
-                                .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.78))
-                            HStack {
-                                Label("Senaste bild", systemImage: "dot.radiowaves.left.and.right")
-                                Spacer()
-                                Text(selectedFrame?.time.formatted(date: .omitted, time: .shortened) ?? "—")
-                                    .monospacedDigit()
-                            }
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.72))
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
-                        
-                    }
+                .padding(14)
+                .background(
+                    LinearGradient(colors: [
+                        Color(red: 0.105, green: 0.14, blue: 0.19),
+                        Color(red: 0.075, green: 0.105, blue: 0.15)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 23, style: .continuous)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(.white.opacity(0.075), lineWidth: 1))
+                .padding(.horizontal, 12)
+                .padding(.top, 14)
+                .animation(.easeInOut(duration: 0.22), value: showWind)
+                .animation(.easeInOut(duration: 0.22), value: showTemperature)
+                .animation(.easeInOut(duration: 0.22), value: showRadar)
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
