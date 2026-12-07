@@ -111,6 +111,39 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         ))
     }
 
+    func testForecastFreshnessAcceptsSnapshotSavedAtCurrentInstant() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(WeatherWatchRules.isForecastFresh(savedAt: now, now: now))
+    }
+
+    func testForecastFreshnessHonorsCallerSuppliedMaximumAge() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(WeatherWatchRules.isForecastFresh(
+            savedAt: now.addingTimeInterval(-15 * 60),
+            now: now,
+            maximumAge: 15 * 60
+        ))
+        XCTAssertFalse(WeatherWatchRules.isForecastFresh(
+            savedAt: now.addingTimeInterval(-15 * 60 - 1),
+            now: now,
+            maximumAge: 15 * 60
+        ))
+    }
+
+    func testForecastFreshnessAllowsZeroAgeWindowOnlyAtExactInstant() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(WeatherWatchRules.isForecastFresh(
+            savedAt: now,
+            now: now,
+            maximumAge: 0
+        ))
+        XCTAssertFalse(WeatherWatchRules.isForecastFresh(
+            savedAt: now.addingTimeInterval(-0.001),
+            now: now,
+            maximumAge: 0
+        ))
+    }
+
     func testForecastFreshnessRejectsFutureSnapshotAndNegativeMaximumAge() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertFalse(WeatherWatchRules.isForecastFresh(
