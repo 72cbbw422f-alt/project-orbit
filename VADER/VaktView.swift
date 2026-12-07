@@ -260,7 +260,7 @@ struct VaktDashboard: View {
 
 private struct WatchDetailSheet: View {
     let watch: WatchItem
-    let coordinate: CLLocationCoordinate2D
+    let coordinate: CLLocationCoordinate2D?
     let hours: [HourForecast]
     let refreshSMHIWarnings: () -> Void
     @Environment(\.dismiss) private var dismiss
