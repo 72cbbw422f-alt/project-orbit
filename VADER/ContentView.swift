@@ -67,9 +67,9 @@ struct ContentView: View {
                         WeatherLoadingHome(status: weatherModel.status)
                     }
                 case .radar: RadarMapView(coordinate: weatherModel.currentCoordinate, place: weatherModel.snapshot?.place ?? "Hudiksvall")
-                case .watch: if let snapshot = weatherModel.snapshot { VaktDashboard(weather: snapshot, coordinate: weatherModel.currentCoordinate, days: weatherModel.days, hours: weatherModel.hours, refreshSMHIWarnings: { weatherModel.refreshSMHIWarnings() }) } else { RPlaceholder(title: "Vädervakter", subtitle: "Inväntar riktiga väderdata", icon: "bell.badge") }
+                case .watch: if let snapshot = weatherModel.snapshot { VaktDashboard(weather: snapshot, coordinate: weatherModel.currentCoordinate, days: weatherModel.days, hours: weatherModel.hours, refreshSMHIWarnings: { weatherModel.refreshSMHIWarnings(force: true) }) } else { RPlaceholder(title: "Vädervakter", subtitle: "Inväntar riktiga väderdata", icon: "bell.badge") }
                 case .places: SavedPlacesView(model: weatherModel, onAddPlace: { showingPlaceSearch = true }, onSelectPlace: { selectedTab = .weather })
-                case .more: NotificationSettingsView(refreshSMHIWarnings: { weatherModel.refreshSMHIWarnings() })
+                case .more: NotificationSettingsView(refreshSMHIWarnings: { weatherModel.refreshSMHIWarnings(force: true) })
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
