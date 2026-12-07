@@ -393,6 +393,47 @@ private enum WindLayer: String, CaseIterable {
     case gust = "Byvind"
 }
 
+private struct RadarLayerButton: View {
+    let title: String
+    let symbol: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    private let accent = Color(red: 0.98, green: 0.62, blue: 0.43)
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                Text(title)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(isSelected ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white.opacity(0.86))
+            .frame(maxWidth: .infinity)
+            .frame(height: 66)
+            .background {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(isSelected
+                        ? LinearGradient(colors: [accent, Color(red: 0.96, green: 0.48, blue: 0.31)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        : LinearGradient(colors: [Color(red: 0.15, green: 0.22, blue: 0.31), Color(red: 0.11, green: 0.17, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(isSelected ? .white.opacity(0.55) : .white.opacity(0.13), lineWidth: 1)
+            }
+            .shadow(color: isSelected ? accent.opacity(0.20) : .clear, radius: 9, y: 3)
+            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 private struct WindFieldOverlay: View {
     private typealias WindVector = (u: Double, v: Double, speed: Double)
 
@@ -770,7 +811,7 @@ struct RadarMapView: View {
     @State private var lastUpdated: Date?
     @State private var isPlaying = false
     @State private var radarFrameReady = true
-    @State private var showRadar = false
+    @State private var showRadar = true
     @State private var precipitationType = "Hämtar nederbördstyp…"
     @State private var typeDetail = "Modellbedömning vid vald plats"
     @State private var radarAtPlace = "Kontrollerar radar över vald plats…"
@@ -784,7 +825,7 @@ struct RadarMapView: View {
     @State private var windSamples: [WindSample] = []
     @State private var windLayer: WindLayer = .speed
     @State private var showWind = false
-    @State private var showTemperature = true
+    @State private var showTemperature = false
     @State private var showClouds = false
     @State private var showPrecipitationTypes = false
     @State private var recenterUserLocation = false
@@ -945,9 +986,15 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                         show: showWind,
                         gustMode: windLayer == .gust
                     )
+                    .opacity(showWind ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.38), value: showWind)
+                    .allowsHitTesting(false)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     TemperatureFieldOverlay(samples: windSamples, projectedPoints: windScreenPoints, show: showTemperature)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .opacity(showTemperature ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.38), value: showTemperature)
+                        .allowsHitTesting(false)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     HStack(spacing: 7) {
                         Circle().fill(Color(red: 0.35, green: 0.88, blue: 0.83)).frame(width: 7, height: 7)
 Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \(provider.rawValue.uppercased())"))))
@@ -1055,69 +1102,47 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 3)
                 }
 
-                VStack(spacing: 13) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
-
-                        Button {
-                            showWind = true
-                            showTemperature = false
-                            showClouds = false
-                            showPrecipitationTypes = false
-                            showRadar = false
-                            if windSamples.isEmpty { Task { await refreshWindField() } }
-                        } label: {
-                            Label("Vind", systemImage: "wind")
-                                .font(.system(size: 15, weight: .bold))
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .foregroundStyle(showWind ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
-                                .background(showWind ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
-                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(showWind ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            showWind = false
-                            showTemperature = false
-                            showClouds = false
-                            showPrecipitationTypes = false
-                            showRadar = true
-                            isPlaying = false
+                VStack(spacing: 12) {
+                    HStack(spacing: 9) {
+                        RadarLayerButton(title: "Regn", symbol: "cloud.rain.fill", isSelected: showRadar) {
+                            withAnimation(.easeInOut(duration: 0.32)) {
+                                showWind = false
+                                showTemperature = false
+                                showClouds = false
+                                showPrecipitationTypes = false
+                                showRadar = true
+                                isPlaying = false
+                            }
                             if frames.isEmpty { Task { await refreshRadar() } }
                             else { selectedIndex = latestObservedFrameIndex }
-                        } label: {
-                            Label("Regn", systemImage: "cloud.rain.fill")
-                                .font(.system(size: 15, weight: .bold))
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .foregroundStyle(showRadar ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
-                                .background(showRadar ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
-                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(showRadar ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
-
-                    }
-                        Button {
-                            showWind = false
-                            showTemperature = true
-                            showClouds = false
-                            showPrecipitationTypes = false
-                            showRadar = false
-                            // Reuse the last valid model field when returning from
-                            // rain or wind. Camera changes already trigger a debounced
-                            // refresh; fetching again on every layer switch adds latency
-                            // and can replace a working overlay with a transient URL error.
+                        RadarLayerButton(title: "Vind", symbol: "wind", isSelected: showWind) {
+                            withAnimation(.easeInOut(duration: 0.32)) {
+                                showWind = true
+                                showTemperature = false
+                                showClouds = false
+                                showPrecipitationTypes = false
+                                showRadar = false
+                            }
+                            if windSamples.isEmpty { Task { await refreshWindField() } }
+                        }
+                        RadarLayerButton(title: "Temperatur", symbol: "thermometer.medium", isSelected: showTemperature) {
+                            withAnimation(.easeInOut(duration: 0.32)) {
+                                showWind = false
+                                showTemperature = true
+                                showClouds = false
+                                showPrecipitationTypes = false
+                                showRadar = false
+                            }
                             if windSamples.isEmpty {
                                 windRefreshTask?.cancel()
                                 Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
                             }
-                        } label: {
-                            Label("Temperatur", systemImage: "thermometer.medium")
-                                .font(.system(size: 15, weight: .bold))
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .foregroundStyle(showTemperature ? Color(red: 0.10, green: 0.13, blue: 0.17) : .white)
-                                .background(showTemperature ? Color(red: 0.98, green: 0.62, blue: 0.43) : Color(red: 0.15, green: 0.22, blue: 0.31), in: RoundedRectangle(cornerRadius: 13))
-                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(showTemperature ? Color.white.opacity(0.55) : Color.white.opacity(0.18), lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                    }
+                    .padding(5)
+                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
 
                     if showWind {
                         HStack(spacing: 10) {
