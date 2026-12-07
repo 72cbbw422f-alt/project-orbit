@@ -36,7 +36,7 @@ struct VaktDashboard: View {
     @AppStorage("Regnvakt.notifications.smhi") private var smhiNotificationsEnabled = true
     @AppStorage("Regnvakt.notifications.enabled") private var notificationsEnabled = true
     let weather: WeatherSnapshot
-    let coordinate: CLLocationCoordinate2D
+    let coordinate: CLLocationCoordinate2D?
     let days: [DayForecast]
     let hours: [HourForecast]
     let refreshSMHIWarnings: () -> Void
@@ -588,6 +588,11 @@ private struct WatchDetailSheet: View {
 
     @MainActor private func loadSMHIWarnings() async {
         guard watch.id == "official" else { return }
+        guard let coordinate else {
+            smhiWarnings = []
+            smhiWarningsError = "Väntar på en giltig position för att hämta lokala SMHI-varningar."
+            return
+        }
         smhiWarningsLoading = true
         smhiWarningsError = nil
         do {
