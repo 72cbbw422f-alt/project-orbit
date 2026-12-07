@@ -33,6 +33,8 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let monitoredPlacesKey = "Regnvakt.monitoredPlaces.v1"
     private let cachedForecastKey = "Regnvakt.cachedForecast.v1"
     private static let monitoringGenerationKey = "Regnvakt.monitoringRequestTokens.v1"
+    private static let smhiAutomaticRefreshKey = "Regnvakt.smhi.lastAutomaticCheckAt.v1"
+    private static let smhiAutomaticRefreshMinimumInterval: TimeInterval = 45
 
     private struct CachedForecast: Codable {
         let snapshot: WeatherSnapshot
@@ -370,7 +372,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         if enabled {
             monitoredPlaceIDs.insert(place.id)
             persistMonitoredPlaces()
-            refreshSMHIWarnings()
+            refreshSMHIWarnings(force: true)
             Task {
                 do {
                     let forecast = try await OpenMeteoService.fetch(latitude: place.latitude, longitude: place.longitude)
@@ -399,7 +401,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             monitoredPlaceIDs.remove(place.id)
             persistMonitoredPlaces()
             WeatherNotificationScheduler.removeNotifications(latitude: place.latitude, longitude: place.longitude)
-            refreshSMHIWarnings()
+            refreshSMHIWarnings(force: true)
         }
     }
 
@@ -496,7 +498,17 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
     }
 
-    func refreshSMHIWarnings() {
+    func refreshSMHIWarnings(force: Bool = false) {
+        let defaults = UserDefaults.standard
+        let now = Date()
+        // Scene activation and initial location loading can arrive together.
+        // Throttle automatic checks only; explicit user actions bypass the cooldown.
+        if !force,
+           let lastAutomaticCheck = defaults.object(forKey: Self.smhiAutomaticRefreshKey) as? Date,
+           now.timeIntervalSince(lastAutomaticCheck) < Self.smhiAutomaticRefreshMinimumInterval {
+            return
+        }
+
         // Check the currently selected place plus every explicitly monitored
         // saved place. This keeps SMHI coverage nationwide rather than tying
         // alerts only to the phone's current GPS position.
@@ -522,6 +534,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             SMHIWarningService.clearPendingNotifications()
             return
         }
+        defaults.set(now, forKey: Self.smhiAutomaticRefreshKey)
         let checkGeneration = SMHIWarningService.beginCheck()
         Task {
             await SMHIWarningService.checkAndNotify(at: coordinates, generation: checkGeneration)
