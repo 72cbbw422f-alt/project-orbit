@@ -246,13 +246,23 @@ struct VaktDashboard: View {
                 .minimumScaleFactor(0.75)
             }
             Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(WatchPalette.muted.opacity(0.65))
+                .padding(.leading, 2)
         }
-        .padding(10)
+        .padding(11)
         .background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 19))
-        .overlay(RoundedRectangle(cornerRadius: 19).stroke(WatchPalette.line, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 19).stroke(watch.riskDetected ? riskTint.opacity(0.42) : WatchPalette.line, lineWidth: 1))
         .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
         .contentShape(RoundedRectangle(cornerRadius: 19))
-        .onTapGesture { selectedWatch = watch }
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.22)) {
+                selectedWatch = watch
+            }
+        }
+        .animation(.easeInOut(duration: 0.28), value: watch.riskDetected)
+        .animation(.easeInOut(duration: 0.28), value: watch.isEnabled)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
