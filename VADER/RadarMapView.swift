@@ -403,27 +403,27 @@ private struct RadarLayerButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 7) {
+            VStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
                 Text(title)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.78)
             }
-            .foregroundStyle(isSelected ? accent : .white.opacity(0.72))
+            .foregroundStyle(isSelected ? accent : .white.opacity(0.62))
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: 66)
             .background {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(isSelected ? accent.opacity(0.15) : Color.white.opacity(0.035))
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(isSelected ? accent.opacity(0.12) : Color.white.opacity(0.025))
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .stroke(isSelected ? accent.opacity(0.42) : .white.opacity(0.055), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(isSelected ? accent.opacity(0.46) : .white.opacity(0.045), lineWidth: 1)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
