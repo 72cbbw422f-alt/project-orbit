@@ -1234,6 +1234,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
+                        .frame(height: 148, alignment: .top)
                     }
                     if showWind {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1250,6 +1251,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
+                        .frame(height: 148, alignment: .top)
                     }
                     if showClouds {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1271,6 +1273,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
+                        .frame(height: 148, alignment: .top)
                     }
                     if showPrecipitationTypes {
                         let rainCount = windSamples.filter { $0.precipitationType == 1 && $0.precipitation >= 0.05 }.count
@@ -1294,6 +1297,24 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
+                        .frame(height: 148, alignment: .top)
+                    } else if showRadar {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("NEDERBÖRDSRADAR")
+                                .font(.system(size: 12, weight: .heavy)).tracking(0.8).foregroundStyle(Color.cyan)
+                            Text("Observerad nederbörd från \(provider.rawValue).")
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+                            HStack {
+                                Label("Senaste bild", systemImage: "dot.radiowaves.left.and.right")
+                                Spacer()
+                                Text(selectedFrame?.time.formatted(date: .omitted, time: .shortened) ?? "—")
+                                    .monospacedDigit()
+                            }
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.72))
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(red: 0.12, green: 0.16, blue: 0.21), in: RoundedRectangle(cornerRadius: 15))
+                        .frame(height: 148, alignment: .top)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
