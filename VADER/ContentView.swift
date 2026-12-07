@@ -365,13 +365,29 @@ private struct ReferenceWeatherHome: View {
                     Button(action: showPlaceSearch) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(RTheme.cyan)
-                    }.buttonStyle(.plain)
-                    Button(action: refresh) {
-                        Image(systemName: "arrow.clockwise.circle.fill")
-                            .font(.system(size: 19, weight: .semibold)).foregroundStyle(RTheme.cyan)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Uppdatera väder och varningar")
+                    .accessibilityLabel("Sök ort")
+                    let refreshInProgress = status.localizedCaseInsensitiveContains("hämtar") ||
+                        status.localizedCaseInsensitiveContains("uppdaterar")
+                    Button(action: refresh) {
+                        Group {
+                            if refreshInProgress {
+                                ProgressView()
+                                    .tint(RTheme.cyan)
+                                    .scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "arrow.clockwise.circle.fill")
+                                    .font(.system(size: 19, weight: .semibold))
+                                    .foregroundStyle(RTheme.cyan)
+                            }
+                        }
+                        .frame(width: 24, height: 24)
+                        .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(refreshInProgress)
+                    .accessibilityLabel(refreshInProgress ? "Uppdaterar väder" : "Uppdatera väder och varningar")
                 }
             }
         }
