@@ -1031,7 +1031,8 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 .frame(maxWidth: .infinity)
                 .frame(height: 340)
 
-                if let radarSourceStatus, !showWind {
+                Group {
+                    if let radarSourceStatus, !showWind {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "info.circle.fill")
                             .foregroundStyle(Color(red: 0.98, green: 0.68, blue: 0.40))
@@ -1046,7 +1047,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                     .padding(.horizontal, 12)
                     .padding(.top, 5)
+                    } else {
+                        Color.clear
+                    }
                 }
+                .frame(height: 38, alignment: .center)
 
                 Group {
                     if showRadar, let selectedFrame {
