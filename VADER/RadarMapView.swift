@@ -1004,7 +1004,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 }
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 3), spacing: 7) {
+            HStack(spacing: 7) {
                 RadarLayerButton(title: "Regn", symbol: "cloud.rain.fill", isSelected: showRadar) {
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                         showWind = false; showTemperature = false; showClouds = false
@@ -1029,20 +1029,6 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         windRefreshTask?.cancel()
                         Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
                     }
-                }
-                RadarLayerButton(title: "Moln", symbol: "cloud.fill", isSelected: showClouds) {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
-                        showWind = false; showTemperature = false; showClouds = true
-                        showPrecipitationTypes = false; showRadar = false; isPlaying = false
-                    }
-                    if windSamples.isEmpty { Task { await refreshWindField() } }
-                }
-                RadarLayerButton(title: "Nederbörd", symbol: "cloud.snow.fill", isSelected: showPrecipitationTypes) {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
-                        showWind = false; showTemperature = false; showClouds = false
-                        showPrecipitationTypes = true; showRadar = false; isPlaying = false
-                    }
-                    if windSamples.isEmpty { Task { await refreshWindField() } }
                 }
             }
 
