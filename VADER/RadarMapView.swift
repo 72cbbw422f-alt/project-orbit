@@ -1111,7 +1111,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                             .lineLimit(2)
                         Spacer(minLength: 4)
                     }
-                    if let sample = windSamples.first(where: { $0.id == 60 }) {
+                    if let sample = windSamples.first(where: { $0.id == 40 }) {
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Text(String(format: "%.1f", windLayer == .gust ? sample.gust : sample.speed))
                                 .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
