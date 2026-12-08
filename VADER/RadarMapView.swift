@@ -1027,6 +1027,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                 .frame(maxWidth: .infinity)
                 .frame(height: 340)
 
+                VStack(spacing: 12) {
                 // One cohesive radar workspace: layer selection, layer-specific
                 // controls and live context share a single visual surface.
                 VStack(alignment: .leading, spacing: 14) {
