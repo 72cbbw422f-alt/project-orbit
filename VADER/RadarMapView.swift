@@ -1335,9 +1335,8 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             // radar, point classification and nowcast do not wait in a serial
             // network queue during first presentation.
             async let radarLoad: Void = refreshRadar()
-            async let typeLoad: Void = refreshPrecipitationType()
             async let nowcastLoad: Void = refreshNowcast()
-            _ = await (radarLoad, typeLoad, nowcastLoad)
+            _ = await (radarLoad, nowcastLoad)
             // Wind/cloud/type grid data is fetched on demand when its layer is
             // selected. Do not make a 25-point model request on radar startup.
         }
@@ -1375,7 +1374,6 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 if showWind || showTemperature || showClouds || showPrecipitationTypes {
                     await refreshWindField(center: mapCoordinate)
                 }
-                await refreshPrecipitationType()
                 await refreshNowcast()
                 await refreshRadarAtPlace()
             }
