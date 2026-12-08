@@ -1705,7 +1705,9 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
     ) async {
         let requestID = UUID()
         windRequestID = requestID
-        windStatus = "Hämtar vinddata över området…"
+        windStatus = windSamples.isEmpty
+            ? "Hämtar aktuella modellvärden…"
+            : "Uppdaterar • visar senast hämtade värden tills nya är klara…"
         let center = requestedCenter ?? windMapCenter ?? mapCoordinate
         let zoom = min(18, max(3, requestedZoom ?? windMapZoom))
         let mapSize = requestedSize ?? windMapSize
@@ -1859,6 +1861,9 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             }
 
             guard !Task.isCancelled, windRequestID == requestID else { return }
+            guard !results.isEmpty else {
+                throw URLError(.cannotParseResponse)
+            }
             // Keep the last valid projection while replacing values for the same
             // grid. Projection identity is coordinate-based; clearing screen points
             // here would leave the overlay blank when the next grid has identical
