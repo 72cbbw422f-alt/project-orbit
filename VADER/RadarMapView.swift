@@ -402,6 +402,104 @@ private struct RadarLayerButton: View {
     private let accent = Color(red: 0.98, green: 0.62, blue: 0.43)
 
 
+
+    private var radarMapSection: some View {
+        ZStack(alignment: .topLeading) {
+            RegnvaktMapView(
+                coordinate: mapCoordinate,
+                radarImage: showRadar ? selectedImage : nil,
+                radarTileURL: showRadar ? radarTileURL : nil,
+                recenterUserLocation: recenterUserLocation,
+                locationTitle: place,
+                cloudSamples: windSamples,
+                showClouds: showClouds,
+                showPrecipitationTypes: showPrecipitationTypes,
+                onWindProjectionChange: { points in windScreenPoints = points },
+                onRadarFrameReady: { radarFrameReady = true },
+                onRegionChange: { center, zoom, size in
+                    windMapCenter = center
+                    windMapZoom = zoom
+                    if size.width > 0 && size.height > 0 { windMapSize = size }
+                    // Invalidate any response for the previous camera position immediately.
+                    windRequestID = UUID()
+                    if showWind || showTemperature || showClouds || showPrecipitationTypes {
+                        // Keep the last successful field visible at its own coordinates
+                        // while the replacement request is debounced and fetched.
+                        // WindFieldOverlay uses windSamplesCenter, never the pending camera center.
+                        windStatus = windSamples.isEmpty
+                            ? "Kartområdet ändras – hämtar nya modellvärden…"
+                            : "Kartområdet ändras – visar senast hämtade data tills nya värden är klara…"
+                        // On the first presentation there is no previous field
+                        // to preserve. Start the model request immediately instead
+                        // of adding the pan debounce to the initial loading delay.
+                        // Once a field exists, keep debouncing camera movement.
+                        windRefreshTask?.cancel()
+                        if windSamples.isEmpty {
+                            windRefreshTask = Task { @MainActor in
+                                await refreshWindField(center: center, zoom: zoom, size: size)
+                            }
+                        } else {
+                            windRefreshTask = Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 700_000_000)
+                                guard !Task.isCancelled else { return }
+                                await refreshWindField(center: center, zoom: zoom, size: size)
+                            }
+                        }
+                    }
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            WindFieldOverlay(
+                samples: windSamples,
+                projectedPoints: windScreenPoints,
+                show: showWind,
+                gustMode: windLayer == .gust
+            )
+            .opacity(showWind ? 1 : 0)
+            .animation(.easeInOut(duration: 0.38), value: showWind)
+            .allowsHitTesting(false)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            TemperatureFieldOverlay(samples: windSamples, projectedPoints: windScreenPoints, show: showTemperature)
+                .opacity(showTemperature ? 1 : 0)
+                .animation(.easeInOut(duration: 0.38), value: showTemperature)
+                .allowsHitTesting(false)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            HStack(spacing: 7) {
+                Circle().fill(Color(red: 0.35, green: 0.88, blue: 0.83)).frame(width: 7, height: 7)
+Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \(provider.rawValue.uppercased())"))))
+                    .font(.system(size: 12, weight: .heavy))
+                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .libreWXR {
+                    Link("LibreWXR • CC BY 4.0", destination: URL(string: "https://librewxr.net")!)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                } else if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .rainViewer {
+                    Link("Weather data by RainViewer", destination: URL(string: "https://www.rainviewer.com")!)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                } else if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .smhi {
+                    Link("Radar data by SMHI", destination: URL(string: "https://www.smhi.se/data/nederbord-och-fuktighet/nederbord")!)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Text("© OpenStreetMap")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(.black.opacity(0.48), in: Capsule())
+            .padding(12)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 340)
+    }
     private var radarWorkspace: some View {
         // One cohesive radar workspace: layer selection, layer-specific
         // controls and live context share a single visual surface.
@@ -1159,102 +1257,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 .padding(.top, 12)
                 .padding(.bottom, 12)
 
-                ZStack(alignment: .topLeading) {
-                    RegnvaktMapView(
-                        coordinate: mapCoordinate,
-                        radarImage: showRadar ? selectedImage : nil,
-                        radarTileURL: showRadar ? radarTileURL : nil,
-                        recenterUserLocation: recenterUserLocation,
-                        locationTitle: place,
-                        cloudSamples: windSamples,
-                        showClouds: showClouds,
-                        showPrecipitationTypes: showPrecipitationTypes,
-                        onWindProjectionChange: { points in windScreenPoints = points },
-                        onRadarFrameReady: { radarFrameReady = true },
-                        onRegionChange: { center, zoom, size in
-                            windMapCenter = center
-                            windMapZoom = zoom
-                            if size.width > 0 && size.height > 0 { windMapSize = size }
-                            // Invalidate any response for the previous camera position immediately.
-                            windRequestID = UUID()
-                            if showWind || showTemperature || showClouds || showPrecipitationTypes {
-                                // Keep the last successful field visible at its own coordinates
-                                // while the replacement request is debounced and fetched.
-                                // WindFieldOverlay uses windSamplesCenter, never the pending camera center.
-                                windStatus = windSamples.isEmpty
-                                    ? "Kartområdet ändras – hämtar nya modellvärden…"
-                                    : "Kartområdet ändras – visar senast hämtade data tills nya värden är klara…"
-                                // On the first presentation there is no previous field
-                                // to preserve. Start the model request immediately instead
-                                // of adding the pan debounce to the initial loading delay.
-                                // Once a field exists, keep debouncing camera movement.
-                                windRefreshTask?.cancel()
-                                if windSamples.isEmpty {
-                                    windRefreshTask = Task { @MainActor in
-                                        await refreshWindField(center: center, zoom: zoom, size: size)
-                                    }
-                                } else {
-                                    windRefreshTask = Task { @MainActor in
-                                        try? await Task.sleep(nanoseconds: 700_000_000)
-                                        guard !Task.isCancelled else { return }
-                                        await refreshWindField(center: center, zoom: zoom, size: size)
-                                    }
-                                }
-                            }
-                        }
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    WindFieldOverlay(
-                        samples: windSamples,
-                        projectedPoints: windScreenPoints,
-                        show: showWind,
-                        gustMode: windLayer == .gust
-                    )
-                    .opacity(showWind ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.38), value: showWind)
-                    .allowsHitTesting(false)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    TemperatureFieldOverlay(samples: windSamples, projectedPoints: windScreenPoints, show: showTemperature)
-                        .opacity(showTemperature ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.38), value: showTemperature)
-                        .allowsHitTesting(false)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    HStack(spacing: 7) {
-                        Circle().fill(Color(red: 0.35, green: 0.88, blue: 0.83)).frame(width: 7, height: 7)
-Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-METEO" : (showPrecipitationTypes ? "NEDERBÖRDSTYP • OPEN-METEO" : (showClouds ? "MOLNTÄCKE • OPEN-METEO" : "RADAR • \(provider.rawValue.uppercased())"))))
-                            .font(.system(size: 12, weight: .heavy))
-                            .tracking(0.8)
-                            .foregroundStyle(.white)
-                        if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .libreWXR {
-                            Link("LibreWXR • CC BY 4.0", destination: URL(string: "https://librewxr.net")!)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .lineLimit(1)
-                        } else if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .rainViewer {
-                            Link("Weather data by RainViewer", destination: URL(string: "https://www.rainviewer.com")!)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .lineLimit(1)
-                        } else if showRadar && !showWind && !showClouds && !showPrecipitationTypes && provider == .smhi {
-                            Link("Radar data by SMHI", destination: URL(string: "https://www.smhi.se/data/nederbord-och-fuktighet/nederbord")!)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 6)
-                        Text("© OpenStreetMap")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(.black.opacity(0.48), in: Capsule())
-                    .padding(12)
-                }
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity)
-                .frame(height: 340)
-
+                radarMapSection
                 VStack(spacing: 12) {
                 radarWorkspace
 
