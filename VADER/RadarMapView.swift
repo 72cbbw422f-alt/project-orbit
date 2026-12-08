@@ -1694,7 +1694,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                     ? "Radarbaserad korttidsprognos. Staplarna visar nederbördsintensitet (mm/h)."
                     : "Ingen nederbörd väntas de närmaste prognostimmarna. Värdena visas i mm/h."
             case .temporarilyUnavailable:
-                nowcastStatus = "MET Norways radartäckning är tillfälligt ur funktion här."
+                nowcastStatus = "MET Norway levererar ingen radarbaserad närprognos just nu. Övriga radarlager fungerar fortfarande."
                 nowcastPoints = []
             case .noCoverage:
                 nowcastStatus = "Ingen radarbaserad närprognos för den här platsen."
