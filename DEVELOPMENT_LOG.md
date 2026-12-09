@@ -1366,3 +1366,26 @@
 - Kodcommit: 4ff299a5ea98eed10a9707c42918563cad32ba87
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – undvik att skapa dolda moln- och nederbördsöverlägg
+
+### Fynd
+- MapLibre-koordinatorn byggde fortfarande punktfeatures, GeoJSON-former, sources och lager för moln och nederbördstyp även när båda lagren var avstängda.
+- Det innebar onödigt arbete vid stilinläsning och uppdateringar, trots att lagren inte längre är valbara i radarvyn.
+
+### Ändring
+- När molnlagret är avstängt tas eventuell gammal source/layer bort och funktionen avslutas innan några punktfeatures skapas.
+- Samma princip gäller de tre äldre nederbördstypslagren (regn, snö och blandat): eventuella kvarvarande lager tas bort och ingen ny feature- eller source-generering görs när lagret är avstängt.
+- Om lagren senare aktiveras igen finns deras tidigare skapandeväg kvar, men den körs endast när respektive synlighetsflagga är sann.
+- Regnradarn, vindfältet, temperaturlagret och MET Norways närprognos påverkas inte av ändringen.
+
+### Verifiering
+- Statisk granskning av båda MapLibre-funktionerna bekräftar att avstängda lager returnerar före feature-/source-generering.
+- Ingen CI-körning eller IPA har startats; ändringen ingår i den samlade batchen före nästa testkandidat.
+- Fysisk iPhone-verifiering återstår.
+
+### Git
+- Kodcommit: d60cf018b4cf733c296f12c65dbc586b1ec70eec
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
