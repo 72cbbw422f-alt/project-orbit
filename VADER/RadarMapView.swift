@@ -691,13 +691,13 @@ private struct TemperatureFieldOverlay: View {
         }
     }
 
-    // Derived once when SwiftUI evaluates this view body, not inside Canvas'
-    // drawing closure. Canvas can then redraw without repeating 72×54×81
-    // inverse-distance calculations.
-    private var temperatureGrid: [Double] {
-        guard show else { return [] }
-        let valid = visibleTemperatureSamples
-        guard valid.count >= 9 else { return [] }
+    // Build the interpolation grid from the already-filtered visible samples.
+    // The same sample snapshot also drives the legend, avoiding a second
+    // projection dictionary and compactMap during each SwiftUI body evaluation.
+    private func makeTemperatureGrid(
+        from valid: [(point: CGPoint, value: Double)]
+    ) -> [Double] {
+        guard show, valid.count >= 9 else { return [] }
 
         var values = [Double](repeating: 0, count: columns * rows)
         for row in 0..<rows {
@@ -725,8 +725,9 @@ private struct TemperatureFieldOverlay: View {
     }
 
     var body: some View {
-        let grid = temperatureGrid
-        let values = visibleTemperatureSamples.map(\.value)
+        let visibleSamples = visibleTemperatureSamples
+        let grid = makeTemperatureGrid(from: visibleSamples)
+        let values = visibleSamples.map(\.value)
         let minimum = values.min() ?? -1.5
         let maximum = values.max() ?? 1.5
         Canvas { context, size in
