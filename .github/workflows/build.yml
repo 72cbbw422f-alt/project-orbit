@@ -31,11 +31,16 @@ jobs:
           xcode-select -p
 
       - name: Install XcodeGen
-        run: brew install xcodegen librsvg
-
-      - name: Render verified Regnvakt app icon
         run: |
-          rsvg-convert -w 1024 -h 1024 VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          curl -L --fail --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o /tmp/xcodegen.zip
+          ditto -x -k /tmp/xcodegen.zip /tmp/xcodegen
+          XCODEGEN_BIN="$(find /tmp/xcodegen -type f -name xcodegen -perm -111 | head -n 1)"
+          test -n "$XCODEGEN_BIN"
+          sudo install "$XCODEGEN_BIN" /usr/local/bin/xcodegen
+          xcodegen --version
+
+      - name: Verify bundled Regnvakt app icon
+        run: |
           sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 
       - name: Generate Xcode project
