@@ -1484,3 +1484,26 @@
 - Kodcommit: `3750825037e43c6f54fa6efc9b55306a361563f7`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – hoppa över vindinterpolering när vindlagret är dolt
+
+### Fynd
+- `WindFieldOverlay` ligger kvar i SwiftUI-hierarkin även när `showWind` är falskt; det är dess synlighet och träffhantering som styrs separat.
+- Den beräknade 64×48-interpoleringsgriden byggdes ändå från samtliga giltiga vindprover när overlayens body utvärderades, även om vindlagret inte visades.
+- Det gav onödigt CPU-arbete vid exempelvis visning av regnradar eller temperaturlager.
+
+### Ändring
+- `fieldGrid` returnerar nu en tom/nollställd grid direkt när `showWind` är falskt, före filtrering av prover och före interpoleringslooparna.
+- När vindlagret är aktivt används samma giltighetskontroll och interpolering som tidigare.
+- Förtydligade koden att griden är 64×48 och att den ska hållas utanför 8 Hz-partikelanimationens upprepade rendering.
+
+### Verifiering
+- Statisk kontroll bekräftar att `guard show` ligger före filtrering av vindprover och samtliga interpoleringsloopar.
+- Ingen CI, Swift-kompilering eller IPA har startats. Ändringen ingår i den samlade utvecklingsbatchen.
+- Prestanda på fysisk iPhone behöver verifieras i nästa testomgång.
+
+### Git
+- Kodcommit: `b08783207189ffd9954382d19be8876c29a7a822`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
