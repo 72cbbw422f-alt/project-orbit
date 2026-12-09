@@ -503,9 +503,12 @@ private struct WindFieldOverlay: View {
 
     var body: some View {
         let fieldGrid = self.fieldGrid
-        TimelineView(.animation(minimumInterval: 1.0 / 8.0, paused: !show || samples.count < 9)) { timeline in
+        let hasEnoughWindSamples = samples.lazy.filter(\.hasValidWind).prefix(9).count == 9
+        TimelineView(.animation(minimumInterval: 1.0 / 8.0, paused: !show || !hasEnoughWindSamples)) { timeline in
             Canvas { context, size in
-                guard show, samples.count >= 9 else { return }
+                // Temperature samples can remain valid when wind variables are
+                // missing. Do not animate zero-vector particles in that case.
+                guard show, hasEnoughWindSamples else { return }
 
                 func vector(at point: CGPoint) -> WindVector {
                     let gx = min(Double(nx - 1), max(0, Double(point.x / max(size.width, 1)) * Double(nx) - 0.5))
