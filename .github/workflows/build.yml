@@ -41,7 +41,7 @@ jobs:
 
       - name: Render original Regnvakt app icon
         run: |
-          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png resize 1024 1024
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
 
       - name: Verify rendered Regnvakt app icon
         run: |
