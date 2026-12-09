@@ -679,8 +679,14 @@ private enum OpenMeteoService {
             URLQueryItem(name: "wind_speed_unit", value: "ms")
         ]
         guard let url = components.url else { throw URLError(.badURL) }
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
         let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         guard let current = root["current"] as? [String: Any],
               let daily = root["daily"] as? [String: Any],
