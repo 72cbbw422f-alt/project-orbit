@@ -1415,3 +1415,27 @@
 - Kodcommit: 1f74224c8ae8cadcab3e5a504646ff00ee3056d6
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – samordna vinduppdatering vid byte av vald plats
+
+### Fynd
+- Radarvyn hade två oberoende vägar för att hämta vindfält när vald plats ändrades: `onChange(coordinateKey)` startade en direkt begäran samtidigt som MapLibre kunde rapportera den efterföljande kameraförflyttningen via `regionDidChangeAnimated`.
+- Den senare vägen avbröt och ersatte sin egen debouncade uppgift, men platsvägens separata `Task` låg utanför `windRefreshTask`. Det kunde därför ge parallella Open-Meteo-begäranden för samma plats och onödiga svar som sedan bara kastades bort av request-ID-skyddet.
+
+### Ändring
+- Platsbytet invaliderar nu pågående vindbegäran och avbryter eventuell väntande kamerauppdatering.
+- Den nya platsens vindfält schemaläggs genom samma `windRefreshTask` som pan/zoom använder, med 700 ms debouncing.
+- Om MapLibre rapporterar kameraförflyttningen under tiden ersätter dess callback den väntande uppgiften i stället för att skapa en andra oberoende begäran.
+- Vindfältets befintliga UUID-skydd, senaste lyckade data och centrumspecifika projektion behålls.
+- MET Norway-närprognos och radarplatsinspektion fortsätter att uppdateras vid platsbyte som tidigare.
+
+### Verifiering
+- Källkodskontroll bekräftar att vinduppdateringen vid `coordinateKey`-ändring nu använder `windRefreshTask` och kontrollerar avbruten Task före nätverksanropet.
+- Ingen CI, Swift-kompilering eller IPA har startats. Denna ändring ingår fortsatt i utvecklingsbatchen före nästa testkandidat.
+- Fysisk iPhone-verifiering av byte av ort medan vind-/temperaturlagret visas återstår.
+
+### Git
+- Kodcommit: `e5607b174dd9a889bae8295812087da492b8f8cd`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
