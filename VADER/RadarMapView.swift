@@ -1024,7 +1024,20 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         showWind = true; showTemperature = false; showClouds = false
                         showPrecipitationTypes = false; showRadar = false; isPlaying = false
                     }
-                    if windSamples.isEmpty { Task { await refreshWindField() } }
+                    if windSamples.isEmpty {
+                        // Keep first-load requests in the same cancellable slot as
+                        // camera and selected-place refreshes. Rapid layer changes
+                        // must not leave an untracked request running in parallel.
+                        windRequestID = UUID()
+                        windRefreshTask?.cancel()
+                        windRefreshTask = Task { @MainActor in
+                            await refreshWindField(
+                                center: windMapCenter ?? mapCoordinate,
+                                zoom: windMapZoom,
+                                size: windMapSize
+                            )
+                        }
+                    }
                 }
                 RadarLayerButton(title: "Temperatur", symbol: "thermometer.medium", isSelected: showTemperature) {
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
@@ -1032,8 +1045,17 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         showPrecipitationTypes = false; showRadar = false; isPlaying = false
                     }
                     if windSamples.isEmpty {
+                        // Share the cancellable request slot with the wind button
+                        // and map camera so only the newest layer request can publish.
+                        windRequestID = UUID()
                         windRefreshTask?.cancel()
-                        Task { await refreshWindField(center: windMapCenter ?? mapCoordinate) }
+                        windRefreshTask = Task { @MainActor in
+                            await refreshWindField(
+                                center: windMapCenter ?? mapCoordinate,
+                                zoom: windMapZoom,
+                                size: windMapSize
+                            )
+                        }
                     }
                 }
             }
