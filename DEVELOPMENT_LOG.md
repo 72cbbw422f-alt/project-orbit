@@ -1389,3 +1389,29 @@
 - Kodcommit: d60cf018b4cf733c296f12c65dbc586b1ec70eec
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – validera vindvärden separat från temperaturpunkter
+
+### Fynd
+- Vindfältets parser accepterade temperaturpunkter även när vindhastighet, riktning eller byvind saknades, men ersatte då saknade värden med noll.
+- Det kunde skapa falska vindstilla områden eller riktning 0° i vindinterpoleringen och mittpunktsvärdet.
+
+### Ändring
+- WindSample har nu en explicit hasValidWind-markering.
+- Vindhastighet måste vara ändlig och icke-negativ, riktning ändlig och inom 0–360°, och byvind ändlig och icke-negativ för att punkten ska användas i vindlagret.
+- Vindinterpoleringen använder endast punkter med kompletta, giltiga vindvärden. Saknade eller felaktiga fält blir inte längre falska nollvektorer.
+- Mittpunktskortet visar i stället att vinddata saknas om centrumprovet saknar giltiga vindvärden.
+- Giltiga temperaturprover behålls även om vinddata för samma koordinat saknas, så temperaturlagret tappar inte täckning i onödan.
+- Vindstatus visar nu antal giltiga vindpunkter i stället för enbart antal temperaturpunkter.
+
+### Verifiering
+- Statisk kontroll bekräftar en enda WindSample-konstruktion och att hasValidWind skickas med där.
+- Kontrollerat att fältinterpolering, mittpunktsvärde och vindstatus använder giltighetsmarkeringen.
+- Ingen CI-körning eller IPA har startats. Swift-kompilering och XCTest för denna samlade ändring återstår.
+- Fysisk iPhone-verifiering återstår.
+
+### Git
+- Kodcommit: 1f74224c8ae8cadcab3e5a504646ff00ee3056d6
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
