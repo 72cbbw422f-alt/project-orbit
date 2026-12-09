@@ -39,9 +39,28 @@ jobs:
           sudo install "$XCODEGEN_BIN" /usr/local/bin/xcodegen
           xcodegen --version
 
-      - name: Verify bundled Regnvakt app icon
+      - name: Render original Regnvakt app icon
+        run: |
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png resize 1024 1024
+
+      - name: Verify rendered Regnvakt app icon
         run: |
           sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+              raise SystemExit("App icon is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1024, 1024):
+              raise SystemExit(f"Unexpected app icon dimensions: {width}x{height}")
+          if len(data) < 20000:
+              raise SystemExit(f"Rendered app icon looks unexpectedly small: {len(data)} bytes")
+          print(f"Verified rendered 1024x1024 Regnvakt icon ({len(data)} bytes)")
+          PY
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -106,6 +125,14 @@ jobs:
             APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/VADER.app"
           fi
           test -d "$APP_PATH"
+          APP_EXECUTABLE="$APP_PATH/VADRA"
+          test -f "$APP_EXECUTABLE"
+          MAPLIBRE_FRAMEWORK="$APP_PATH/Frameworks/MapLibre.framework"
+          test -d "$MAPLIBRE_FRAMEWORK" || { echo "MapLibre.framework is missing from the app bundle"; exit 1; }
+          test -f "$MAPLIBRE_FRAMEWORK/MapLibre"
+          otool -L "$APP_EXECUTABLE" | grep -F "@rpath/MapLibre.framework/MapLibre"
+          otool -l "$APP_EXECUTABLE" | grep -F "@executable_path/Frameworks"
+          echo "Verified embedded MapLibre framework and executable Frameworks runpath"
           python3 - "$APP_PATH/Info.plist" <<'PY'
           import plistlib
           import sys
