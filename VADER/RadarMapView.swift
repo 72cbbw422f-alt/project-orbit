@@ -1997,9 +1997,17 @@ private struct RegnvaktMapView: UIViewRepresentable {
 
         func applyCloudsIfReady() {
             guard styleReady, let style = mapView?.style else { return }
-            let identity = cloudsVisible
-                ? latestCloudSamples.map { "\($0.id):\(String(format: "%.4f", $0.latitude)),\(String(format: "%.4f", $0.longitude)):\(Int($0.cloudCover.rounded()))" }.joined(separator: "|")
-                : "hidden"
+            let sourceID = "regnvakt-cloud-source"
+            let layerID = "regnvakt-cloud-layer"
+            guard cloudsVisible else {
+                if let layer = style.layer(withIdentifier: layerID) { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: sourceID) { style.removeSource(source) }
+                appliedCloudIdentity = "hidden"
+                return
+            }
+            let identity = latestCloudSamples.map {
+                "\($0.id):\(String(format: "%.4f", $0.latitude)),\(String(format: "%.4f", $0.longitude)):\(Int($0.cloudCover.rounded()))"
+            }.joined(separator: "|")
             guard identity != appliedCloudIdentity else { return }
             appliedCloudIdentity = identity
 
@@ -2010,7 +2018,6 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 return feature
             }
             let shape = MLNShapeCollectionFeature(shapes: features)
-            let sourceID = "regnvakt-cloud-source"
             let source: MLNShapeSource
             if let existing = style.source(withIdentifier: sourceID) as? MLNShapeSource {
                 existing.shape = shape
@@ -2019,7 +2026,6 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 source = MLNShapeSource(identifier: sourceID, shape: shape, options: nil)
                 style.addSource(source)
             }
-            let layerID = "regnvakt-cloud-layer"
             if style.layer(withIdentifier: layerID) == nil {
                 let layer = MLNCircleStyleLayer(identifier: layerID, source: source)
                 // These are discrete model samples, not cloud polygons. Keep each
@@ -2031,23 +2037,33 @@ private struct RegnvaktMapView: UIViewRepresentable {
                 style.addLayer(layer)
             }
             if let layer = style.layer(withIdentifier: layerID) {
-                layer.isVisible = cloudsVisible
+                layer.isVisible = true
             }
         }
 
         func applyPrecipitationTypesIfReady() {
             guard styleReady, let style = mapView?.style else { return }
-            let identity = precipitationTypesVisible
-                ? latestCloudSamples.map { "\($0.id):\(String(format: "%.4f", $0.latitude)),\(String(format: "%.4f", $0.longitude)):\($0.precipitationType):\(String(format: "%.2f", $0.precipitation))" }.joined(separator: "|")
-                : "hidden"
-            guard identity != appliedPrecipitationIdentity else { return }
-            appliedPrecipitationIdentity = identity
-
             let definitions: [(name: String, type: Int, color: UIColor)] = [
                 ("rain", 1, UIColor(red: 0.12, green: 0.56, blue: 0.98, alpha: 1)),
                 ("snow", 2, UIColor(red: 0.82, green: 0.93, blue: 1.0, alpha: 1)),
                 ("mixed", 3, UIColor(red: 0.72, green: 0.42, blue: 0.92, alpha: 1))
             ]
+            guard precipitationTypesVisible else {
+                for definition in definitions {
+                    let sourceID = "regnvakt-precip-type-\(definition.name)-source"
+                    let layerID = "regnvakt-precip-type-\(definition.name)-layer"
+                    if let layer = style.layer(withIdentifier: layerID) { style.removeLayer(layer) }
+                    if let source = style.source(withIdentifier: sourceID) { style.removeSource(source) }
+                }
+                appliedPrecipitationIdentity = "hidden"
+                return
+            }
+            let identity = latestCloudSamples.map {
+                "\($0.id):\(String(format: "%.4f", $0.latitude)),\(String(format: "%.4f", $0.longitude)):\($0.precipitationType):\(String(format: "%.2f", $0.precipitation))"
+            }.joined(separator: "|")
+            guard identity != appliedPrecipitationIdentity else { return }
+            appliedPrecipitationIdentity = identity
+
             for definition in definitions {
                 let features: [MLNPointFeature] = latestCloudSamples.compactMap { sample in
                     guard sample.precipitationType == definition.type,
@@ -2086,7 +2102,7 @@ private struct RegnvaktMapView: UIViewRepresentable {
                     style.addLayer(layer)
                 }
                 if let layer = style.layer(withIdentifier: layerID) {
-                    layer.isVisible = precipitationTypesVisible
+                    layer.isVisible = true
                 }
             }
         }
