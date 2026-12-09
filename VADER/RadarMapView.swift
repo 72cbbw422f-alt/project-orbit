@@ -378,6 +378,7 @@ private struct WindSample: Identifiable {
     let cloudCover: Double
     let precipitationType: Int
     let precipitation: Double
+    let hasValidWind: Bool
 }
 
 
@@ -448,18 +449,19 @@ private struct WindFieldOverlay: View {
     // the 120-cell interpolation grid on every animation tick.
     private var fieldGrid: [WindVector] {
         var grid = [WindVector](repeating: (0, 0, 0), count: nx * ny)
-        guard samples.count >= 9, projectedPoints.count == samples.count else { return grid }
+        let validWindSamples = samples.filter(\.hasValidWind)
+        guard validWindSamples.count >= 9, projectedPoints.count == samples.count else { return grid }
         let screenPositions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
         // Ignore samples far beyond the visible viewport. The model grid already
         // includes a deliberate geographic margin, so a loose screen-space bound
         // preserves edge support while preventing distant samples from biasing
         // the interpolation after a pan or zoom.
-        let visibleSamples = samples.filter { sample in
+        let visibleSamples = validWindSamples.filter { sample in
             guard let point = screenPositions[sample.id] else { return false }
             return point.x >= -0.35 && point.x <= 1.35 &&
                    point.y >= -0.35 && point.y <= 1.35
         }
-        let interpolationSamples = visibleSamples.count >= 9 ? visibleSamples : samples
+        let interpolationSamples = visibleSamples.count >= 9 ? visibleSamples : validWindSamples
 
         for gy in 0..<ny {
             for gx in 0..<nx {
@@ -1109,22 +1111,28 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         Spacer(minLength: 4)
                     }
                     if let sample = windSamples.first(where: { $0.id == 40 }) {
-                        HStack(alignment: .firstTextBaseline, spacing: 5) {
-                            Text(String(format: "%.1f", windLayer == .gust ? sample.gust : sample.speed))
-                                .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(.white)
-                            Text("m/s")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.55))
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("VID KARTANS MITTPUNKT")
-                                    .font(.system(size: 8, weight: .bold)).tracking(1)
-                                    .foregroundStyle(.white.opacity(0.42))
-                                Text("\(Int(sample.direction.rounded()))° • \(windLayer == .gust ? "Byvind" : "Vind")")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.78))
+                        if sample.hasValidWind {
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                Text(String(format: "%.1f", windLayer == .gust ? sample.gust : sample.speed))
+                                    .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                Text("m/s")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.55))
+                                Spacer()
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text("VID KARTANS MITTPUNKT")
+                                        .font(.system(size: 8, weight: .bold)).tracking(1)
+                                        .foregroundStyle(.white.opacity(0.42))
+                                    Text("\(Int(sample.direction.rounded()))° • \(windLayer == .gust ? "Byvind" : "Vind")")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.78))
+                                }
                             }
+                        } else {
+                            Text("Vinddata saknas vid kartans mittpunkt.")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.58))
                         }
                     }
                     HStack(spacing: 0) {
@@ -1697,9 +1705,17 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 // Temperature is the primary field for the temperature layer.
                 // Missing wind variables must not discard a valid temperature
                 // sample from the same Open-Meteo response.
-                let speed = (current["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0
-                let direction = (current["wind_direction_10m"] as? NSNumber)?.doubleValue ?? 0
-                let gust = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? speed
+                let speedValue = (current["wind_speed_10m"] as? NSNumber)?.doubleValue
+                let directionValue = (current["wind_direction_10m"] as? NSNumber)?.doubleValue
+                let gustValue = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue
+                let hasValidWind = speedValue.map { $0.isFinite && $0 >= 0 } == true
+                    && directionValue.map { $0.isFinite && $0 >= 0 && $0 <= 360 } == true
+                    && gustValue.map { $0.isFinite && $0 >= 0 } == true
+                // Keep valid temperature points even if wind data is absent or malformed.
+                // Invalid wind must never be converted to an artificial calm/zero vector.
+                let speed = speedValue.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+                let direction = directionValue.flatMap { $0.isFinite && $0 >= 0 && $0 <= 360 ? $0 : nil } ?? 0
+                let gust = gustValue.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? speed
 
                 // The visible layers only need current wind and temperature.
                 // Retain neutral values for legacy, currently hidden overlay fields.
@@ -1718,7 +1734,8 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                     temperature: temperature,
                     cloudCover: cloud,
                     precipitationType: type,
-                    precipitation: classifiedAmount
+                    precipitation: classifiedAmount,
+                    hasValidWind: hasValidWind
                 ))
             }
 
@@ -1744,10 +1761,10 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                     windStatus = "Temperaturdata saknas i svaret från Open-Meteo."
                 }
             } else {
-                let layerName = showClouds ? "Molntäcke" : "Vindfält"
-                windStatus = results.count == offsets.count
-                    ? "\(layerName) • \(results.count) geografiskt placerade modellpunkter"
-                    : "\(layerName) delvis tillgängligt • \(results.count) av \(offsets.count) punkter"
+                let validWindCount = results.filter(\.hasValidWind).count
+                windStatus = validWindCount == offsets.count
+                    ? "Vindfält • \(validWindCount) giltiga modellpunkter"
+                    : "Vindfält delvis tillgängligt • \(validWindCount) av \(offsets.count) giltiga punkter"
             }
         } catch {
             guard !Task.isCancelled, windRequestID == requestID else { return }
