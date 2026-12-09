@@ -1036,6 +1036,12 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         showWind = false; showTemperature = false; showClouds = false
                         showPrecipitationTypes = false; showRadar = true; isPlaying = false
                     }
+                    // Stop a pending weather-field refresh while Rain is selected.
+                    // The last successful field remains cached and is freshness-checked
+                    // before Wind or Temperature is shown again.
+                    windRequestID = UUID()
+                    windRefreshTask?.cancel()
+                    windRefreshTask = nil
                     if frames.isEmpty { Task { await refreshRadar() } }
                     else { selectedIndex = latestObservedFrameIndex }
                 }
