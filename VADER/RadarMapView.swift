@@ -444,11 +444,14 @@ private struct WindFieldOverlay: View {
     private let nx = 64
     private let ny = 48
 
-    // This derived field depends only on model samples, map center and gust mode.
+    // This derived field depends only on model samples, projection and gust mode.
     // Keep it outside TimelineView so 8 Hz particle animation does not rebuild
-    // the 120-cell interpolation grid on every animation tick.
+    // the 64×48 interpolation grid on every animation tick. The overlay is always
+    // present in the view hierarchy, so skip all sample filtering and interpolation
+    // while the wind layer is hidden.
     private var fieldGrid: [WindVector] {
         var grid = [WindVector](repeating: (0, 0, 0), count: nx * ny)
+        guard show else { return grid }
         let validWindSamples = samples.filter(\.hasValidWind)
         guard validWindSamples.count >= 9, projectedPoints.count == samples.count else { return grid }
         let screenPositions = Dictionary(uniqueKeysWithValues: projectedPoints.map { ($0.id, $0) })
