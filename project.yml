@@ -61,4 +61,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vader.VADERTests
+        PRODUCT_NAME: VADERTests
         GENERATE_INFOPLIST_FILE: YES
