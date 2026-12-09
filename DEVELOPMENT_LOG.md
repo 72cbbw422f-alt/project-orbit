@@ -1507,3 +1507,25 @@
 - Kodcommit: `b08783207189ffd9954382d19be8876c29a7a822`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+## 2026-12-09 – återanvänd temperaturprover mellan grid och legend
+
+### Fynd
+- Temperaturöverläggets body byggde den synliga provlistan två gånger vid varje SwiftUI-utvärdering: en gång inne i `temperatureGrid` och en gång för legendens min/max-värden.
+- Varje upprepning byggde även positionsordboken från MapLibre-projektionen och filtrerade modellproverna på nytt.
+
+### Ändring
+- Temperaturöverlägget tar nu fram en enda lokal snapshot av de synliga temperaturproverna per body-utvärdering.
+- Samma snapshot används både för 72×54-interpoleringsgriden och legendens min/max-värden.
+- Interpoleringsformeln, provurvalet, tröskeln på minst nio prover, färgskalan och Canvas-ritningen är oförändrade.
+- Ingen cache över kamerarörelser har införts; varje ny projektion får fortsatt beräkna ett nytt korrekt fält.
+
+### Verifiering
+- Källkodsändringen är avgränsad till att återanvända samma filtrerade provlista. Ingen beräkning eller projektion har flyttats över till en asynkron cache.
+- Ingen CI, Swift-kompilering eller IPA har startats. Kompilering och XCTest återstår för den samlade batchen.
+- Pan/zoom och temperaturfältets visuella placering behöver fortfarande verifieras på fysisk iPhone.
+
+### Git
+- Kodcommit: `afc776210dd0863cc8deff8fa6652155035b2f7b`
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
