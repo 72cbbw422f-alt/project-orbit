@@ -1726,9 +1726,11 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 let gustValue = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue
                 let hasValidWind = speedValue.map { $0.isFinite && $0 >= 0 } == true
                     && directionValue.map { $0.isFinite && $0 >= 0 && $0 <= 360 } == true
-                    && gustValue.map { $0.isFinite && $0 >= 0 } == true
-                // Keep valid temperature points even if wind data is absent or malformed.
-                // Invalid wind must never be converted to an artificial calm/zero vector.
+                // Speed and direction are the minimum required for a real wind vector.
+                // Gusts are optional in upstream model responses; when absent or
+                // malformed, gust mode safely falls back to the valid sustained speed.
+                // Keep valid temperature points even if core wind data is absent.
+                // Invalid core wind values must never become artificial calm vectors.
                 let speed = speedValue.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
                 let direction = directionValue.flatMap { $0.isFinite && $0 >= 0 && $0 <= 360 ? $0 : nil } ?? 0
                 let gust = gustValue.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? speed
