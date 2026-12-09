@@ -810,11 +810,8 @@ struct RadarMapView: View {
     @State private var isPlaying = false
     @State private var radarFrameReady = true
     @State private var showRadar = true
-    @State private var precipitationType = "Hämtar nederbördstyp…"
-    @State private var typeDetail = "Modellbedömning vid vald plats"
     @State private var radarAtPlace = "Kontrollerar radar över vald plats…"
     @State private var radarPlaceRequestID = UUID()
-    @State private var precipitationTypeRequestID = UUID()
     @State private var nowcastRequestID = UUID()
     @State private var showTypeInfo = false
     @State private var nowcastPoints: [NowcastPoint] = []
@@ -1367,7 +1364,6 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
         .onChange(of: coordinateKey) { _, _ in
             // Invalidate every location-bound response as soon as the map moves.
             radarPlaceRequestID = UUID()
-            precipitationTypeRequestID = UUID()
             nowcastRequestID = UUID()
             // A newly selected town is a new geographic map context.
             Task {
@@ -1416,16 +1412,6 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 Text("\(count) punkter").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.58))
             }
         }
-    }
-
-    private var precipitationSymbol: String {
-        let text = precipitationType.lowercased()
-        if text.contains("blandad") { return "cloud.sleet.fill" }
-        if text.contains("snö") { return "cloud.snow.fill" }
-        if text.contains("hagel") { return "cloud.hail.fill" }
-        if text.contains("duggregn") { return "cloud.drizzle.fill" }
-        if text.contains("regn") { return "cloud.rain.fill" }
-        return "cloud.fill"
     }
 
     @MainActor
@@ -1571,67 +1557,6 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                   selectedFrame?.id == frame.id,
                   coordinateKey == requestedCoordinateKey else { return }
             radarAtPlace = "Kunde inte läsa av radar över vald plats"
-        }
-    }
-
-    @MainActor
-    private func refreshPrecipitationType() async {
-        let requestID = UUID()
-        precipitationTypeRequestID = requestID
-        let requestedCoordinate = mapCoordinate
-        let requestedPlace = place
-
-        var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
-        components.queryItems = [
-            URLQueryItem(name: "latitude", value: String(requestedCoordinate.latitude)),
-            URLQueryItem(name: "longitude", value: String(requestedCoordinate.longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code,precipitation,rain,showers,snowfall"),
-            URLQueryItem(name: "timezone", value: "auto")
-        ]
-        guard let url = components.url else {
-            guard precipitationTypeRequestID == requestID else { return }
-            precipitationType = "Nederbördstyp saknas"
-            typeDetail = "Kunde inte skapa modellbegäran"
-            return
-        }
-
-        do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 15
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard !Task.isCancelled, precipitationTypeRequestID == requestID,
-                  coordinateKey == String(format: "%.5f,%.5f", requestedCoordinate.latitude, requestedCoordinate.longitude) else { return }
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let current = root["current"] as? [String: Any],
-                  let temperature = (current["temperature_2m"] as? NSNumber)?.doubleValue,
-                  temperature.isFinite,
-                  let code = (current["weather_code"] as? NSNumber)?.intValue else {
-                throw URLError(.cannotParseResponse)
-            }
-
-            // Optional precipitation components may be absent in a valid model
-            // response; the WMO code remains the fallback classification.
-            let rain = (current["rain"] as? NSNumber)?.doubleValue ?? 0
-            let showers = (current["showers"] as? NSNumber)?.doubleValue ?? 0
-            let snow = (current["snowfall"] as? NSNumber)?.doubleValue ?? 0
-            guard rain.isFinite, showers.isFinite, snow.isFinite else {
-                throw URLError(.cannotParseResponse)
-            }
-
-            guard !Task.isCancelled, precipitationTypeRequestID == requestID else { return }
-            precipitationType = Self.precipitationName(
-                code: code,
-                temperature: temperature,
-                rain: max(0, rain) + max(0, showers),
-                snow: max(0, snow)
-            )
-            typeDetail = "Modellbedömning • \(Int(temperature.rounded()))°C vid \(requestedPlace)"
-        } catch {
-            guard !Task.isCancelled, precipitationTypeRequestID == requestID else { return }
-            precipitationType = "Nederbördstyp saknas"
-            typeDetail = "Kunde inte hämta modellbedömning"
         }
     }
 
@@ -1837,31 +1762,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
         }
     }
 
-    private static func precipitationName(
-        code: Int,
-        temperature: Double,
-        rain: Double,
-        snow: Double
-    ) -> String {
-        // Prefer the model's current precipitation components when present.
-        // This distinguishes mixed precipitation from a generic weather code.
-        if rain > 0.02 && snow > 0.02 { return "Blandad nederbörd" }
-        if snow > 0.02 { return "Snö" }
-        if rain > 0.02 {
-            return temperature <= 0 ? "Möjligen underkylt regn" : "Regn"
-        }
 
-        // Fall back to the WMO weather code when current amounts are zero.
-        switch code {
-        case 51...57: return temperature <= 0 ? "Möjligen underkylt duggregn" : "Duggregn"
-        case 61...67: return temperature <= 0 ? "Möjligen underkylt regn" : "Regn"
-        case 71...77, 85...86: return "Snö"
-        case 80...82: return temperature <= 0 ? "Möjligen underkylda skurar" : "Regnskurar"
-        case 95...99: return "Åska"
-        default: return "Ingen nederbörd enligt modellen"
-        }
-    }
-}
 
 private struct RegnvaktMapView: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D
