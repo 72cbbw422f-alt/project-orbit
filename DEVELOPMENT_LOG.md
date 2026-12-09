@@ -1343,3 +1343,26 @@
 - Tester: `50ffd4e4de3aa2ba01af21dbcf713988d0f735f6`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – ta bort övergiven nederbördstypsbegäran i radarvyn
+
+### Fynd
+- Radarvyn hade kvar en separat Open-Meteo-begäran för aktuell nederbördstyp trots att motsvarande lager inte längre ingår i användargränssnittet.
+- Begäran saknade anropsställen och dess resultat, statusdetaljer och symbolklassificering användes inte av någon aktiv vy.
+
+### Ändring
+- Tog bort den oanvända funktionen refreshPrecipitationType och dess separata nätverksbegäran.
+- Tog bort tillhörande state, request-ID, symbolklassificering och WMO-baserad nederbördsnamnsfunktion.
+- Behöll WindSample-modellens kompatibilitetsfält och MapLibre-koordinatorns äldre dolda overlay-kod tills fullständig beroendekontroll visar att de kan tas bort utan sidoeffekter.
+- Aktiva lager Regn, Vind och Temperatur samt MET Norways närprognos är inte ändrade.
+
+### Verifiering
+- Statisk kontroll efter ändringen visar inga kvarvarande referenser till refreshPrecipitationType, precipitationTypeRequestID, precipitationSymbol, precipitationName eller typeDetail i RadarMapView.swift.
+- Ingen CI-körning eller IPA har startats för denna ändring. Den ingår i en större samlad utvecklingsbatch före nästa testkandidat.
+- Fysisk iPhone-verifiering är inte utförd.
+
+### Git
+- Kodcommit: 4ff299a5ea98eed10a9707c42918563cad32ba87
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
