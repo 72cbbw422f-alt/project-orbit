@@ -1439,3 +1439,25 @@
 - Kodcommit: `e5607b174dd9a889bae8295812087da492b8f8cd`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – stoppa vindpartiklar när giltiga vindvärden saknas
+
+### Fynd
+- Vindinterpoleringen krävde minst nio prover med `hasValidWind`, men Canvas-animeringen kontrollerade endast att det fanns minst nio `WindSample`-poster.
+- Eftersom temperaturprover med saknade vindvariabler avsiktligt behålls kunde vindlagret i ett sådant svar ändå starta 8 Hz-animationen trots att interpoleringsfältet bestod av nollvektorer.
+
+### Ändring
+- Vindoverlayen räknar nu fram om minst nio giltiga vindprover finns innan TimelineView startas.
+- Animationen pausas och Canvas ritar inget vindpartikelfält om vinddata saknas, även om temperaturproverna fortfarande kan användas av temperaturlagret.
+- Den befintliga separata valideringen i vindinterpoleringen behålls som skydd även för själva fältberäkningen.
+
+### Verifiering
+- Statisk kontroll bekräftar att både TimelineView och Canvas använder samma förvillkor baserat på `hasValidWind`.
+- Ingen CI, Swift-kompilering eller IPA har startats. Ändringen ingår i den samlade utvecklingsbatchen.
+- Fysisk iPhone-verifiering med ofullständiga vindvariabler återstår.
+
+### Git
+- Kodcommit: `8b4c69aba0585b555b42ed1e689ec14ee777e5bc`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
