@@ -1044,10 +1044,9 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         showWind = true; showTemperature = false; showClouds = false
                         showPrecipitationTypes = false; showRadar = false; isPlaying = false
                     }
-                    if windSamples.isEmpty {
-                        // Keep first-load requests in the same cancellable slot as
-                        // camera and selected-place refreshes. Rapid layer changes
-                        // must not leave an untracked request running in parallel.
+                    if windFieldNeedsRefresh {
+                        // Refresh missing or outdated samples through the shared task slot.
+                        // Rapid layer changes must not leave an untracked request running.
                         windRequestID = UUID()
                         windRefreshTask?.cancel()
                         windRefreshTask = Task { @MainActor in
@@ -1064,9 +1063,9 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         showWind = false; showTemperature = true; showClouds = false
                         showPrecipitationTypes = false; showRadar = false; isPlaying = false
                     }
-                    if windSamples.isEmpty {
-                        // Share the cancellable request slot with the wind button
-                        // and map camera so only the newest layer request can publish.
+                    if windFieldNeedsRefresh {
+                        // Refresh missing or outdated samples through the shared task slot
+                        // so only the newest layer request can publish.
                         windRequestID = UUID()
                         windRefreshTask?.cancel()
                         windRefreshTask = Task { @MainActor in
