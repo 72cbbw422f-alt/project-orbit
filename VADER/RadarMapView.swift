@@ -1086,15 +1086,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     if windFieldNeedsRefresh {
                         // Refresh missing or outdated samples through the shared task slot
                         // so only the newest layer request can publish.
-                        windRequestID = UUID()
-                        windRefreshTask?.cancel()
-                        windRefreshTask = Task { @MainActor in
-                            await refreshWindField(
-                                center: windMapCenter ?? mapCoordinate,
-                                zoom: windMapZoom,
-                                size: windMapSize
-                            )
-                        }
+                        scheduleWindFieldRefresh(
+                            center: windMapCenter ?? mapCoordinate,
+                            zoom: windMapZoom,
+                            size: windMapSize
+                        )
                     }
                 }
             }
