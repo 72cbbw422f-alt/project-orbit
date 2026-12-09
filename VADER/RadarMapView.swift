@@ -2419,3 +2419,4 @@ private struct RegnvaktMapView: UIViewRepresentable {
         }
     }
 }
+}
