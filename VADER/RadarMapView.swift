@@ -1739,8 +1739,10 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
         components.queryItems = [
             URLQueryItem(name: "latitude", value: coordinates.map { String($0.0) }.joined(separator: ",")),
             URLQueryItem(name: "longitude", value: coordinates.map { String($0.1) }.joined(separator: ",")),
-            URLQueryItem(name: "current", value: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,precipitation,rain,showers,snowfall,weather_code"),
-            URLQueryItem(name: "hourly", value: "precipitation_type,precipitation,rain,snowfall"),
+            // Only request fields used by the visible Wind and Temperature layers.
+            // Cloud/precipitation classification was removed from the radar UI;
+            // requesting its hourly grid for all 81 locations wasted bandwidth.
+            URLQueryItem(name: "current", value: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m"),
             URLQueryItem(name: "wind_speed_unit", value: "ms"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
@@ -1762,7 +1764,6 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             }
 
             var results: [WindSample] = []
-            let commonForecastTarget = Date().addingTimeInterval(30 * 60)
             for (index, root) in locations.enumerated() {
                 guard index < coordinates.count,
                       let current = root["current"] as? [String: Any],
@@ -1775,73 +1776,11 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 let direction = (current["wind_direction_10m"] as? NSNumber)?.doubleValue ?? 0
                 let gust = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? speed
 
-                let cloud = (current["cloud_cover"] as? NSNumber)?.doubleValue ?? 0
-                let rain = (current["rain"] as? NSNumber)?.doubleValue ?? 0
-                let showers = (current["showers"] as? NSNumber)?.doubleValue ?? 0
-                let snow = (current["snowfall"] as? NSNumber)?.doubleValue ?? 0
-                let precipitation = (current["precipitation"] as? NSNumber)?.doubleValue ?? max(rain + showers, snow)
-                let code = (current["weather_code"] as? NSNumber)?.intValue ?? 0
-
-                // Prefer Open-Meteo's explicit hourly precipitation classification.
-                // The hourly type is instantaneous; precipitation is the preceding-hour amount.
-                let hourly = root["hourly"] as? [String: Any]
-                let hourlyTimes = hourly?["time"] as? [String] ?? []
-                let hourlyTypes = hourly?["precipitation_type"] as? [NSNumber] ?? []
-                let hourlyAmounts = hourly?["precipitation"] as? [NSNumber] ?? []
-                let hourlyRain = hourly?["rain"] as? [NSNumber] ?? []
-                let hourlySnow = hourly?["snowfall"] as? [NSNumber] ?? []
-                // Open-Meteo normally returns ISO-8601 timestamps with an explicit
-                // UTC offset. Keep a local-time fallback for responses without an offset.
-                let timeZoneName = root["timezone"] as? String ?? "Europe/Stockholm"
-                let localTimeZone = TimeZone(identifier: timeZoneName) ?? .current
-                let isoFormatter = ISO8601DateFormatter()
-                isoFormatter.formatOptions = [.withInternetDateTime]
-                let localFormatter = DateFormatter()
-                localFormatter.locale = Locale(identifier: "en_US_POSIX")
-                localFormatter.timeZone = localTimeZone
-                localFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
-                // Use one shared forecast instant for every point in the map.
-                // Choosing each point's wettest hour independently creates a
-                // spatially incoherent layer (different places, different times).
-                // Aim 30 minutes ahead so the nearest hourly timestamp normally
-                // resolves to the next forecast hour across the whole grid.
-                let nearestHourlyIndex = hourlyTimes.enumerated().compactMap { item -> (Int, TimeInterval)? in
-                    let date = isoFormatter.date(from: item.element) ?? localFormatter.date(from: item.element)
-                    guard let date else { return nil }
-                    return (item.offset, abs(date.timeIntervalSince(commonForecastTarget)))
-                }.min { $0.1 < $1.1 }?.0
-
-                let explicitType = nearestHourlyIndex.flatMap { hourlyTypes.indices.contains($0) ? hourlyTypes[$0].intValue : nil }
-                let explicitAmount = nearestHourlyIndex.flatMap { hourlyAmounts.indices.contains($0) ? hourlyAmounts[$0].doubleValue : nil }
-                let forecastRain = nearestHourlyIndex.flatMap { hourlyRain.indices.contains($0) ? hourlyRain[$0].doubleValue : nil } ?? 0
-                let forecastSnow = nearestHourlyIndex.flatMap { hourlySnow.indices.contains($0) ? hourlySnow[$0].doubleValue : nil } ?? 0
-                let classifiedAmount = explicitAmount ?? precipitation
-                let type: Int
-                // Use the model's actual rain/snow amount components first.
-                // precipitation_type can be missing or reported as "none" at
-                // the boundary of an hourly accumulation period.
-                if forecastRain > 0.02 && forecastSnow > 0.02 {
-                    type = 3
-                } else if forecastSnow > 0.02 {
-                    type = 2
-                } else if forecastRain > 0.02 {
-                    type = 1
-                } else if let explicitType, classifiedAmount >= 0.05 {
-                    switch explicitType {
-                    case 1: type = 1                         // rain
-                    case 5, 6: type = 2                      // snow / wet snow
-                    case 3, 7, 8, 12: type = 3               // freezing / mixed / ice pellets
-                    default: type = 0
-                    }
-                } else if snow > 0.02 && rain + showers > 0.02 {
-                    type = 3
-                } else if snow > 0.02 || (71...77).contains(code) || (85...86).contains(code) {
-                    type = 2
-                } else if rain + showers > 0.02 || (51...67).contains(code) || (80...82).contains(code) {
-                    type = 1
-                } else {
-                    type = 0
-                }
+                // The visible layers only need current wind and temperature.
+                // Retain neutral values for legacy, currently hidden overlay fields.
+                let cloud = 0.0
+                let classifiedAmount = 0.0
+                let type = 0
 
                 let coordinate = coordinates[index]
                 results.append(WindSample(
@@ -1869,11 +1808,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             windSamples = results.sorted { $0.id < $1.id }
             windSamplesCenter = center
             windUpdated = Date()
-            let rainCount = results.filter { $0.precipitationType == 1 && $0.precipitation >= 0.05 }.count
-            let snowCount = results.filter { $0.precipitationType == 2 && $0.precipitation >= 0.05 }.count
-            let mixedCount = results.filter { $0.precipitationType == 3 && $0.precipitation >= 0.05 }.count
-            let wetCount = results.filter { $0.precipitation >= 0.05 }.count
-            precipitationDiagnostics = "Nederbördsdata: \(wetCount) våta punkter • regn \(rainCount), snö \(snowCount), blandat \(mixedCount) av \(results.count) svar"
+            precipitationDiagnostics = "Modellvärden: \(results.count) giltiga punkter"
             if showTemperature {
                 let temperatures = results.map(\.temperature).filter(\.isFinite)
                 let minimum = temperatures.min()
