@@ -1370,14 +1370,27 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             }
         }
         .onChange(of: coordinateKey) { _, _ in
-            // Invalidate every location-bound response as soon as the map moves.
+            // Invalidate every location-bound response as soon as the selected place changes.
             radarPlaceRequestID = UUID()
             nowcastRequestID = UUID()
-            // A newly selected town is a new geographic map context.
-            Task {
-                if showWind || showTemperature || showClouds || showPrecipitationTypes {
-                    await refreshWindField(center: mapCoordinate)
+            if showWind || showTemperature || showClouds || showPrecipitationTypes {
+                // A place change and MapLibre's ensuing camera animation can both
+                // request a field. Route the place change through the same
+                // cancellable task slot used by pan/zoom so the camera callback
+                // replaces this pending refresh instead of creating a duplicate.
+                windRequestID = UUID()
+                windRefreshTask?.cancel()
+                windRefreshTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    guard !Task.isCancelled else { return }
+                    await refreshWindField(
+                        center: mapCoordinate,
+                        zoom: windMapZoom,
+                        size: windMapSize
+                    )
                 }
+            }
+            Task {
                 await refreshNowcast()
                 await refreshRadarAtPlace()
             }
