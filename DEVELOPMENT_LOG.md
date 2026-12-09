@@ -1461,3 +1461,26 @@
 - Kodcommit: `8b4c69aba0585b555b42ed1e689ec14ee777e5bc`
 - Branch: `feature/frost-notification-audit`
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-09 – acceptera vindfält även när byvind saknas
+
+### Fynd
+- Vindvalideringen krävde tidigare att både medelvind, riktning och byvind fanns och var giltiga för att ett prov skulle räknas som ett användbart vindprov.
+- Byvind är ett separat modellvärde och kan saknas även när medelvind och riktning är kompletta. Det gjorde att giltiga vindvektorer felaktigt sorterades bort från både vindfältet och dess partikelanimering.
+
+### Ändring
+- Ett vindprov räknas nu som giltigt när medelvind är ändlig/icke-negativ och riktningen är ändlig inom 0–360 grader.
+- Byvind är valfri. Om den saknas eller är ogiltig används den giltiga medelvinden som reservvärde i byvindsläget.
+- Temperaturprover behålls fortsatt oberoende av vindfältets giltighet.
+- Ogiltig medelvind eller riktning blir fortsatt aldrig en artificiell nollvektor.
+
+### Verifiering
+- Statisk kontroll av parsern bekräftar att `hasValidWind` endast beror på medelvind och riktning, och att byvind faller tillbaka till medelvind.
+- Ingen CI, Swift-kompilering eller IPA har startats. Ändringen ingår i den samlade utvecklingsbatchen.
+- Fysisk iPhone-verifiering med modellrespons utan byvind återstår.
+
+### Git
+- Kodcommit: `3750825037e43c6f54fa6efc9b55306a361563f7`
+- Branch: `feature/frost-notification-audit`
+- PR #1 hålls öppen som draft och mergas inte.
