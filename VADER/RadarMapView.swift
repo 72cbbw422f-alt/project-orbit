@@ -879,6 +879,30 @@ struct RadarMapView: View {
         return centerChanged || zoomChanged || widthChanged || heightChanged
     }
 
+    @MainActor
+    private func scheduleWindFieldRefresh(
+        center: CLLocationCoordinate2D? = nil,
+        zoom: Double? = nil,
+        size: CGSize? = nil,
+        debounceNanoseconds: UInt64 = 0
+    ) {
+        // Every wind/temperature refresh uses the same cancellable task slot.
+        // Invalidate the previous response before cancelling its network task.
+        windRequestID = UUID()
+        windRefreshTask?.cancel()
+        windRefreshTask = Task { @MainActor in
+            if debounceNanoseconds > 0 {
+                do {
+                    try await Task.sleep(nanoseconds: debounceNanoseconds)
+                } catch {
+                    return
+                }
+            }
+            guard !Task.isCancelled else { return }
+            await refreshWindField(center: center, zoom: zoom, size: size)
+        }
+    }
+
     private var selectedFrame: RadarFrame? {
         frames.indices.contains(selectedIndex) ? frames[selectedIndex] : nil
     }
@@ -941,18 +965,12 @@ struct RadarMapView: View {
                         // to preserve. Start the model request immediately instead
                         // of adding the pan debounce to the initial loading delay.
                         // Once a field exists, keep debouncing camera movement.
-                        windRefreshTask?.cancel()
-                        if windSamples.isEmpty {
-                            windRefreshTask = Task { @MainActor in
-                                await refreshWindField(center: center, zoom: zoom, size: size)
-                            }
-                        } else {
-                            windRefreshTask = Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 700_000_000)
-                                guard !Task.isCancelled else { return }
-                                await refreshWindField(center: center, zoom: zoom, size: size)
-                            }
-                        }
+                        scheduleWindFieldRefresh(
+                            center: center,
+                            zoom: zoom,
+                            size: size,
+                            debounceNanoseconds: windSamples.isEmpty ? 0 : 700_000_000
+                        )
                     }
                 }
             )
@@ -1053,15 +1071,11 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                     if windFieldNeedsRefresh {
                         // Refresh missing or outdated samples through the shared task slot.
                         // Rapid layer changes must not leave an untracked request running.
-                        windRequestID = UUID()
-                        windRefreshTask?.cancel()
-                        windRefreshTask = Task { @MainActor in
-                            await refreshWindField(
-                                center: windMapCenter ?? mapCoordinate,
-                                zoom: windMapZoom,
-                                size: windMapSize
-                            )
-                        }
+                        scheduleWindFieldRefresh(
+                            center: windMapCenter ?? mapCoordinate,
+                            zoom: windMapZoom,
+                            size: windMapSize
+                        )
                     }
                 }
                 RadarLayerButton(title: "Temperatur", symbol: "thermometer.medium", isSelected: showTemperature) {
@@ -1140,7 +1154,7 @@ Text(showWind ? "VIND • OPEN-METEO" : (showTemperature ? "TEMPERATUR • OPEN-
                         ForEach(WindLayer.allCases, id: \.self) { layer in
                             Button {
                                 withAnimation(.easeInOut(duration: 0.2)) { windLayer = layer }
-                                if windSamples.isEmpty { Task { await refreshWindField() } }
+                                if windSamples.isEmpty { scheduleWindFieldRefresh() }
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: layer == .gust ? "wind" : "wind")
@@ -1300,7 +1314,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                     .accessibilityLabel("Visa min aktuella position på kartan")
                     Button {
                         if showWind || showTemperature {
-                            Task { await refreshWindField(center: mapCoordinate) }
+                            scheduleWindFieldRefresh(center: mapCoordinate)
                         } else {
                             Task { await refreshRadar() }
                         }
@@ -1432,17 +1446,12 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                 // request a field. Route the place change through the same
                 // cancellable task slot used by pan/zoom so the camera callback
                 // replaces this pending refresh instead of creating a duplicate.
-                windRequestID = UUID()
-                windRefreshTask?.cancel()
-                windRefreshTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 700_000_000)
-                    guard !Task.isCancelled else { return }
-                    await refreshWindField(
-                        center: mapCoordinate,
-                        zoom: windMapZoom,
-                        size: windMapSize
-                    )
-                }
+                scheduleWindFieldRefresh(
+                    center: mapCoordinate,
+                    zoom: windMapZoom,
+                    size: windMapSize,
+                    debounceNanoseconds: 700_000_000
+                )
             }
             Task {
                 await refreshNowcast()
