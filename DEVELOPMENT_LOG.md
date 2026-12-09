@@ -1553,3 +1553,27 @@
 - Kodcommit: `de05500fa1865e86cbbf3de0b673b7cb2da0d7bc`
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+## 2026-12-09 – kontrollera väderfältets aktualitet vid lagerbyte
+
+### Fynd
+- Vind- och temperaturprover behölls avsiktligt när Regn-lagret visades, men lagervalen kontrollerade tidigare bara om provlistan var tom.
+- Om användaren flyttade kartan eller bytte vald plats medan Regn var aktivt kunde en gammal, icke-tom provlista därför återanvändas när Vind eller Temperatur valdes igen.
+- En väntande väderhämtning kunde också fortsätta i bakgrunden efter byte till Regn.
+
+### Ändring
+- Sparar nu kartcentrum, zoomnivå och vyestorlek för den senast lyckade väderhämtningen.
+- Vind och Temperatur kontrollerar före återanvändning om fältet saknas eller om kartans centrum har flyttats mer än 1,5 km, zoomnivån ändrats mer än 0,25 eller vyestorleken ändrats mer än 10 % (med 24 pt minsta tolerans).
+- Saknade eller inaktuella data hämtas via den gemensamma avbrytbara uppgiften.
+- När användaren väljer Regn invalideras och avbryts en väntande väderuppgift. Senast lyckade prover behålls och aktualitetskontrolleras när ett väderlager väljs igen.
+- Själva vind- och temperaturinterpoleringen är oförändrad.
+
+### Avgränsning och verifiering
+- Uppdatering av sparad centrum/zoom/storlek sker först efter en lyckad modellhämtning.
+- Källkod och utvecklingslogg uppdaterade. Ingen CI, kompilering eller IPA har körts ännu.
+- Tröskelvärdena behöver verifieras i praktisk kartanvändning; framför allt små panoreringar under 1,5 km är avsiktligt tolererade för att undvika täta omhämtningar.
+
+### Git
+- Kodcommits: `afa46d1a8d505fae852ceb93b79a0007f2d6e8d8`, `e22850e97ffea81cd02e9dbcc8bb945dc0461beb`, `bcadf40e745c0c90caaa30ad88ad2e709d62a503`
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
