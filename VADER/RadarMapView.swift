@@ -839,6 +839,8 @@ struct RadarMapView: View {
     // Center belonging to the last successfully fetched sample set.
     // Keep it separate from the camera's pending center while the user pans.
     @State private var windSamplesCenter: CLLocationCoordinate2D?
+    @State private var windSamplesZoom: Double?
+    @State private var windSamplesSize: CGSize?
     @State private var windScreenPoints: [WindScreenPoint] = []
     @State private var windMapCenter: CLLocationCoordinate2D?
     @State private var windMapZoom: Double = 7.0
@@ -857,6 +859,24 @@ struct RadarMapView: View {
 
     private var coordinateKey: String {
         String(format: "%.5f,%.5f", mapCoordinate.latitude, mapCoordinate.longitude)
+    }
+
+    // Weather samples are intentionally retained while the Rain layer is active.
+    // Before showing Wind or Temperature again, verify that the retained field
+    // still represents the current camera footprint rather than just checking
+    // whether the sample array is nonempty.
+    private var windFieldNeedsRefresh: Bool {
+        guard let samplesCenter = windSamplesCenter,
+              let samplesZoom = windSamplesZoom,
+              let samplesSize = windSamplesSize else { return true }
+        let currentCenter = windMapCenter ?? mapCoordinate
+        let sampleLocation = CLLocation(latitude: samplesCenter.latitude, longitude: samplesCenter.longitude)
+        let currentLocation = CLLocation(latitude: currentCenter.latitude, longitude: currentCenter.longitude)
+        let centerChanged = sampleLocation.distance(from: currentLocation) > 1_500
+        let zoomChanged = abs(samplesZoom - windMapZoom) > 0.25
+        let widthChanged = abs(samplesSize.width - windMapSize.width) > max(24, samplesSize.width * 0.10)
+        let heightChanged = abs(samplesSize.height - windMapSize.height) > max(24, samplesSize.height * 0.10)
+        return centerChanged || zoomChanged || widthChanged || heightChanged
     }
 
     private var selectedFrame: RadarFrame? {
@@ -1793,6 +1813,8 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             // coordinates and MapLibre correctly skips a redundant projection.
             windSamples = results.sorted { $0.id < $1.id }
             windSamplesCenter = center
+            windSamplesZoom = zoom
+            windSamplesSize = mapSize
             windUpdated = Date()
             precipitationDiagnostics = "Modellvärden: \(results.count) giltiga punkter"
             if showTemperature {
