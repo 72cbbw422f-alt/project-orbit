@@ -1529,3 +1529,27 @@
 - Kodcommit: `afc776210dd0863cc8deff8fa6652155035b2f7b`
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+## 2026-12-09 – samla första laddningen av vind- och temperaturfält
+
+### Fynd
+- Knapparna för Vind och Temperatur startade första hämtningen med fristående `Task`-instanser när inga modellprover fanns.
+- Dessa instanser låg utanför `windRefreshTask`, som redan används för att samordna kamerarörelser och platsbyten.
+- Ett snabbt lagerbyte kunde därför lämna en äldre första hämtning igång samtidigt som en ny startades. UUID-skyddet hindrade gamla svar från att skriva över nyare data, men själva arbetet och nätverksanropet kunde ändå fortsätta i onödan.
+
+### Ändring
+- Båda lagervalen använder nu samma `windRefreshTask`-slot som kameran och platsbyten.
+- En tidigare väntande eller pågående uppgift avbryts och dess request-ID invalideras innan den nya första hämtningen startas.
+- Hämtningen använder senast kända kartcentrum, zoom och vyestorlek.
+- Befintliga UUID-kontroller i `refreshWindField` är kvar och fortsätter skydda publicering efter nätverksanrop.
+
+### Avgränsning och verifiering
+- Ändringen påverkar endast första laddningen när `windSamples` är tom.
+- Befintliga lyckade modellprover behålls vid lagerbyte; ingen onödig omladdning införs.
+- Källkod och utvecklingslogg uppdaterade. Ingen CI, kompilering eller IPA har körts ännu.
+- Fysisk testning behövs för snabba lagerbyten och växling under pågående hämtning.
+
+### Git
+- Kodcommit: `de05500fa1865e86cbbf3de0b673b7cb2da0d7bc`
+- Branch: feature/frost-notification-audit
+- PR #1 hålls öppen som draft och mergas inte.
