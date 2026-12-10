@@ -495,9 +495,7 @@ private struct ReferenceWeatherHome: View {
             guard let date = hour.date else { return false }
             return date >= now && date <= nearTermHorizon
         }
-        let currentHour = Calendar.current.component(.hour, from: now)
-        let currentThreshold = (currentHour >= 18 || currentHour < 9) ? 1 : 0
-        if frostWatchEnabled && weather.temperature <= currentThreshold {
+        if frostWatchEnabled && FrostRiskRules.isFrostRisk(temperature: weather.temperature, at: now) {
             return ("Risk för frost", "Frostrisk just nu vid cirka \(weather.temperature)°. Frost kan bildas även utan nederbörd.", "thermometer.snowflake", "FROSTRISK", Color.cyan)
         }
         guard !nearTermHours.isEmpty else {
@@ -505,12 +503,8 @@ private struct ReferenceWeatherHome: View {
         }
 
         let precipitation = nearTermHours.first { hour in
-            let condition = hour.condition.lowercased()
-            let isSnow = condition.contains("snö")
-            let isRain = condition.contains("regn") || condition.contains("dugg") || condition.contains("skur")
-            let snowRisk = isSnow && (hour.precipitationChance >= 40 || hour.precipitation >= 0.2)
-            let rainRisk = isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3)
-            return (snowRisk && snowWatchEnabled) || (rainRisk && rainWatchEnabled)
+            (snowWatchEnabled && WeatherWatchRules.isSnowRisk(hour)) ||
+            (rainWatchEnabled && WeatherWatchRules.isRainRisk(hour))
         }
         if let precipitation {
             let snow = precipitation.condition.localizedCaseInsensitiveContains("snö")
