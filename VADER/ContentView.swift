@@ -524,8 +524,7 @@ private struct ReferenceWeatherHome: View {
 
         if frostWatchEnabled, let frost = nearTermHours.first(where: { hour in
             guard let date = hour.date else { return false }
-            let hourOfDay = Calendar.current.component(.hour, from: date)
-            return hour.temperature <= ((hourOfDay >= 18 || hourOfDay < 9) ? 1 : 0)
+            return FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
         }) {
             return ("Risk för frost", "Temperaturen väntas nå \(frost.temperature)° omkring kl. \(frost.time).", "thermometer.snowflake", "FROSTRISK", Color.cyan)
         }
