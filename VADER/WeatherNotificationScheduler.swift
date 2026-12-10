@@ -262,7 +262,6 @@ enum WeatherNotificationScheduler {
         // one-time cleanup. The migration flag is committed only after iOS
         // returns the pending snapshot and the cleanup request is issued.
         let migrationKey = "Regnvakt.notifications.explicitPlaceMonitoringMigration.v1"
-        guard beginLegacyCleanup() else { return }
         if defaults.bool(forKey: migrationKey) {
             // No registered forecasts means no monitored place currently has a
             // schedulable forecast. Clear orphaned forecast requests only if this
@@ -627,7 +626,7 @@ enum WeatherNotificationScheduler {
     static func clearLegacyWeatherNotificationsOnce() {
         let key = "Regnvakt.notifications.explicitPlaceMonitoringMigration.v1"
         let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: key) else { return }
+        guard !defaults.bool(forKey: key), beginLegacyCleanup() else { return }
 
         let registrySnapshot = defaults.data(forKey: forecastRegistryKey)
         let registry: [String: StoredForecast]
