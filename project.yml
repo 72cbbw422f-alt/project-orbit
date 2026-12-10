@@ -58,6 +58,7 @@ targets:
       - path: VADER/WeatherNotificationBudget.swift
       - path: VADER/SMHIWarningNotificationPolicy.swift
       - path: VADER/WeatherModels.swift
+      - path: VADER/OpenMeteoTime.swift
       - path: VADER/RadarNowcastParser.swift
     settings:
       base:
