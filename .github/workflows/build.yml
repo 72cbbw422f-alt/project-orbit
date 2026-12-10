@@ -185,6 +185,39 @@ jobs:
           echo "IPA_PATH=build/ipa/$IPA_NAME" >> "$GITHUB_ENV"
           echo "Created $IPA_NAME"
 
+      - name: Verify packaged IPA payload
+        run: |
+          test -s "$IPA_PATH"
+          unzip -t "$IPA_PATH"
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
+          PACKAGED_APP="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$PACKAGED_APP"
+          test -s "$PACKAGED_APP/Assets.car"
+          test -f "$PACKAGED_APP/VADRA"
+          test -f "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre"
+          lipo -verify_arch arm64 "$PACKAGED_APP/VADRA"
+          lipo -verify_arch arm64 "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre"
+          otool -L "$PACKAGED_APP/VADRA" | grep -F "@rpath/MapLibre.framework/MapLibre"
+          otool -l "$PACKAGED_APP/VADRA" | grep -F "@executable_path/Frameworks"
+          python3 - "$PACKAGED_APP/Info.plist" "$APP_VERSION" "$BUILD_VERSION" <<'PY'
+          import plistlib
+          import sys
+          with open(sys.argv[1], "rb") as stream:
+              info = plistlib.load(stream)
+          expected = ("app.walnut8211.vadra", sys.argv[2], sys.argv[3])
+          actual = (
+              info.get("CFBundleIdentifier"),
+              info.get("CFBundleShortVersionString"),
+              info.get("CFBundleVersion"),
+          )
+          if actual != expected:
+              raise SystemExit(f"Packaged IPA metadata mismatch: {actual!r} != {expected!r}")
+          print(f"Packaged IPA verified: {actual[0]} {actual[1]} ({actual[2]})")
+          PY
+          echo "Verified packaged IPA archive, app assets, ARM64 executable, embedded MapLibre and runtime linkage"
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
