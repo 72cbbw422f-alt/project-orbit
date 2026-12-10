@@ -622,27 +622,27 @@ enum WeatherNotificationScheduler {
         let validPlacePrefixes = registry.values.map {
             prefix + $0.locationID.replacingOccurrences(of: ",", with: "_") + "."
         }
-        // Mark migration complete before the asynchronous notification-center
-        // read, so a legacy cache cannot be scheduled again during cleanup.
-        defaults.set(true, forKey: key)
-
+        // Do not mark migration complete until iOS has returned the pending
+        // snapshot. If the process is suspended or terminated while the
+        // notification-center read is outstanding, the next launch must retry.
         UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
             // A place can be added while this asynchronous legacy cleanup is
             // waiting for iOS. Never apply the old prefix snapshot to a newer
             // registry, or its newly scheduled notifications could be deleted.
             guard defaults.data(forKey: forecastRegistryKey) == registrySnapshot else {
-                // The old prefix snapshot is no longer safe to apply. Re-arm
-                // migration and retry against the latest registry; otherwise
-                // the one-shot flag would strand legacy requests indefinitely.
-                defaults.set(false, forKey: key)
+                // Keep the migration flag unset and retry against the latest
+                // registry. The previous snapshot is no longer safe to apply.
                 clearLegacyWeatherNotificationsOnce()
                 return
             }
-            let ids = requests.map(\.identifier).filter { identifier in
+            let ids = requests.map(\\.identifier).filter { identifier in
                 identifier.hasPrefix(prefix) &&
                     !validPlacePrefixes.contains(where: { identifier.hasPrefix($0) })
             }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+            // Commit the one-shot flag only after cleanup was requested against
+            // the still-current registry snapshot.
+            defaults.set(true, forKey: key)
         }
     }
 
