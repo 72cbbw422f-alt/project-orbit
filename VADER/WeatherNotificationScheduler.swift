@@ -24,6 +24,7 @@ enum WeatherNotificationScheduler {
     private static let currentTemperatureKey = "Regnvakt.notifications.lastCurrentTemperature.v1"
     private static let currentTemperatureUpdatedKey = "Regnvakt.notifications.lastCurrentTemperatureUpdated.v1"
     private static let forecastRegistryKey = "Regnvakt.notifications.forecastRegistry.v1"
+    private static let legacyCleanupInFlightKey = "Regnvakt.notifications.legacyCleanupInFlight.v1"
 
     struct ForecastUpdate {
         let place: String
@@ -240,9 +241,11 @@ enum WeatherNotificationScheduler {
             return
         }
 
-        // The legacy single-place cache is only valid before explicit-place
-        // monitoring migration. Never resurrect a removed/unmonitored location.
+        // Do not let the legacy single-place cache race the asynchronous
+        // one-time cleanup. The migration flag is committed only after iOS
+        // returns the pending snapshot and the cleanup request is issued.
         let migrationKey = "Regnvakt.notifications.explicitPlaceMonitoringMigration.v1"
+        guard !defaults.bool(forKey: legacyCleanupInFlightKey) else { return }
         if defaults.bool(forKey: migrationKey) {
             // No registered forecasts means no monitored place currently has a
             // schedulable forecast. Clear orphaned forecast requests only if this
@@ -622,27 +625,27 @@ enum WeatherNotificationScheduler {
         let validPlacePrefixes = registry.values.map {
             prefix + $0.locationID.replacingOccurrences(of: ",", with: "_") + "."
         }
-        // Do not mark migration complete until iOS has returned the pending
-        // snapshot. If the process is suspended or terminated while the
-        // notification-center read is outstanding, the next launch must retry.
+        // Keep legacy fallback scheduling disabled while the asynchronous
+        // notification-center snapshot is in flight. If the process is killed,
+        // the next launch retries because the completion flag remains unset.
+        defaults.set(true, forKey: legacyCleanupInFlightKey)
         UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
             // A place can be added while this asynchronous legacy cleanup is
             // waiting for iOS. Never apply the old prefix snapshot to a newer
             // registry, or its newly scheduled notifications could be deleted.
             guard defaults.data(forKey: forecastRegistryKey) == registrySnapshot else {
-                // Keep the migration flag unset and retry against the latest
-                // registry. The previous snapshot is no longer safe to apply.
+                // Keep migration incomplete and retry against the latest registry.
+                defaults.set(false, forKey: legacyCleanupInFlightKey)
                 clearLegacyWeatherNotificationsOnce()
                 return
             }
-            let ids = requests.map(\.identifier).filter { identifier in
+            let ids = requests.map(\\.identifier).filter { identifier in
                 identifier.hasPrefix(prefix) &&
                     !validPlacePrefixes.contains(where: { identifier.hasPrefix($0) })
             }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
-            // Commit the one-shot flag only after cleanup was requested against
-            // the still-current registry snapshot.
             defaults.set(true, forKey: key)
+            defaults.set(false, forKey: legacyCleanupInFlightKey)
         }
     }
 
