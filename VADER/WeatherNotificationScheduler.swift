@@ -626,7 +626,7 @@ enum WeatherNotificationScheduler {
     static func clearLegacyWeatherNotificationsOnce() {
         let key = "Regnvakt.notifications.explicitPlaceMonitoringMigration.v1"
         let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: key), beginLegacyCleanup() else { return }
+        guard !defaults.bool(forKey: key) else { return }
 
         let registrySnapshot = defaults.data(forKey: forecastRegistryKey)
         let registry: [String: StoredForecast]
@@ -641,6 +641,7 @@ enum WeatherNotificationScheduler {
         let validPlacePrefixes = registry.values.map {
             prefix + $0.locationID.replacingOccurrences(of: ",", with: "_") + "."
         }
+        guard beginLegacyCleanup() else { return }
         // Keep legacy fallback scheduling disabled while the asynchronous
         // notification-center snapshot is in flight. If the process is killed,
         // the next launch retries because the completion flag remains unset.
