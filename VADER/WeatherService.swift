@@ -826,8 +826,13 @@ private enum OpenMeteoService {
         weekday.locale = Locale(identifier: "sv_SE")
         weekday.timeZone = apiTimeZone
         weekday.dateFormat = "EEEE"
-        let days = localDates.indices.filter { localDates[$0] >= todayKey }.map { i -> DayForecast in
-            let date = dailyDateFormatter.date(from: localDates[i]) ?? Date(timeIntervalSince1970: dailyTimestamps[i].doubleValue + utcOffset.doubleValue)
+        let days = try localDates.indices.filter { localDates[$0] >= todayKey }.map { i -> DayForecast in
+            // The local date key has already had utc_offset_seconds applied.
+            // Parse it as a calendar date in the API timezone; never fall back
+            // to a shifted Unix instant and apply the timezone offset again.
+            guard let date = OpenMeteoTime.date(forLocalDateKey: localDates[i], timeZone: apiTimeZone) else {
+                throw URLError(.cannotParseResponse)
+            }
             let code = i < codes.count ? codes[i].intValue : 0
             return DayForecast(date: date, day: i == todayIndex ? "Idag" : weekday.string(from: date).capitalized,
                 symbol: weatherSymbol(code), condition: conditionText(code),
