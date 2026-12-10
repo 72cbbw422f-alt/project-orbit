@@ -822,6 +822,7 @@ private enum OpenMeteoService {
             daylightChangeMinutes: todayDaylight - yesterdayDaylight)
         let weekday = DateFormatter()
         weekday.locale = Locale(identifier: "sv_SE")
+        weekday.timeZone = apiTimeZone
         weekday.dateFormat = "EEEE"
         let days = localDates.indices.filter { localDates[$0] >= todayKey }.map { i -> DayForecast in
             let date = dailyDateFormatter.date(from: localDates[i]) ?? Date(timeIntervalSince1970: dailyTimestamps[i].doubleValue + utcOffset.doubleValue)
