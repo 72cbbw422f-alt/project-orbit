@@ -17,6 +17,7 @@ enum WeatherWatchRules {
     static let forecastHorizonHours: TimeInterval = 8
     static let notificationHorizonHours: TimeInterval = 24
     static let windGustThreshold = 15.0
+    static let windSpeedThreshold = 11.0
 
     /// Shared precipitation thresholds keep dashboard and detail rows in sync.
     static func isRainRisk(_ hour: HourForecast) -> Bool {
@@ -31,7 +32,11 @@ enum WeatherWatchRules {
     }
 
     static func isWindRisk(_ hour: HourForecast) -> Bool {
-        hour.gust >= windGustThreshold || hour.wind >= 11
+        isWindRisk(wind: hour.wind, gust: hour.gust)
+    }
+
+    static func isWindRisk(wind: Double, gust: Double) -> Bool {
+        gust >= windGustThreshold || wind >= windSpeedThreshold
     }
 
     static func isPrecipitationRisk(_ hour: HourForecast) -> Bool {
