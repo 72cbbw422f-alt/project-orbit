@@ -749,12 +749,21 @@ private enum OpenMeteoService {
             throw URLError(.cannotParseResponse)
         }
         let apiTimeZone = TimeZone(identifier: root["timezone"] as? String ?? "") ?? .current
+        // Open-Meteo's Unix daily timestamps represent UTC instants. Its
+        // utc_offset_seconds must be applied once to recover the API's local
+        // calendar date; format that shifted instant in GMT so the location's
+        // timezone is not applied a second time.
+        let dailyKeyFormatter = DateFormatter()
+        dailyKeyFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dailyKeyFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+        dailyKeyFormatter.dateFormat = "yyyy-MM-dd"
         let dailyDateFormatter = DateFormatter()
         dailyDateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dailyDateFormatter.timeZone = apiTimeZone
         dailyDateFormatter.dateFormat = "yyyy-MM-dd"
+        let utcOffsetInterval = TimeInterval(utcOffset.doubleValue)
         let localDates = dailyTimestamps.map {
-            dailyDateFormatter.string(from: Date(timeIntervalSince1970: $0.doubleValue + utcOffset.doubleValue))
+            dailyKeyFormatter.string(from: Date(timeIntervalSince1970: $0.doubleValue + utcOffsetInterval))
         }
         let hourlyDates = hourlyTimestamps.map { Date(timeIntervalSince1970: $0.doubleValue) }
         let displayHour = DateFormatter()
@@ -785,7 +794,7 @@ private enum OpenMeteoService {
                     gust: i < hourlyGusts.count ? hourlyGusts[i].doubleValue : 0)
             }
         let direction = number(current, "wind_direction_10m")
-        let todayKey = dailyDateFormatter.string(from: Date())
+        let todayKey = dailyKeyFormatter.string(from: Date().addingTimeInterval(utcOffsetInterval))
         guard let todayIndex = localDates.firstIndex(of: todayKey) else { throw URLError(.cannotParseResponse) }
         let clockFormatter = DateFormatter()
         clockFormatter.locale = Locale(identifier: "sv_SE")
