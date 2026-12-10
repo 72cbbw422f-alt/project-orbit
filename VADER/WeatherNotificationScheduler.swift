@@ -43,6 +43,12 @@ enum WeatherNotificationScheduler {
         legacyCleanupLock.unlock()
     }
 
+    private static func isLegacyCleanupInFlight() -> Bool {
+        legacyCleanupLock.lock()
+        defer { legacyCleanupLock.unlock() }
+        return legacyCleanupInFlight
+    }
+
     struct ForecastUpdate {
         let place: String
         let placeID: UUID
@@ -258,9 +264,14 @@ enum WeatherNotificationScheduler {
             return
         }
 
-        // Do not let the legacy single-place cache race the asynchronous
-        // one-time cleanup. The migration flag is committed only after iOS
-        // returns the pending snapshot and the cleanup request is issued.
+        // Startup begins this cleanup asynchronously. Do not schedule from the
+        // legacy single-place cache while its pending-request snapshot is in flight:
+        // those just-created requests would be indistinguishable from legacy orphans
+        // and could be removed by the cleanup callback.
+        guard !isLegacyCleanupInFlight() else { return }
+
+        // The migration flag is committed only after iOS returns the pending
+        // snapshot and the cleanup request is issued.
         let migrationKey = "Regnvakt.notifications.explicitPlaceMonitoringMigration.v1"
         if defaults.bool(forKey: migrationKey) {
             // No registered forecasts means no monitored place currently has a
