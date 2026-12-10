@@ -518,7 +518,7 @@ private struct ReferenceWeatherHome: View {
 
         let maxGust = max(weather.windGust, nearTermHours.map(\.gust).max() ?? 0)
         let maxWind = max(weather.wind, nearTermHours.map(\.wind).max() ?? 0)
-        if windWatchEnabled && (maxGust >= 15 || maxWind >= 11) {
+        if windWatchEnabled && WeatherWatchRules.isWindRisk(wind: maxWind, gust: maxGust) {
             return ("Kraftiga vindar", String(format: "Vind upp till %.1f m/s och byar upp till %.1f m/s i prognosen.", maxWind, maxGust), "wind", "VINDRISK", Color.orange)
         }
 
