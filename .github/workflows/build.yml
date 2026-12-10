@@ -218,6 +218,41 @@ jobs:
           PY
           echo "Verified packaged IPA archive, app assets, ARM64 executable, embedded MapLibre and runtime linkage"
 
+      - name: Inspect compiled app icon rendition
+        run: |
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
+          PACKAGED_APP="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -s "$PACKAGED_APP/Assets.car"
+          xcrun --find assetutil
+          xcrun assetutil --info "$PACKAGED_APP/Assets.car" > "$VERIFY_DIR/assets.json"
+          python3 - "$VERIFY_DIR/assets.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              assets = json.load(stream)
+          if not isinstance(assets, list):
+              raise SystemExit("Unexpected assetutil output: expected a JSON array")
+          matches = []
+          for item in assets:
+              if not isinstance(item, dict):
+                  continue
+              searchable = " ".join(str(item.get(key, "")) for key in ("Name", "AssetType", "Idiom", "Subtype"))
+              if "appicon" in searchable.lower() or "icon image" in searchable.lower():
+                  matches.append(item)
+          print(f"assetutil inspected {len(assets)} compiled asset renditions")
+          if not matches:
+              print("No explicitly named AppIcon rendition found; first asset records for diagnosis:")
+              for item in assets[:12]:
+                  print(json.dumps(item, sort_keys=True))
+          else:
+              print("Compiled app icon candidate renditions:")
+              for item in matches:
+                  print(json.dumps(item, sort_keys=True))
+          PY
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
