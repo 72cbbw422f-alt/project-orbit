@@ -197,8 +197,8 @@ jobs:
           test -s "$PACKAGED_APP/Assets.car"
           test -f "$PACKAGED_APP/VADRA"
           test -f "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre"
-          lipo -verify_arch arm64 "$PACKAGED_APP/VADRA"
-          lipo -verify_arch arm64 "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre"
+          lipo "$PACKAGED_APP/VADRA" -verify_arch arm64
+          lipo "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre" -verify_arch arm64
           otool -L "$PACKAGED_APP/VADRA" | grep -F "@rpath/MapLibre.framework/MapLibre"
           otool -l "$PACKAGED_APP/VADRA" | grep -F "@executable_path/Frameworks"
           python3 - "$PACKAGED_APP/Info.plist" "$APP_VERSION" "$BUILD_VERSION" <<'PY'
