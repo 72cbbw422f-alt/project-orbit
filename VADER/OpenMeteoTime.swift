@@ -16,6 +16,15 @@ enum OpenMeteoTime {
         }
     }
 
+    static func date(forLocalDateKey key: String, timeZone: TimeZone) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: key)
+    }
+
     static func currentDailyDateKey(now: Date, utcOffsetSeconds: Double) -> String {
         dailyDateKeys(
             unixTimestamps: [now.timeIntervalSince1970],
