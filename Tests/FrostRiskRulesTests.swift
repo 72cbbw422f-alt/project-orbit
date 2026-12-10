@@ -276,21 +276,35 @@ final class WeatherRiskAssessmentTests: XCTestCase {
         XCTAssertTrue(result.hasForecastData)
     }
 
-    func testAssessmentIncludesWindFromCurrentConditionsAndForecast() {
+    func testAssessmentUsesSharedWindThresholdsForCurrentAndForecastConditions() {
         let now = date("2026-12-06T10:00:00+01:00")
-        let forecast = hour(at: now.addingTimeInterval(2 * 3600), condition: "Mulet", gust: 15)
-
+        let belowThreshold = WeatherRiskAssessment.evaluate(
+            weather: weather(wind: 10, gust: 14.9), hours: [],
+            smhiActive: false, smhiLevel: "", now: now
+        )
         let currentWind = WeatherRiskAssessment.evaluate(
             weather: weather(wind: 11), hours: [],
             smhiActive: false, smhiLevel: "", now: now
         )
-        let forecastWind = WeatherRiskAssessment.evaluate(
-            weather: weather(), hours: [forecast],
+        let forecastBelowThreshold = hour(
+            at: now.addingTimeInterval(2 * 3600), condition: "Mulet", wind: 10.9, gust: 14.9
+        )
+        let forecastAtThreshold = hour(
+            at: now.addingTimeInterval(3 * 3600), condition: "Mulet", gust: 15
+        )
+        let forecastBelow = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [forecastBelowThreshold],
+            smhiActive: false, smhiLevel: "", now: now
+        )
+        let forecastAt = WeatherRiskAssessment.evaluate(
+            weather: weather(), hours: [forecastAtThreshold],
             smhiActive: false, smhiLevel: "", now: now
         )
 
+        XCTAssertFalse(belowThreshold.wind)
         XCTAssertTrue(currentWind.wind)
-        XCTAssertTrue(forecastWind.wind)
+        XCTAssertFalse(forecastBelow.wind)
+        XCTAssertTrue(forecastAt.wind)
     }
 
     func testOfficialWarningIsRiskOnlyWhenActiveAndRedLevelIsExplicit() {
