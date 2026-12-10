@@ -62,6 +62,9 @@ final class WeatherWatchRulesTests: XCTestCase {
         XCTAssertFalse(WeatherWatchRules.isWindRisk(hour("Mulet", wind: 10.9, gust: 14.9)))
         XCTAssertTrue(WeatherWatchRules.isWindRisk(hour("Mulet", gust: 15)))
         XCTAssertTrue(WeatherWatchRules.isWindRisk(hour("Mulet", wind: 11)))
+        XCTAssertFalse(WeatherWatchRules.isWindRisk(wind: 10.9, gust: 14.9))
+        XCTAssertTrue(WeatherWatchRules.isWindRisk(wind: 0, gust: 15))
+        XCTAssertTrue(WeatherWatchRules.isWindRisk(wind: 11, gust: 0))
     }
 
     private func stockholmDate(_ iso8601: String) -> Date {
