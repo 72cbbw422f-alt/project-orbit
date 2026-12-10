@@ -635,7 +635,7 @@ enum WeatherNotificationScheduler {
                 clearLegacyWeatherNotificationsOnce()
                 return
             }
-            let ids = requests.map(\\.identifier).filter { identifier in
+            let ids = requests.map(\.identifier).filter { identifier in
                 identifier.hasPrefix(prefix) &&
                     !validPlacePrefixes.contains(where: { identifier.hasPrefix($0) })
             }
