@@ -32,6 +32,17 @@ final class OpenMeteoTimeTests: XCTestCase {
         )
     }
 
+    func testLocalDateKeyParsesAtMidnightInRequestedTimezone() {
+        let timezone = TimeZone(identifier: "America/Los_Angeles")!
+        let date = OpenMeteoTime.date(forLocalDateKey: "2026-12-10", timeZone: timezone)!
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timezone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        XCTAssertEqual(formatter.string(from: date), "2026-12-10 00:00")
+        XCTAssertEqual(OpenMeteoTime.date(forLocalDateKey: "invalid", timeZone: timezone), nil)
+    }
+
     func testCurrentDateUsesTheSameOffsetRuleAsForecastDays() {
         let now = utc("2026-12-10T23:30:00Z")
         XCTAssertEqual(
