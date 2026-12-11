@@ -105,11 +105,11 @@ private enum RadarService {
     }
 
     private static func tileURL(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D, zoom: Double) throws -> URL {
-        let tileCount = pow(2.0, zoom)
-        let latitude = min(85.0511, max(-85.0511, coordinate.latitude))
-        let x = Int(floor((coordinate.longitude + 180.0) / 360.0 * tileCount))
-        let radians = latitude * .pi / 180.0
-        let y = Int(floor((1.0 - log(tan(radians) + 1.0 / cos(radians)) / .pi) / 2.0 * tileCount))
+        guard let position = RadarTilePosition.make(coordinate: coordinate, zoom: Int(zoom)) else {
+            throw URLError(.badURL)
+        }
+        let x = position.x
+        let y = position.y
         let normalizedHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let normalizedFramePath = frame.path.hasPrefix("/") ? frame.path : "/\(frame.path)"
         let path = "\(normalizedHost)\(normalizedFramePath)/512/\(Int(zoom))/\(x)/\(y)/10/1_1.png"
@@ -286,15 +286,13 @@ private enum RadarService {
 
     static func hasPrecipitation(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws -> Bool {
         let zoom = frame.provider == .libreWXR ? 12.0 : 7.0
-        let tileCount = pow(2.0, zoom)
-        let latitude = min(85.0511, max(-85.0511, coordinate.latitude))
-        let xPosition = (coordinate.longitude + 180.0) / 360.0 * tileCount
-        let latitudeRadians = latitude * .pi / 180.0
-        let yPosition = (1.0 - log(tan(latitudeRadians) + 1.0 / cos(latitudeRadians)) / .pi) / 2.0 * tileCount
-        let tileX = Int(floor(xPosition))
-        let tileY = Int(floor(yPosition))
-        let pixelX = min(511, max(0, Int((xPosition - Double(tileX)) * 512)))
-        let pixelY = min(511, max(0, Int((yPosition - Double(tileY)) * 512)))
+        guard let position = RadarTilePosition.make(coordinate: coordinate, zoom: Int(zoom)) else {
+            throw URLError(.badURL)
+        }
+        let tileX = position.x
+        let tileY = position.y
+        let pixelX = position.pixelX
+        let pixelY = position.pixelY
         let normalizedHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let normalizedFramePath = frame.path.hasPrefix("/") ? frame.path : "/\(frame.path)"
         let urlString = "\(normalizedHost)\(normalizedFramePath)/512/\(Int(zoom))/\(tileX)/\(tileY)/10/1_1.png"
@@ -330,8 +328,11 @@ private enum RadarService {
         var opaqueSamples = 0
         for dy in -2...2 {
             for dx in -2...2 {
-                let px = min(width - 1, max(0, pixelX + dx))
-                let py = min(height - 1, max(0, pixelY + dy))
+                let px = pixelX + dx
+                let py = pixelY + dy
+                // Do not clamp out-of-tile samples onto the edge pixel: that
+                // duplicates edge values and can manufacture a false hit.
+                guard px >= 0, px < width, py >= 0, py < height else { continue }
                 let alpha = pixels[(py * width + px) * bytesPerPixel + 3]
                 if alpha > 24 { opaqueSamples += 1 }
             }
