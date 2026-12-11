@@ -356,6 +356,7 @@ private enum RadarService {
     }
 
     static func hasPrecipitation(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws -> Bool {
+        try Task.checkCancellation()
         let zoom = frame.provider == .libreWXR ? 12 : 7
         guard let center = RadarTilePosition.make(coordinate: coordinate, zoom: zoom) else {
             throw URLError(.badURL)
@@ -389,11 +390,13 @@ private enum RadarService {
             }
             var result: [String: (pixels: [UInt8], width: Int, height: Int)] = [:]
             for try await (x, y, pixels, width, height) in group {
+                try Task.checkCancellation()
                 result["\(x),\(y)"] = (pixels, width, height)
             }
             return result
         }
 
+        try Task.checkCancellation()
         var opaqueSamples = 0
         for sample in samples {
             guard let tile = tiles["\(sample.tileX),\(sample.tileY)"],
@@ -886,6 +889,7 @@ struct RadarMapView: View {
     @State private var showRadar = true
     @State private var radarAtPlace = "Kontrollerar radar över vald plats…"
     @State private var radarPlaceRequestID = UUID()
+    @State private var radarPlaceTask: Task<Void, Never>?
     @State private var nowcastRequestID = UUID()
     @State private var showTypeInfo = false
     @State private var nowcastPoints: [NowcastPoint] = []
@@ -1671,37 +1675,55 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
 
     @MainActor
     private func refreshRadarAtPlace() async {
-        // Each inspection owns a token. Only the newest request for the same
-        // frame and coordinate may publish a result to the UI.
-        let requestID = UUID()
-        radarPlaceRequestID = requestID
-        let requestedCoordinateKey = coordinateKey
+        // A newer probe replaces the old one instead of leaving obsolete tile
+        // downloads and image decoding running in the background.
+        radarPlaceRequestID = UUID()
+        let requestID = radarPlaceRequestID
+        radarPlaceTask?.cancel()
 
-        guard !isPlaying else { return }
-        guard showRadar, let frame = selectedFrame, frame.provider == .rainViewer || frame.provider == .libreWXR else {
+        guard !isPlaying else {
+            radarPlaceTask = nil
+            return
+        }
+        guard showRadar, let frame = selectedFrame,
+              frame.provider == .rainViewer || frame.provider == .libreWXR else {
+            radarPlaceTask = nil
             radarAtPlace = "Platsavläsning inte tillgänglig för denna radarkälla"
             return
         }
 
-        do {
-            let hit = try await RadarService.hasPrecipitation(
-                host: radarHost,
-                frame: frame,
-                coordinate: mapCoordinate
-            )
-            guard radarPlaceRequestID == requestID,
-                  !isPlaying,
-                  showRadar,
-                  selectedFrame?.id == frame.id,
-                  coordinateKey == requestedCoordinateKey else { return }
-            radarAtPlace = hit ? "Radarträff vid vald plats" : "Ingen tydlig radarträff vid vald plats"
-        } catch {
-            guard radarPlaceRequestID == requestID,
-                  !isPlaying,
-                  showRadar,
-                  selectedFrame?.id == frame.id,
-                  coordinateKey == requestedCoordinateKey else { return }
-            radarAtPlace = "Kunde inte läsa av radar över vald plats"
+        let requestedCoordinateKey = coordinateKey
+        let host = radarHost
+        let requestedCoordinate = mapCoordinate
+        let task = Task { @MainActor in
+            do {
+                let hit = try await RadarService.hasPrecipitation(
+                    host: host,
+                    frame: frame,
+                    coordinate: requestedCoordinate
+                )
+                try Task.checkCancellation()
+                guard radarPlaceRequestID == requestID,
+                      !isPlaying,
+                      showRadar,
+                      selectedFrame?.id == frame.id,
+                      coordinateKey == requestedCoordinateKey else { return }
+                radarAtPlace = hit ? "Radarträff vid vald plats" : "Ingen tydlig radarträff vid vald plats"
+            } catch is CancellationError {
+                // Superseded probes are expected; they must not replace the UI status.
+            } catch {
+                guard radarPlaceRequestID == requestID,
+                      !isPlaying,
+                      showRadar,
+                      selectedFrame?.id == frame.id,
+                      coordinateKey == requestedCoordinateKey else { return }
+                radarAtPlace = "Kunde inte läsa av radar över vald plats"
+            }
+        }
+        radarPlaceTask = task
+        await task.value
+        if radarPlaceRequestID == requestID {
+            radarPlaceTask = nil
         }
     }
 
