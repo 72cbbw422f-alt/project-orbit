@@ -42,6 +42,43 @@ private struct RadarFrame: Identifiable, Equatable {
 }
 
 private enum RadarService {
+    private struct TilePixels: Sendable {
+        let x: Int
+        let y: Int
+        let pixels: [UInt8]
+        let width: Int
+        let height: Int
+    }
+
+    // Multiple place probes can overlap briefly before an older task observes
+    // cancellation. Share the same tile operation instead of issuing duplicate
+    // network requests for an identical provider/frame/zoom/x/y key.
+    private actor TilePixelRequestCoordinator {
+        private var inFlight: [String: Task<TilePixels, Error>] = [:]
+
+        func value(
+            for key: String,
+            operation: @escaping @Sendable () async throws -> TilePixels
+        ) async throws -> TilePixels {
+            if let existing = inFlight[key] {
+                return try await existing.value
+            }
+
+            let task = Task { try await operation() }
+            inFlight[key] = task
+            do {
+                let value = try await task.value
+                inFlight[key] = nil
+                return value
+            } catch {
+                inFlight[key] = nil
+                throw error
+            }
+        }
+    }
+
+    private static let tilePixelRequestCoordinator = TilePixelRequestCoordinator()
+
     private final class TilePixelCacheEntry: NSObject {
         let pixels: [UInt8]
         let width: Int
@@ -306,10 +343,31 @@ private enum RadarService {
     }
 
     private static func fetchTilePixels(host: String, framePath: String, zoom: Int, x: Int, y: Int) async throws -> (Int, Int, [UInt8], Int, Int) {
-        let cacheKey = "\(host)|\(framePath)|\(zoom)|\(x)|\(y)" as NSString
+        let key = "\(host)|\(framePath)|\(zoom)|\(x)|\(y)"
+        let cacheKey = key as NSString
         try Task.checkCancellation()
         if let cached = tilePixelCache.object(forKey: cacheKey) {
             return (x, y, cached.pixels, cached.width, cached.height)
+        }
+
+        let tile = try await tilePixelRequestCoordinator.value(for: key) {
+            try await downloadTilePixels(host: host, framePath: framePath, zoom: zoom, x: x, y: y, cacheKey: cacheKey)
+        }
+        try Task.checkCancellation()
+        return (tile.x, tile.y, tile.pixels, tile.width, tile.height)
+    }
+
+    private static func downloadTilePixels(
+        host: String,
+        framePath: String,
+        zoom: Int,
+        x: Int,
+        y: Int,
+        cacheKey: NSString
+    ) async throws -> TilePixels {
+        try Task.checkCancellation()
+        if let cached = tilePixelCache.object(forKey: cacheKey) {
+            return TilePixels(x: x, y: y, pixels: cached.pixels, width: cached.width, height: cached.height)
         }
 
         let urlString = "\(host)\(framePath)/512/\(zoom)/\(x)/\(y)/10/1_1.png"
@@ -325,9 +383,6 @@ private enum RadarService {
 
         let width = cgImage.width
         let height = cgImage.height
-        // The pixel offsets are calculated for the requested 512px tile
-        // matrix. Reject unexpected image dimensions instead of sampling
-        // incorrect pixels or silently reporting a false radar hit.
         guard width == 512, height == 512 else { throw URLError(.cannotDecodeContentData) }
         let bytesPerPixel = 4
         var pixels = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
@@ -352,7 +407,7 @@ private enum RadarService {
             forKey: cacheKey,
             cost: pixels.count
         )
-        return (x, y, pixels, width, height)
+        return TilePixels(x: x, y: y, pixels: pixels, width: width, height: height)
     }
 
     static func hasPrecipitation(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws -> Bool {
