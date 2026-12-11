@@ -61,6 +61,7 @@ targets:
       - path: VADER/OpenMeteoTime.swift
       - path: VADER/RadarNowcastParser.swift
       - path: VADER/RadarTilePosition.swift
+      - path: VADER/TilePixelRequestCoordinator.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vader.VADERTests
