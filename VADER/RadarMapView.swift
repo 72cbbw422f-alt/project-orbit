@@ -284,18 +284,8 @@ private enum RadarService {
         return (manifest.host, Array(frames.suffix(25)))
     }
 
-    static func hasPrecipitation(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws -> Bool {
-        let zoom = frame.provider == .libreWXR ? 12.0 : 7.0
-        guard let position = RadarTilePosition.make(coordinate: coordinate, zoom: Int(zoom)) else {
-            throw URLError(.badURL)
-        }
-        let tileX = position.x
-        let tileY = position.y
-        let pixelX = position.pixelX
-        let pixelY = position.pixelY
-        let normalizedHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let normalizedFramePath = frame.path.hasPrefix("/") ? frame.path : "/\(frame.path)"
-        let urlString = "\(normalizedHost)\(normalizedFramePath)/512/\(Int(zoom))/\(tileX)/\(tileY)/10/1_1.png"
+    private static func fetchTilePixels(host: String, framePath: String, zoom: Int, x: Int, y: Int) async throws -> (Int, Int, [UInt8], Int, Int) {
+        let urlString = "\(host)\(framePath)/512/\(zoom)/\(x)/\(y)/10/1_1.png"
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
@@ -307,6 +297,7 @@ private enum RadarService {
 
         let width = cgImage.width
         let height = cgImage.height
+        guard width > 0, height > 0 else { throw URLError(.cannotDecodeContentData) }
         let bytesPerPixel = 4
         var pixels = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
         let rendered = pixels.withUnsafeMutableBytes { buffer -> Bool in
@@ -324,18 +315,54 @@ private enum RadarService {
             return true
         }
         guard rendered else { throw URLError(.cannotDecodeContentData) }
+        return (x, y, pixels, width, height)
+    }
 
-        var opaqueSamples = 0
+    static func hasPrecipitation(host: String, frame: RadarFrame, coordinate: CLLocationCoordinate2D) async throws -> Bool {
+        let zoom = frame.provider == .libreWXR ? 12 : 7
+        guard let center = RadarTilePosition.make(coordinate: coordinate, zoom: zoom) else {
+            throw URLError(.badURL)
+        }
+        let normalizedHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normalizedFramePath = frame.path.hasPrefix("/") ? frame.path : "/\(frame.path)"
+
+        // Resolve every pixel in the 5x5 probe to its real tile. At most four
+        // tiles are needed, and duplicate requests are removed before fetching.
+        var samples: [(tileX: Int, tileY: Int, pixelX: Int, pixelY: Int)] = []
+        var tileKeys = Set<String>()
         for dy in -2...2 {
             for dx in -2...2 {
-                let px = pixelX + dx
-                let py = pixelY + dy
-                // Do not clamp out-of-tile samples onto the edge pixel: that
-                // duplicates edge values and can manufacture a false hit.
-                guard px >= 0, px < width, py >= 0, py < height else { continue }
-                let alpha = pixels[(py * width + px) * bytesPerPixel + 3]
-                if alpha > 24 { opaqueSamples += 1 }
+                guard let point = center.offsetByPixels(dx: dx, dy: dy, zoom: zoom) else { continue }
+                samples.append((point.x, point.y, point.pixelX, point.pixelY))
+                tileKeys.insert("\(point.x),\(point.y)")
             }
+        }
+
+        let tileCoordinates = tileKeys.compactMap { key -> (Int, Int)? in
+            let parts = key.split(separator: ",")
+            guard parts.count == 2, let x = Int(parts[0]), let y = Int(parts[1]) else { return nil }
+            return (x, y)
+        }
+        let tiles = try await withThrowingTaskGroup(of: (Int, Int, [UInt8], Int, Int).self) { group in
+            for (x, y) in tileCoordinates {
+                group.addTask {
+                    try await fetchTilePixels(host: normalizedHost, framePath: normalizedFramePath,
+                                              zoom: zoom, x: x, y: y)
+                }
+            }
+            var result: [String: (pixels: [UInt8], width: Int, height: Int)] = [:]
+            for try await (x, y, pixels, width, height) in group {
+                result["\(x),\(y)"] = (pixels, width, height)
+            }
+            return result
+        }
+
+        var opaqueSamples = 0
+        for sample in samples {
+            guard let tile = tiles["\(sample.tileX),\(sample.tileY)"],
+                  sample.pixelX < tile.width, sample.pixelY < tile.height else { continue }
+            let alphaIndex = (sample.pixelY * tile.width + sample.pixelX) * 4 + 3
+            if tile.pixels[alphaIndex] > 24 { opaqueSamples += 1 }
         }
         return opaqueSamples >= 2
     }
