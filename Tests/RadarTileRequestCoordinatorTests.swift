@@ -1,5 +1,4 @@
 import XCTest
-@testable import VADERTests
 
 private actor RequestCounter {
     private var storage = 0
