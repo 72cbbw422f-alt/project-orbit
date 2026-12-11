@@ -42,6 +42,27 @@ private struct RadarFrame: Identifiable, Equatable {
 }
 
 private enum RadarService {
+    private final class TilePixelCacheEntry: NSObject {
+        let pixels: [UInt8]
+        let width: Int
+        let height: Int
+
+        init(pixels: [UInt8], width: Int, height: Int) {
+            self.pixels = pixels
+            self.width = width
+            self.height = height
+        }
+    }
+
+    // Tile probes often revisit the same frame while the selected place or
+    // scrubber changes. Keep a bounded in-memory cache to avoid downloading
+    // and decoding identical neighboring tiles repeatedly.
+    private static let tilePixelCache: NSCache<NSString, TilePixelCacheEntry> = {
+        let cache = NSCache<NSString, TilePixelCacheEntry>()
+        cache.totalCostLimit = 24 * 1024 * 1024
+        return cache
+    }()
+
     // LibreWXR/RainViewer normally publish a new observed frame every ten minutes.
     // Permit a short upstream delay, but never silently call an old image live.
     private static let maximumObservedFrameAge: TimeInterval = 20 * 60
@@ -285,19 +306,29 @@ private enum RadarService {
     }
 
     private static func fetchTilePixels(host: String, framePath: String, zoom: Int, x: Int, y: Int) async throws -> (Int, Int, [UInt8], Int, Int) {
+        let cacheKey = "\(host)|\(framePath)|\(zoom)|\(x)|\(y)" as NSString
+        try Task.checkCancellation()
+        if let cached = tilePixelCache.object(forKey: cacheKey) {
+            return (x, y, cached.pixels, cached.width, cached.height)
+        }
+
         let urlString = "\(host)\(framePath)/512/\(zoom)/\(x)/\(y)/10/1_1.png"
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await URLSession.shared.data(for: request)
+        try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let image = UIImage(data: data),
               let cgImage = image.cgImage else { throw URLError(.cannotDecodeContentData) }
 
         let width = cgImage.width
         let height = cgImage.height
-        guard width > 0, height > 0 else { throw URLError(.cannotDecodeContentData) }
+        // The pixel offsets are calculated for the requested 512px tile
+        // matrix. Reject unexpected image dimensions instead of sampling
+        // incorrect pixels or silently reporting a false radar hit.
+        guard width == 512, height == 512 else { throw URLError(.cannotDecodeContentData) }
         let bytesPerPixel = 4
         var pixels = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
         let rendered = pixels.withUnsafeMutableBytes { buffer -> Bool in
@@ -315,6 +346,12 @@ private enum RadarService {
             return true
         }
         guard rendered else { throw URLError(.cannotDecodeContentData) }
+        try Task.checkCancellation()
+        tilePixelCache.setObject(
+            TilePixelCacheEntry(pixels: pixels, width: width, height: height),
+            forKey: cacheKey,
+            cost: pixels.count
+        )
         return (x, y, pixels, width, height)
     }
 
