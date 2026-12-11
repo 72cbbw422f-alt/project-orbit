@@ -344,14 +344,13 @@ private enum RadarService {
 
     private static func fetchTilePixels(host: String, framePath: String, zoom: Int, x: Int, y: Int) async throws -> (Int, Int, [UInt8], Int, Int) {
         let key = "\(host)|\(framePath)|\(zoom)|\(x)|\(y)"
-        let cacheKey = key as NSString
         try Task.checkCancellation()
-        if let cached = tilePixelCache.object(forKey: cacheKey) {
+        if let cached = tilePixelCache.object(forKey: key as NSString) {
             return (x, y, cached.pixels, cached.width, cached.height)
         }
 
         let tile = try await tilePixelRequestCoordinator.value(for: key) {
-            try await downloadTilePixels(host: host, framePath: framePath, zoom: zoom, x: x, y: y, cacheKey: cacheKey)
+            try await downloadTilePixels(host: host, framePath: framePath, zoom: zoom, x: x, y: y, cacheKey: key)
         }
         try Task.checkCancellation()
         return (tile.x, tile.y, tile.pixels, tile.width, tile.height)
@@ -363,10 +362,10 @@ private enum RadarService {
         zoom: Int,
         x: Int,
         y: Int,
-        cacheKey: NSString
+        cacheKey: String
     ) async throws -> TilePixels {
         try Task.checkCancellation()
-        if let cached = tilePixelCache.object(forKey: cacheKey) {
+        if let cached = tilePixelCache.object(forKey: cacheKey as NSString) {
             return TilePixels(x: x, y: y, pixels: cached.pixels, width: cached.width, height: cached.height)
         }
 
@@ -404,7 +403,7 @@ private enum RadarService {
         try Task.checkCancellation()
         tilePixelCache.setObject(
             TilePixelCacheEntry(pixels: pixels, width: width, height: height),
-            forKey: cacheKey,
+            forKey: cacheKey as NSString,
             cost: pixels.count
         )
         return TilePixels(x: x, y: y, pixels: pixels, width: width, height: height)
