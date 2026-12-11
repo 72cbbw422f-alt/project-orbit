@@ -44,6 +44,11 @@ private struct RadarFrame: Identifiable, Equatable {
 private enum RadarService {
     private typealias TilePixels = RadarTilePixels
 
+    private struct TileCoordinate: Hashable {
+        let x: Int
+        let y: Int
+    }
+
     // Multiple place probes share one in-flight request per exact tile key.
     private static let tilePixelRequestCoordinator = TilePixelRequestCoordinator()
 
@@ -388,32 +393,29 @@ private enum RadarService {
 
         // Resolve every pixel in the 5x5 probe to its real tile. At most four
         // tiles are needed, and duplicate requests are removed before fetching.
-        var samples: [(tileX: Int, tileY: Int, pixelX: Int, pixelY: Int)] = []
-        var tileKeys = Set<String>()
+        var samples: [(tile: TileCoordinate, pixelX: Int, pixelY: Int)] = []
+        var tileCoordinates = Set<TileCoordinate>()
         for dy in -2...2 {
             for dx in -2...2 {
                 guard let point = center.offsetByPixels(dx: dx, dy: dy, zoom: zoom) else { continue }
-                samples.append((point.x, point.y, point.pixelX, point.pixelY))
-                tileKeys.insert("\(point.x),\(point.y)")
+                let tile = TileCoordinate(x: point.x, y: point.y)
+                samples.append((tile, point.pixelX, point.pixelY))
+                tileCoordinates.insert(tile)
             }
         }
 
-        let tileCoordinates = tileKeys.compactMap { key -> (Int, Int)? in
-            let parts = key.split(separator: ",")
-            guard parts.count == 2, let x = Int(parts[0]), let y = Int(parts[1]) else { return nil }
-            return (x, y)
-        }
-        let tiles = try await withThrowingTaskGroup(of: (Int, Int, [UInt8], Int, Int).self) { group in
-            for (x, y) in tileCoordinates {
+        let tiles = try await withThrowingTaskGroup(of: (TileCoordinate, [UInt8], Int, Int).self) { group in
+            for tile in tileCoordinates {
                 group.addTask {
-                    try await fetchTilePixels(host: normalizedHost, framePath: normalizedFramePath,
-                                              zoom: zoom, x: x, y: y)
+                    let result = try await fetchTilePixels(host: normalizedHost, framePath: normalizedFramePath,
+                                                           zoom: zoom, x: tile.x, y: tile.y)
+                    return (tile, result.2, result.3, result.4)
                 }
             }
-            var result: [String: (pixels: [UInt8], width: Int, height: Int)] = [:]
-            for try await (x, y, pixels, width, height) in group {
+            var result: [TileCoordinate: (pixels: [UInt8], width: Int, height: Int)] = [:]
+            for try await (tile, pixels, width, height) in group {
                 try Task.checkCancellation()
-                result["\(x),\(y)"] = (pixels, width, height)
+                result[tile] = (pixels, width, height)
             }
             return result
         }
@@ -421,7 +423,7 @@ private enum RadarService {
         try Task.checkCancellation()
         var opaqueSamples = 0
         for sample in samples {
-            guard let tile = tiles["\(sample.tileX),\(sample.tileY)"],
+            guard let tile = tiles[sample.tile],
                   sample.pixelX < tile.width, sample.pixelY < tile.height else { continue }
             let alphaIndex = (sample.pixelY * tile.width + sample.pixelX) * 4 + 3
             if tile.pixels[alphaIndex] > 24 { opaqueSamples += 1 }
