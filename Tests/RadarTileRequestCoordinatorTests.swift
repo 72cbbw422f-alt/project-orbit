@@ -57,7 +57,7 @@ final class RadarTileRequestCoordinatorTests: XCTestCase {
             } as RadarTilePixels
             XCTFail("The first request should fail.")
         } catch {
-            XCTAssertEqual(error as? URLError, URLError(.badServerResponse))
+            XCTAssertEqual((error as? URLError)?.code, .badServerResponse)
         }
 
         let retry = try await coordinator.value(for: "provider|frame|12|10|20") {
