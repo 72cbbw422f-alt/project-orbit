@@ -42,41 +42,9 @@ private struct RadarFrame: Identifiable, Equatable {
 }
 
 private enum RadarService {
-    private struct TilePixels: Sendable {
-        let x: Int
-        let y: Int
-        let pixels: [UInt8]
-        let width: Int
-        let height: Int
-    }
+    private typealias TilePixels = RadarTilePixels
 
-    // Multiple place probes can overlap briefly before an older task observes
-    // cancellation. Share the same tile operation instead of issuing duplicate
-    // network requests for an identical provider/frame/zoom/x/y key.
-    private actor TilePixelRequestCoordinator {
-        private var inFlight: [String: Task<TilePixels, Error>] = [:]
-
-        func value(
-            for key: String,
-            operation: @escaping @Sendable () async throws -> TilePixels
-        ) async throws -> TilePixels {
-            if let existing = inFlight[key] {
-                return try await existing.value
-            }
-
-            let task = Task { try await operation() }
-            inFlight[key] = task
-            do {
-                let value = try await task.value
-                inFlight[key] = nil
-                return value
-            } catch {
-                inFlight[key] = nil
-                throw error
-            }
-        }
-    }
-
+    // Multiple place probes share one in-flight request per exact tile key.
     private static let tilePixelRequestCoordinator = TilePixelRequestCoordinator()
 
     private final class TilePixelCacheEntry: NSObject {
