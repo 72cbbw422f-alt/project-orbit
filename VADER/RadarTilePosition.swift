@@ -7,6 +7,22 @@ struct RadarTilePosition: Equatable {
     let pixelX: Int
     let pixelY: Int
 
+    func offsetByPixels(dx: Int, dy: Int, zoom: Int, tileSize: Int = 512) -> RadarTilePosition? {
+        guard zoom >= 0, zoom <= 22, tileSize > 0 else { return nil }
+        let tileCount = 1 << zoom
+        let globalX = x * tileSize + pixelX + dx
+        let globalY = y * tileSize + pixelY + dy
+        let rawTileX = Int(floor(Double(globalX) / Double(tileSize)))
+        let rawTileY = Int(floor(Double(globalY) / Double(tileSize)))
+        let wrappedX = ((rawTileX % tileCount) + tileCount) % tileCount
+        let boundedY = min(tileCount - 1, max(0, rawTileY))
+        let localX = globalX - rawTileX * tileSize
+        let localY = globalY - rawTileY * tileSize
+        return RadarTilePosition(x: wrappedX, y: boundedY,
+                                 pixelX: min(tileSize - 1, max(0, localX)),
+                                 pixelY: min(tileSize - 1, max(0, localY)))
+    }
+
     static func make(coordinate: CLLocationCoordinate2D, zoom: Int, tileSize: Int = 512) -> RadarTilePosition? {
         guard zoom >= 0, zoom <= 22, tileSize > 0,
               coordinate.latitude.isFinite, coordinate.longitude.isFinite,
