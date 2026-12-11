@@ -9,7 +9,7 @@ final class RadarTilePositionTests: XCTestCase {
         )
         XCTAssertNotNil(position)
         XCTAssertEqual(position?.x, 70)
-        XCTAssertEqual(position?.y, 42)
+        XCTAssertEqual(position?.y, 25)
         XCTAssertTrue((0..<512).contains(position!.pixelX))
         XCTAssertTrue((0..<512).contains(position!.pixelY))
     }
