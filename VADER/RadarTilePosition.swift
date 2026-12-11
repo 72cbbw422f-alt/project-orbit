@@ -11,13 +11,14 @@ struct RadarTilePosition: Equatable {
         guard zoom >= 0, zoom <= 22, tileSize > 0 else { return nil }
         let tileCount = 1 << zoom
         let globalX = x * tileSize + pixelX + dx
-        let globalY = y * tileSize + pixelY + dy
+        let worldPixelHeight = tileCount * tileSize
+        let globalY = min(worldPixelHeight - 1, max(0, y * tileSize + pixelY + dy))
         let rawTileX = Int(floor(Double(globalX) / Double(tileSize)))
-        let rawTileY = Int(floor(Double(globalY) / Double(tileSize)))
+        let rawTileY = globalY / tileSize
         let wrappedX = ((rawTileX % tileCount) + tileCount) % tileCount
         let boundedY = min(tileCount - 1, max(0, rawTileY))
         let localX = globalX - rawTileX * tileSize
-        let localY = globalY - rawTileY * tileSize
+        let localY = globalY % tileSize
         return RadarTilePosition(x: wrappedX, y: boundedY,
                                  pixelX: min(tileSize - 1, max(0, localX)),
                                  pixelY: min(tileSize - 1, max(0, localY)))
