@@ -42,7 +42,7 @@ final class RadarTilePositionTests: XCTestCase {
 
     func testPixelOffsetsCrossIntoNeighboringTiles() {
         let center = RadarTilePosition.make(
-            coordinate: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+            coordinate: CLLocationCoordinate2D(latitude: 0, longitude: -0.1),
             zoom: 2
         )!
         let east = center.offsetByPixels(dx: 2, dy: 0, zoom: 2)!
