@@ -40,6 +40,37 @@ final class RadarTilePositionTests: XCTestCase {
         }
     }
 
+    func testPixelOffsetsCrossIntoNeighboringTiles() {
+        let center = RadarTilePosition.make(
+            coordinate: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+            zoom: 2
+        )!
+        let east = center.offsetByPixels(dx: 2, dy: 0, zoom: 2)!
+        XCTAssertEqual(east.x, center.x + 1)
+        XCTAssertEqual(east.pixelX, 1)
+
+        let west = center.offsetByPixels(dx: -center.pixelX - 1, dy: 0, zoom: 2)!
+        XCTAssertEqual(west.x, center.x - 1)
+        XCTAssertEqual(west.pixelX, 511)
+    }
+
+    func testPixelOffsetsWrapAtAntimeridianAndClampAtPoles() {
+        let eastEdge = RadarTilePosition.make(
+            coordinate: CLLocationCoordinate2D(latitude: 0, longitude: 179.999),
+            zoom: 2
+        )!
+        let wrapped = eastEdge.offsetByPixels(dx: 2, dy: 0, zoom: 2)!
+        XCTAssertEqual(wrapped.x, 0)
+
+        let north = RadarTilePosition.make(
+            coordinate: CLLocationCoordinate2D(latitude: 90, longitude: 0),
+            zoom: 2
+        )!
+        let northNeighbor = north.offsetByPixels(dx: 0, dy: -2, zoom: 2)!
+        XCTAssertEqual(northNeighbor.y, 0)
+        XCTAssertEqual(northNeighbor.pixelY, 0)
+    }
+
     func testRejectsNonFiniteAndInvalidCoordinatesOrZoom() {
         XCTAssertNil(RadarTilePosition.make(coordinate: CLLocationCoordinate2D(latitude: .nan, longitude: 0), zoom: 7))
         XCTAssertNil(RadarTilePosition.make(coordinate: CLLocationCoordinate2D(latitude: 91, longitude: 0), zoom: 7))
