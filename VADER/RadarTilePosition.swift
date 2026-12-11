@@ -39,10 +39,18 @@ struct RadarTilePosition: Equatable {
         let radians = latitude * .pi / 180.0
         let yPosition = (1.0 - log(tan(radians) + 1.0 / cos(radians)) / .pi) / 2.0 * Double(tileCount)
 
-        let x = min(tileCount - 1, max(0, Int(floor(xPosition))))
-        let y = min(tileCount - 1, max(0, Int(floor(yPosition))))
-        let pixelX = min(tileSize - 1, max(0, Int((xPosition - floor(xPosition)) * Double(tileSize))))
-        let pixelY = min(tileSize - 1, max(0, Int((yPosition - floor(yPosition)) * Double(tileSize))))
+        // Convert to bounded world-pixel coordinates before splitting into
+        // tile and pixel components. Clamping only the tile index is not
+        // enough: at the Mercator poles the floating-point remainder can be
+        // slightly negative and incorrectly produce pixel 511 in tile 0.
+        let worldPixelLimit = tileCount * tileSize
+        let globalX = Int(floor(xPosition * Double(tileSize)))
+        let globalY = min(worldPixelLimit - 1, max(0, Int(floor(yPosition * Double(tileSize)))))
+        let wrappedGlobalX = ((globalX % worldPixelLimit) + worldPixelLimit) % worldPixelLimit
+        let x = wrappedGlobalX / tileSize
+        let y = globalY / tileSize
+        let pixelX = wrappedGlobalX % tileSize
+        let pixelY = globalY % tileSize
         return RadarTilePosition(x: x, y: y, pixelX: pixelX, pixelY: pixelY)
     }
 }
