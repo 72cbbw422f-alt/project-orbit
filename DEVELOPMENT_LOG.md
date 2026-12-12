@@ -1622,3 +1622,15 @@
 - Branch: feature/frost-notification-audit.
 - PR #1 hålls öppen som draft och mergas inte.
 - Artifacten är unsigned och kräver giltig signering/provisionering för installation.
+
+
+## CI #1369 – fullständig verifiering av aktuell PR-head – 2026-12-12
+
+- Verifierad commit: `654c3008068311f77d5f6286cfc02fc3cbea1350`.
+- GitHub Actions-körning #1369 (`48966173686`) slutfördes med **success** i samtliga 14 steg.
+- Frost risk unit tests, iOS device build, unsigned IPA packaging, payload verification, compiled app icon inspection och artifact upload passerade.
+- Artefakt: `Regnvakt-1.0.1369-build-1369.1`, ID `16613880335`, storlek 4 814 583 byte.
+- Artefaktens SHA-256: `22b4339ebb81cc1154ddf1e8fb7461e23ea80fa6bc83cf1b60f3eaab759e9108`.
+- Körning: https://github.com/72cbbw422f-alt/project-orbit/actions/runs/48966173686
+- Begränsning: artefakten är osignerad. CI verifierar inte verklig radarvisning, notisleverans eller bakgrundskörning på fysisk iPhone.
+- PR #1 är fortsatt öppen som draft och har inte mergats.
