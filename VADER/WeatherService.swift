@@ -482,7 +482,10 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         let message = error.localizedDescription
         Task { @MainActor [weak self] in
-            self?.status = message.isEmpty
+            // A delayed GPS failure must not overwrite the status for a place
+            // the user has explicitly selected (or opened from a notification).
+            guard let self, !self.prefersExplicitPlaceSelection else { return }
+            self.status = message.isEmpty
                 ? "Kunde inte hämta position – sök efter ort eller stad."
                 : "Kunde inte hämta position – sök efter ort eller stad. (\(message))"
         }
