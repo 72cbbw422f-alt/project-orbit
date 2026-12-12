@@ -50,6 +50,17 @@ enum WeatherWatchRules {
         return try? JSONDecoder().decode([String: Value].self, from: data)
     }
 
+    /// Removes exactly one coordinate-keyed forecast while preserving every
+    /// other monitored location in the registry.
+    static func removingForecastLocation<Value>(
+        _ locationID: String,
+        from registry: [String: Value]
+    ) -> [String: Value] {
+        var updated = registry
+        updated.removeValue(forKey: locationID)
+        return updated
+    }
+
     /// Parses the stable coordinate identifier stored in weather notification payloads.
     /// Rejects malformed or out-of-range values so a tapped notification cannot route
     /// the app to an unintended location.
