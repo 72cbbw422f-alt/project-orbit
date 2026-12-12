@@ -1,9 +1,17 @@
 name: Build Regnvakt iOS
 
 on:
+  # Feature branches are validated through their pull request only.
+  # This avoids running the same macOS build twice for each PR commit.
   push:
-    branches: [main, feature/wind-radar]
+    branches: [main]
+  pull_request:
+    branches: [feature/wind-radar]
   workflow_dispatch:
+
+concurrency:
+  group: regnvakt-ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,18 +31,78 @@ jobs:
           xcode-select -p
 
       - name: Install XcodeGen
-        run: brew install xcodegen librsvg
-
-      - name: Render verified Regnvakt app icon
         run: |
-          rsvg-convert -w 1024 -h 1024 VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          curl -L --fail --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o /tmp/xcodegen.zip
+          ditto -x -k /tmp/xcodegen.zip /tmp/xcodegen
+          XCODEGEN_BIN="$(find /tmp/xcodegen -type f -name xcodegen -perm -111 | head -n 1)"
+          test -n "$XCODEGEN_BIN"
+          sudo install "$XCODEGEN_BIN" /usr/local/bin/xcodegen
+          xcodegen --version
+
+      - name: Render original Regnvakt app icon
+        run: |
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
+
+      - name: Verify rendered Regnvakt app icon
+        run: |
           sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1024, 1024):
+              raise SystemExit(f"Unexpected app icon dimensions: {width}x{height}")
+          if len(data) < 20000:
+              raise SystemExit(f"Rendered app icon looks unexpectedly small: {len(data)} bytes")
+          print(f"Verified rendered 1024x1024 Regnvakt icon ({len(data)} bytes)")
+          PY
 
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Select available iPhone simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          devices = [
+              device
+              for runtime_devices in data.get("devices", {}).values()
+              for device in runtime_devices
+              if device.get("isAvailable") and device.get("name", "").startswith("iPhone")
+          ]
+          if not devices:
+              raise SystemExit("No available iPhone simulator is installed on this runner")
+          print(devices[0]["udid"])
+          ')"
+          echo "SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          echo "Selected simulator: $DEVICE_ID"
+
+      - name: Run frost risk unit tests
+        timeout-minutes: 15
+        run: |
+          xcodebuild \
+            -project VADER.xcodeproj \
+            -scheme VADERTests \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${SIMULATOR_ID}" \
+            -parallel-testing-enabled NO \
+            -maximum-concurrent-test-simulator-destinations 1 \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
       - name: Build for iOS device
         run: |
+          APP_VERSION="1.0.${GITHUB_RUN_NUMBER}"
+          BUILD_VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "Building Regnvakt version $APP_VERSION ($BUILD_VERSION)"
           xcodebuild \
             -project VADER.xcodeproj \
             -scheme VADER \
@@ -43,8 +111,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
-            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-            MARKETING_VERSION="1.0.${GITHUB_RUN_NUMBER}" \
+            CURRENT_PROJECT_VERSION="$BUILD_VERSION" \
+            MARKETING_VERSION="$APP_VERSION" \
             build
 
       - name: Package unsigned IPA
@@ -57,15 +125,146 @@ jobs:
             APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/VADER.app"
           fi
           test -d "$APP_PATH"
+          APP_EXECUTABLE="$APP_PATH/VADRA"
+          test -f "$APP_EXECUTABLE"
+          MAPLIBRE_FRAMEWORK="$APP_PATH/Frameworks/MapLibre.framework"
+          test -d "$MAPLIBRE_FRAMEWORK" || { echo "MapLibre.framework is missing from the app bundle"; exit 1; }
+          test -f "$MAPLIBRE_FRAMEWORK/MapLibre"
+          otool -L "$APP_EXECUTABLE" | grep -F "@rpath/MapLibre.framework/MapLibre"
+          otool -l "$APP_EXECUTABLE" | grep -F "@executable_path/Frameworks"
+          echo "Verified embedded MapLibre framework and executable Frameworks runpath"
+          python3 - "$APP_PATH/Info.plist" <<'PY'
+          import plistlib
+          import sys
+          from pathlib import Path
+
+          plist_path = Path(sys.argv[1])
+          if not plist_path.is_file():
+              raise SystemExit(f"Built app Info.plist is missing: {plist_path}")
+          with plist_path.open("rb") as plist_file:
+              info = plistlib.load(plist_file)
+
+          expected_identifier = "app.walnut8211.vadra.weather-refresh"
+          identifiers = info.get("BGTaskSchedulerPermittedIdentifiers", [])
+          background_modes = info.get("UIBackgroundModes", [])
+          if expected_identifier not in identifiers:
+              raise SystemExit(f"Missing BGTaskScheduler identifier: {expected_identifier}")
+          if "fetch" not in background_modes:
+              raise SystemExit("Built app is missing UIBackgroundModes: fetch")
+          if info.get("CFBundleIdentifier") != "app.walnut8211.vadra":
+              raise SystemExit(f"Unexpected bundle identifier: {info.get('CFBundleIdentifier')}")
+
+          print("Validated built Info.plist: bundle ID, BGTaskScheduler identifier and fetch background mode")
+          PY
+          EXPECTED_VERSION="$APP_VERSION"
+          EXPECTED_BUILD="$BUILD_VERSION"
+          python3 - "$APP_PATH/Info.plist" "$EXPECTED_VERSION" "$EXPECTED_BUILD" <<'PY'
+          import plistlib
+          import sys
+          from pathlib import Path
+
+          plist_path = Path(sys.argv[1])
+          with plist_path.open("rb") as plist_file:
+              info = plistlib.load(plist_file)
+
+          actual_version = str(info.get("CFBundleShortVersionString", ""))
+          actual_build = str(info.get("CFBundleVersion", ""))
+          expected_version, expected_build = sys.argv[2], sys.argv[3]
+          if actual_version != expected_version:
+              raise SystemExit(f"Unexpected app version: {actual_version}; expected {expected_version}")
+          if actual_build != expected_build:
+              raise SystemExit(f"Unexpected build number: {actual_build}; expected {expected_build}")
+
+          print(f"Verified Regnvakt version {actual_version} ({actual_build})")
+          PY
           mkdir -p build/ipa/Payload
           cp -R "$APP_PATH" build/ipa/Payload/
           cd build/ipa
-          /usr/bin/zip -qry VADER-unsigned.ipa Payload
+          IPA_NAME="Regnvakt-${APP_VERSION}-build-${BUILD_VERSION}.ipa"
+          /usr/bin/zip -qry "$IPA_NAME" Payload
+          echo "IPA_PATH=build/ipa/$IPA_NAME" >> "$GITHUB_ENV"
+          echo "Created $IPA_NAME"
+
+      - name: Verify packaged IPA payload
+        run: |
+          test -s "$IPA_PATH"
+          unzip -t "$IPA_PATH"
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
+          PACKAGED_APP="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$PACKAGED_APP"
+          test -s "$PACKAGED_APP/Assets.car"
+          test -f "$PACKAGED_APP/VADRA"
+          test -f "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre"
+          lipo "$PACKAGED_APP/VADRA" -verify_arch arm64
+          lipo "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre" -verify_arch arm64
+          otool -L "$PACKAGED_APP/VADRA" | grep -F "@rpath/MapLibre.framework/MapLibre"
+          otool -l "$PACKAGED_APP/VADRA" | grep -F "@executable_path/Frameworks"
+          python3 - "$PACKAGED_APP/Info.plist" "$APP_VERSION" "$BUILD_VERSION" <<'PY'
+          import plistlib
+          import sys
+          with open(sys.argv[1], "rb") as stream:
+              info = plistlib.load(stream)
+          expected = ("app.walnut8211.vadra", sys.argv[2], sys.argv[3])
+          actual = (
+              info.get("CFBundleIdentifier"),
+              info.get("CFBundleShortVersionString"),
+              info.get("CFBundleVersion"),
+          )
+          if actual != expected:
+              raise SystemExit(f"Packaged IPA metadata mismatch: {actual!r} != {expected!r}")
+          print(f"Packaged IPA verified: {actual[0]} {actual[1]} ({actual[2]})")
+          PY
+          echo "Verified packaged IPA archive, app assets, ARM64 executable, embedded MapLibre and runtime linkage"
+
+      - name: Inspect compiled app icon rendition
+        run: |
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
+          PACKAGED_APP="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -s "$PACKAGED_APP/Assets.car"
+          xcrun --find assetutil
+          xcrun assetutil --info "$PACKAGED_APP/Assets.car" > "$VERIFY_DIR/assets.json"
+          python3 - "$VERIFY_DIR/assets.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              assets = json.load(stream)
+          if not isinstance(assets, list):
+              raise SystemExit("Unexpected assetutil output: expected a JSON array")
+          matches = [
+              item for item in assets
+              if isinstance(item, dict)
+              and item.get("AssetType") == "Icon Image"
+              and item.get("Name") == "AppIcon"
+              and item.get("Idiom") == "phone"
+              and item.get("PixelWidth") == 1024
+              and item.get("PixelHeight") == 1024
+              and item.get("State") == "Normal"
+          ]
+          print(f"assetutil inspected {len(assets)} compiled asset renditions")
+          if not matches:
+              print("No valid 1024x1024 phone AppIcon rendition found.")
+              print("Icon-related records for diagnosis:")
+              for item in assets:
+                  if isinstance(item, dict) and (
+                      "icon" in str(item.get("AssetType", "")).lower()
+                      or "appicon" in str(item.get("Name", "")).lower()
+                  ):
+                      print(json.dumps(item, sort_keys=True))
+              raise SystemExit("Packaged app is missing its required compiled AppIcon rendition")
+          print("Verified compiled AppIcon rendition:")
+          for item in matches:
+              print(json.dumps(item, sort_keys=True))
+          PY
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Regnvakt-unsigned-IPA
-          path: build/ipa/VADER-unsigned.ipa
+          name: Regnvakt-${{ env.APP_VERSION }}-build-${{ env.BUILD_VERSION }}
+          path: ${{ env.IPA_PATH }}
           if-no-files-found: error
           retention-days: 14
