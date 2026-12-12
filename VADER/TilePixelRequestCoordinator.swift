@@ -36,6 +36,9 @@ actor TilePixelRequestCoordinator {
 
         do {
             let result = try await entry.task.value
+            // Awaiting an unstructured shared task does not automatically
+            // propagate cancellation from this individual waiter.
+            try Task.checkCancellation()
             removeEntry(for: key, matching: entry.id)
             return result
         } catch {
