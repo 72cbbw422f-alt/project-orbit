@@ -1094,4 +1094,27 @@ final class WeatherNotificationBudgetTests: XCTestCase {
             .reconcileCurrentRegistry
         )
     }
+
+    func testDecodeForecastRegistryTreatsMissingDataAsEmptyRegistry() {
+        let decoded: [String: String]? = WeatherWatchRules.decodeForecastRegistry(nil)
+        XCTAssertEqual(decoded, [:])
+    }
+
+    func testDecodeForecastRegistryPreservesValidStoredLocations() throws {
+        let expected = ["north": "forecast-north", "south": "forecast-south"]
+        let data = try JSONEncoder().encode(expected)
+
+        let decoded: [String: String]? = WeatherWatchRules.decodeForecastRegistry(data)
+
+        XCTAssertEqual(decoded, expected)
+    }
+
+    func testDecodeForecastRegistryRejectsCorruptDataInsteadOfReturningEmptyRegistry() {
+        let corruptData = Data("{not-valid-json".utf8)
+
+        let decoded: [String: String]? = WeatherWatchRules.decodeForecastRegistry(corruptData)
+
+        XCTAssertNil(decoded, "Corrupt persisted state must be distinguishable from a genuinely missing registry.")
+    }
+
 }
