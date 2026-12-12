@@ -21,6 +21,13 @@ targets:
   VADER:
     type: application
     platform: iOS
+    info:
+      path: VADER/Info.plist
+      properties:
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.walnut8211.vadra.weather-refresh
+        UIBackgroundModes:
+          - fetch
     sources:
       - path: VADER
     dependencies:
@@ -39,3 +46,24 @@ targets:
         INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_UIStatusBarHidden: YES
         INFOPLIST_KEY_CFBundleIconName: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @loader_path/Frameworks"
+
+  VADERTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+      - path: VADER/FrostRiskRules.swift
+      - path: VADER/WeatherWatchRules.swift
+      - path: VADER/WeatherNotificationBudget.swift
+      - path: VADER/SMHIWarningNotificationPolicy.swift
+      - path: VADER/WeatherModels.swift
+      - path: VADER/OpenMeteoTime.swift
+      - path: VADER/RadarNowcastParser.swift
+      - path: VADER/RadarTilePosition.swift
+      - path: VADER/TilePixelRequestCoordinator.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vader.VADERTests
+        PRODUCT_NAME: VADERTests
+        GENERATE_INFOPLIST_FILE: YES
