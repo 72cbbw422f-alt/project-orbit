@@ -1634,3 +1634,15 @@
 - Körning: https://github.com/72cbbw422f-alt/project-orbit/actions/runs/48966173686
 - Begränsning: artefakten är osignerad. CI verifierar inte verklig radarvisning, notisleverans eller bakgrundskörning på fysisk iPhone.
 - PR #1 är fortsatt öppen som draft och har inte mergats.
+
+
+## CI #1370 – verifiering av dokumentationscommit – 2026-12-12
+
+- Verifierad commit: `429476ab43d7f4338cd048a3c47ae3c09acf53e1`.
+- GitHub Actions-körning #1370 (`48967032499`) slutfördes med **success** i samtliga 14 steg.
+- Frost risk unit tests, iOS device build, unsigned IPA packaging, payload verification, compiled app icon inspection och artifact upload passerade.
+- Artefakt: `Regnvakt-1.0.1370-build-1370.1`, ID `16614001895`, storlek 4 814 584 byte.
+- Artefaktens SHA-256: `d070046e781c6eeedd4b8d21200ae174ab3cb66b4462bfeefb67779b8a80da8c`.
+- Körning: https://github.com/72cbbw422f-alt/project-orbit/actions/runs/48967032499
+- Begränsning: artefakten är osignerad. CI verifierar inte verklig radarvisning eller notisleverans på fysisk iPhone.
+- PR #1 är fortsatt öppen som draft och har inte mergats.
