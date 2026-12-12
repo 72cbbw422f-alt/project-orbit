@@ -1450,11 +1450,11 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                             HStack(alignment: .bottom, spacing: 5) {
                                 ForEach(nowcastPoints.prefix(6)) { point in
                                     VStack(spacing: 2) {
-                                        Text(String(format: "%.1f", point.precipitationRate ?? 0))
+                                        Text(point.precipitationRate.map { String(format: "%.1f", $0) } ?? "—")
                                             .font(.system(size: 13, weight: .bold).monospacedDigit())
                                             .foregroundStyle(.white)
                                         Capsule()
-                                            .fill(Color.cyan.opacity(0.9))
+                                            .fill(Color.cyan.opacity(point.precipitationRate == nil ? 0.25 : 0.9))
                                             .frame(maxWidth: 38)
                                             .frame(height: max(3, min(30, CGFloat(point.precipitationRate ?? 0) * 18)))
                                         Text(point.time.formatted(date: .omitted, time: .shortened))
@@ -1794,10 +1794,14 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
 
             switch result.coverage {
             case .ok:
-                let hasPrecipitation = parsed.contains { ($0.precipitationRate ?? 0) >= 0.1 }
-                nowcastStatus = hasPrecipitation
-                    ? "Radarbaserad korttidsprognos. Staplarna visar nederbördsintensitet (mm/h)."
-                    : "Ingen nederbörd väntas de närmaste prognostimmarna. Värdena visas i mm/h."
+                switch result.precipitationStatus {
+                case .precipitation:
+                    nowcastStatus = "Radarbaserad korttidsprognos. Staplarna visar nederbördsintensitet (mm/h)."
+                case .noPrecipitation:
+                    nowcastStatus = "Ingen nederbörd väntas de närmaste prognostimmarna. Värdena visas i mm/h."
+                case .unknown:
+                    nowcastStatus = "Radarbaserad närprognos saknar giltiga nederbördsvärden just nu."
+                }
             case .temporarilyUnavailable:
                 nowcastStatus = "MET Norway levererar ingen radarbaserad närprognos just nu. Övriga radarlager fungerar fortfarande."
                 nowcastPoints = []
