@@ -987,15 +987,44 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         )
     }
 
+    func testPreservablePendingForecastAcceptsSnapshotAtMaximumAgeBoundary() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let alert = PendingForecastAlert(
+            identifier: "regnvakt.weather.north.rain.boundary",
+            locationID: "north",
+            watch: "rain",
+            generatedAt: now.addingTimeInterval(-4 * 60 * 60),
+            eventDate: now.addingTimeInterval(60),
+            fireDate: now.addingTimeInterval(30)
+        )
+
+        XCTAssertEqual(
+            WeatherNotificationBudget.preservablePendingForecastIdentifiers(
+                alerts: [alert],
+                registeredLocationIDs: ["north"],
+                enabledWatchTypes: ["rain"],
+                now: now
+            ),
+            [alert.identifier]
+        )
+    }
+
     func testPreservablePendingForecastRejectsSnapshotAtMaximumAgeBoundaryPlusOneSecond() {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let alert = PendingForecastAlert(
-            identifier: "old", locationID: "north", watch: "rain",
+            identifier: "regnvakt.weather.north.rain.old",
+            locationID: "north",
+            watch: "rain",
             generatedAt: now.addingTimeInterval(-(4 * 60 * 60 + 1)),
-            eventDate: now.addingTimeInterval(60), fireDate: now.addingTimeInterval(30)
+            eventDate: now.addingTimeInterval(60),
+            fireDate: now.addingTimeInterval(30)
         )
+
         XCTAssertTrue(WeatherNotificationBudget.preservablePendingForecastIdentifiers(
-            alerts: [alert], registeredLocationIDs: ["north"], enabledWatchTypes: ["rain"], now: now
+            alerts: [alert],
+            registeredLocationIDs: ["north"],
+            enabledWatchTypes: ["rain"],
+            now: now
         ).isEmpty)
     }
 
