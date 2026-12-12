@@ -591,7 +591,7 @@ enum WeatherNotificationScheduler {
             // Do not continue with destructive cleanup when persisted state is
             // unreadable; the registry is the source of truth for all places.
             guard var registry = try? JSONDecoder().decode([String: StoredForecast].self, from: data) else { return }
-            registry.removeValue(forKey: rawLocationID)
+            registry = WeatherWatchRules.removingForecastLocation(rawLocationID, from: registry)
             guard let updated = try? JSONEncoder().encode(registry) else { return }
             defaults.set(updated, forKey: forecastRegistryKey)
         }
