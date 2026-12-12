@@ -238,7 +238,10 @@ enum WeatherNotificationBudget {
         guard maximumForecastAge >= 0 else { return [] }
         return Set(alerts.compactMap { alert in
             let age = now.timeIntervalSince(alert.generatedAt)
+            let locationToken = alert.locationID.replacingOccurrences(of: ",", with: "_")
+            let expectedIdentifierPrefix = "regnvakt.weather.\(locationToken).\(alert.watch)."
             guard !alert.identifier.isEmpty,
+                  alert.identifier.hasPrefix(expectedIdentifierPrefix),
                   registeredLocationIDs.contains(alert.locationID),
                   enabledWatchTypes.contains(alert.watch),
                   age >= 0, age <= maximumForecastAge,
