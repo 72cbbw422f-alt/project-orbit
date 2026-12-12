@@ -1577,3 +1577,27 @@
 - Kodcommits: `afa46d1a8d505fae852ceb93b79a0007f2d6e8d8`, `e22850e97ffea81cd02e9dbcc8bb945dc0461beb`, `bcadf40e745c0c90caaa30ad88ad2e709d62a503`
 - Branch: feature/frost-notification-audit
 - PR #1 hålls öppen som draft och mergas inte.
+
+
+## 2026-12-12 – samordna parallella radarhämtningar och verifiera CI #1366
+
+### Ändring
+- Flyttade samordningen av identiska radar-tile-hämtningar till den fristående `TilePixelRequestCoordinator`-aktören.
+- Varje pågående hämtning har ett UUID. Avslut eller fel får endast rensa den cachepost som tillhör exakt samma hämtning; en äldre väntare kan därmed inte radera en nyare post för samma nyckel.
+- Lade till XCTest för identiska samtidiga anrop, separata nycklar samt återförsök efter fel.
+- Ersatte strängbaserad tile-koordinatdeduplicering i radarproben med `TileCoordinate: Hashable`.
+- Behöll den befintliga pixelcachen och dess kostnadsgräns på 24 MiB.
+
+### Verifiering
+- GitHub Actions #1366 (run `48870355070`) slutfördes med conclusion `success`.
+- Samtliga 14 arbetssteg godkända: ikonrendering och kontroll, Xcode-projektgenerering, XCTest, iOS-enhetsbygge, IPA-paketering, payloadkontroll, ARM64-kontroll, MapLibre-inbäddning/länkning, kompilerad ikonrendition och artifact-uppladdning.
+- Artifact: `Regnvakt-1.0.1366-build-1366.1`, 4 815 279 byte.
+- SHA-256: `4e907ec2f018d4886917d84665120d4de0c3cba29bcfad530d693297beb0870d`.
+- CI verifierar bygg- och paketeringskedjan; fysisk iPhone-testning av radarens upplevda flyt och nätverksbeteende återstår.
+
+### Git
+- Radar tile-samordning: `70ea8bf` och efterföljande test-/koordinatändringar.
+- Senaste verifierade kodcommit: `725e33318f37bf8c9865c81640b89b1b2c3c61ac`.
+- Branch: feature/frost-notification-audit.
+- PR #1 hålls öppen som draft och mergas inte.
+- Artifacten är en CI-byggprodukt, inte ett godkännande för extern distribution eller fysisk användartestning.
