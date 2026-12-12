@@ -80,6 +80,48 @@ final class RadarNowcastParserTests: XCTestCase {
         XCTAssertEqual(result.points.first?.amountNextHour, 0)
     }
 
+    func testPrecipitationStatusIsUnknownWhenEveryMeasurementIsMissing() throws {
+        let data = Data("""
+        {
+          "properties": {
+            "meta": { "radar_coverage": "ok" },
+            "timeseries": [{
+              "time": "2026-11-24T07:05:00Z",
+              "data": {
+                "instant": { "details": {} },
+                "next_1_hours": { "details": {} }
+              }
+            }]
+          }
+        }
+        """.utf8)
+
+        let result = try RadarNowcastParser.parse(data)
+        XCTAssertEqual(result.precipitationStatus, .unknown)
+    }
+
+    func testPrecipitationStatusDistinguishesRainFromDryForecast() throws {
+        func result(rate: Double) throws -> RadarNowcastResult {
+            let data = Data("""
+            {
+              "properties": {
+                "meta": { "radar_coverage": "ok" },
+                "timeseries": [{
+                  "time": "2026-11-24T07:05:00Z",
+                  "data": {
+                    "instant": { "details": { "precipitation_rate": \\(rate) } }
+                  }
+                }]
+              }
+            }
+            """.utf8)
+            return try RadarNowcastParser.parse(data)
+        }
+
+        XCTAssertEqual(try result(rate: 0.0).precipitationStatus, .noPrecipitation)
+        XCTAssertEqual(try result(rate: 0.2).precipitationStatus, .precipitation)
+    }
+
     func testMalformedDocumentThrows() {
         XCTAssertThrowsError(try RadarNowcastParser.parse(Data("{}".utf8)))
     }
