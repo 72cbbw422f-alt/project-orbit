@@ -109,7 +109,7 @@ final class RadarNowcastParserTests: XCTestCase {
                 "timeseries": [{
                   "time": "2026-11-24T07:05:00Z",
                   "data": {
-                    "instant": { "details": { "precipitation_rate": \\(rate) } }
+                    "instant": { "details": { "precipitation_rate": \(rate) } }
                   }
                 }]
               }
