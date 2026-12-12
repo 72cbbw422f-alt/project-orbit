@@ -973,6 +973,8 @@ final class WeatherNotificationBudgetTests: XCTestCase {
                 generatedAt: now.addingTimeInterval(-60), eventDate: now.addingTimeInterval(60), fireDate: now.addingTimeInterval(30)),
             PendingForecastAlert(identifier: "disabled-watch", locationID: "north", watch: "snow",
                 generatedAt: now.addingTimeInterval(-60), eventDate: now.addingTimeInterval(60), fireDate: now.addingTimeInterval(30)),
+            PendingForecastAlert(identifier: "regnvakt.weather.north.snow.mismatch", locationID: "north", watch: "rain",
+                generatedAt: now.addingTimeInterval(-60), eventDate: now.addingTimeInterval(60), fireDate: now.addingTimeInterval(30)),
             PendingForecastAlert(identifier: "future-snapshot", locationID: "north", watch: "rain",
                 generatedAt: now.addingTimeInterval(60), eventDate: now.addingTimeInterval(120), fireDate: now.addingTimeInterval(90))
         ]
