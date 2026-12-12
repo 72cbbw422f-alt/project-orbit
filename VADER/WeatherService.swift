@@ -470,7 +470,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let isAuthorized = status == .authorizedAlways || status == .authorizedWhenInUse
         let isDenied = status == .denied || status == .restricted
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, !self.prefersExplicitPlaceSelection else { return }
             if isAuthorized {
                 requestLocation()
             } else if isDenied {
