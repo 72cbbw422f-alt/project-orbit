@@ -1466,7 +1466,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                                     .frame(maxWidth: .infinity)
                                     .frame(maxWidth: .infinity, alignment: .top)
                                     .accessibilityElement(children: .combine)
-                                    .accessibilityLabel("\(point.time.formatted(date: .omitted, time: .shortened)), \(String(format: "%.1f", point.precipitationRate ?? 0)) millimeter per hour")
+                                    .accessibilityLabel(point.precipitationRate.map { "\(point.time.formatted(date: .omitted, time: .shortened)), \(String(format: "%.1f", $0)) millimeter per hour" } ?? "\(point.time.formatted(date: .omitted, time: .shortened)), precipitation measurement unavailable")
                                 }
                             }
                             .fixedSize(horizontal: false, vertical: true)
