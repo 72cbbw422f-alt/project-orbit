@@ -43,7 +43,10 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let savedAt: Date
     }
     private let manager = CLLocationManager()
-    private let geocoder = CLGeocoder()
+    // Forward and reverse geocoding use separate instances so a place search
+    // cannot cancel an in-flight GPS reverse-geocoding request (or vice versa).
+    private let placeSearchGeocoder = CLGeocoder()
+    private let locationGeocoder = CLGeocoder()
     private var lastFetch: Date?
     private var weatherRequestID = UUID()
     // Prevent slower geocoding responses from replacing results for a newer query.
@@ -315,7 +318,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         placeSearchStatus = "Söker…"
         Task {
             do {
-                let placemarks = try await geocoder.geocodeAddressString(query, in: nil, preferredLocale: Locale(identifier: "sv_SE"))
+                let placemarks = try await placeSearchGeocoder.geocodeAddressString(query, in: nil, preferredLocale: Locale(identifier: "sv_SE"))
                 guard placeSearchRequestID == requestID else { return }
                 placeSearchResults = placemarks.compactMap { placemark in
                     guard let location = placemark.location else { return nil }
@@ -502,7 +505,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             let location = CLLocation(latitude: latitude, longitude: longitude)
             let placeName: String
             do {
-                let marks = try await geocoder.reverseGeocodeLocation(location, preferredLocale: Locale(identifier: "sv_SE"))
+                let marks = try await locationGeocoder.reverseGeocodeLocation(location, preferredLocale: Locale(identifier: "sv_SE"))
                 if let mark = marks.first {
                     placeName = [mark.locality, mark.subAdministrativeArea, mark.administrativeArea]
                         .compactMap { $0 }
