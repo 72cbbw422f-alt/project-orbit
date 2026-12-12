@@ -114,6 +114,10 @@ private enum RadarService {
             try await validateTile(host: host, frame: latestObserved, coordinate: coordinate)
             return (host, .libreWXR, frames, nil)
         } catch {
+            // Cancellation is a caller decision (for example, leaving the radar
+            // screen), not a provider failure. Never start fallback network work
+            // after the requesting task has been cancelled.
+            guard !Task.isCancelled else { throw CancellationError() }
             let libreError = "LibreWXR:s radarbild kunde inte hämtas"
             // SMHI remains an independent fallback using its official composite.
             do {
@@ -123,6 +127,7 @@ private enum RadarService {
                 }
                 return ("", .smhi, frames, libreError)
             } catch {
+                guard !Task.isCancelled else { throw CancellationError() }
                 let smhiError = smhiFailureDescription(error)
                 // RainViewer is the final independent fallback.
                 let (host, frames) = try await loadRainViewerFrames()
