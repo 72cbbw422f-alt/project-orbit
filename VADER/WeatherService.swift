@@ -498,6 +498,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             // the user has explicitly selected (or opened from a notification).
             guard let self,
                   !self.prefersExplicitPlaceSelection,
+                  !self.hasManualPlaceSearchIntent,
                   !self.isSearchingPlaces else { return }
             self.status = message.isEmpty
                 ? "Kunde inte hämta position – sök efter ort eller stad."
@@ -512,6 +513,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         Task { @MainActor [weak self] in
             guard let self,
                   !self.prefersExplicitPlaceSelection,
+                  !self.hasManualPlaceSearchIntent,
                   !self.isSearchingPlaces else { return }
             if let lastFetch, Date().timeIntervalSince(lastFetch) < 300 { return }
             lastFetch = Date()
