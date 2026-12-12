@@ -48,6 +48,30 @@ final class RadarTileRequestCoordinatorTests: XCTestCase {
         XCTAssertEqual(operationCount, 2, "Different tile coordinates must not be coalesced.")
     }
 
+
+    func testCancelledWaiterDoesNotReceiveSharedTileResult() async {
+        let coordinator = TilePixelRequestCoordinator()
+        let waiter = Task {
+            try await coordinator.value(for: "provider|frame|12|10|20") {
+                try await Task.sleep(nanoseconds: 100_000_000)
+                return RadarTilePixels(x: 10, y: 20, pixels: [7], width: 1, height: 1)
+            }
+        }
+
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        waiter.cancel()
+
+        do {
+            _ = try await waiter.value
+            XCTFail("A cancelled waiter must not receive a completed shared tile result.")
+        } catch is CancellationError {
+            // Expected: cancellation belongs to this waiter, not the shared operation.
+        } catch {
+            XCTFail("Unexpected error: \\(error)")
+        }
+    }
+
+
     func testFailedRequestIsRemovedAndCanBeRetried() async throws {
         let coordinator = TilePixelRequestCoordinator()
 
