@@ -315,6 +315,10 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let requestID = UUID()
         placeSearchRequestID = requestID
         isSearchingPlaces = true
+        // A manual search takes priority over an in-flight GPS forecast.
+        // Invalidate it before geocoding so its response cannot replace the
+        // weather view while the user is choosing a place.
+        weatherRequestID = UUID()
         placeSearchStatus = "Söker…"
         Task {
             do {
@@ -470,7 +474,9 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let isAuthorized = status == .authorizedAlways || status == .authorizedWhenInUse
         let isDenied = status == .denied || status == .restricted
         Task { @MainActor [weak self] in
-            guard let self, !self.prefersExplicitPlaceSelection else { return }
+            guard let self,
+                  !self.prefersExplicitPlaceSelection,
+                  !self.isSearchingPlaces else { return }
             if isAuthorized {
                 requestLocation()
             } else if isDenied {
@@ -484,7 +490,9 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         Task { @MainActor [weak self] in
             // A delayed GPS failure must not overwrite the status for a place
             // the user has explicitly selected (or opened from a notification).
-            guard let self, !self.prefersExplicitPlaceSelection else { return }
+            guard let self,
+                  !self.prefersExplicitPlaceSelection,
+                  !self.isSearchingPlaces else { return }
             self.status = message.isEmpty
                 ? "Kunde inte hämta position – sök efter ort eller stad."
                 : "Kunde inte hämta position – sök efter ort eller stad. (\(message))"
@@ -496,7 +504,9 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let latitude = location.coordinate.latitude
         let longitude = location.coordinate.longitude
         Task { @MainActor [weak self] in
-            guard let self, !self.prefersExplicitPlaceSelection else { return }
+            guard let self,
+                  !self.prefersExplicitPlaceSelection,
+                  !self.isSearchingPlaces else { return }
             if let lastFetch, Date().timeIntervalSince(lastFetch) < 300 { return }
             lastFetch = Date()
             // Claim the request before reverse geocoding. Otherwise a slow
