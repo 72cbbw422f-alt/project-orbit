@@ -1601,3 +1601,24 @@
 - Branch: feature/frost-notification-audit.
 - PR #1 hålls öppen som draft och mergas inte.
 - Artifacten är en CI-byggprodukt, inte ett godkännande för extern distribution eller fysisk användartestning.
+
+
+## 2026-12-12 – stoppa reservhämtningar efter avbruten radaruppgift
+
+### Fynd och ändring
+- Granskning av `RadarService.loadFrames(coordinate:)` visade att ett avbrott i LibreWXR-hämtningen kunde fångas som ett vanligt providerfel och följas av onödiga SMHI- och RainViewer-försök.
+- Lade in avbrottskontroll direkt i respektive fallback-gren. En avbruten anroparuppgift kastar nu `CancellationError` och startar inte nästa leverantör.
+- Verkliga providerfel fortsätter att använda befintlig fallbackordning.
+
+### Verifiering
+- CI #1368 (run `48965371980`) slutfördes med conclusion `success`.
+- Alla 14 steg godkända: ikonrendering/kontroll, Xcode-projektgenerering, frosttester, iOS-enhetsbygge, unsigned IPA-paketering, payloadkontroll, kompilerad ikonkontroll och artifact-uppladdning.
+- Artifact: `Regnvakt-1.0.1368-build-1368.1`, 4 814 582 byte.
+- SHA-256: `60da2de8ea083a1a2c728574e02ae62085533f7a2df76c92879f4111acc84ca9`.
+- CI bekräftar kompilering, tester och paketstruktur. Verkligt nätverksbeteende och kartans respons måste fortfarande provas på fysisk iPhone.
+
+### Git
+- Kodcommit: `1aa8736a5db57739385bfb79ebed2e0c9f894a22`.
+- Branch: feature/frost-notification-audit.
+- PR #1 hålls öppen som draft och mergas inte.
+- Artifacten är unsigned och kräver giltig signering/provisionering för installation.
