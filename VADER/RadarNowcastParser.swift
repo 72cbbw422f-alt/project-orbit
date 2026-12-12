@@ -26,7 +26,7 @@ struct RadarNowcastResult: Equatable {
     let points: [NowcastPoint]
 
     var precipitationStatus: RadarNowcastPrecipitationStatus {
-        let knownRates = points.compactMap(\\.precipitationRate)
+        let knownRates = points.compactMap(\.precipitationRate)
         guard !knownRates.isEmpty else { return .unknown }
         return knownRates.contains(where: { $0 >= 0.1 }) ? .precipitation : .noPrecipitation
     }
