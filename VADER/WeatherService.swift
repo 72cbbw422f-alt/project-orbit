@@ -54,6 +54,8 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     // A manually selected or notification-targeted place must not be replaced
     // by the delayed startup GPS callback. Explicit refresh re-enables GPS.
     private var prefersExplicitPlaceSelection = false
+    // Keep GPS from taking over while the user is considering manual search results.
+    private var hasManualPlaceSearchIntent = false
     // Invalidates forecast fetches started by an older monitoring toggle.
     private var monitoringRequestIDs: [UUID: UUID] = [:]
 
@@ -298,6 +300,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     func refresh() {
         prefersExplicitPlaceSelection = false
+        hasManualPlaceSearchIntent = false
         lastFetch = nil
         requestLocation()
     }
@@ -306,6 +309,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
             placeSearchRequestID = UUID()
+            hasManualPlaceSearchIntent = false
             placeSearchResults = []
             isSearchingPlaces = false
             placeSearchStatus = "Skriv en ort eller stad."
@@ -314,6 +318,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
         let requestID = UUID()
         placeSearchRequestID = requestID
+        hasManualPlaceSearchIntent = true
         isSearchingPlaces = true
         // A manual search takes priority over an in-flight GPS forecast.
         // Invalidate it before geocoding so its response cannot replace the
@@ -476,6 +481,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         Task { @MainActor [weak self] in
             guard let self,
                   !self.prefersExplicitPlaceSelection,
+                  !self.hasManualPlaceSearchIntent,
                   !self.isSearchingPlaces else { return }
             if isAuthorized {
                 requestLocation()
