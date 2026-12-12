@@ -46,6 +46,8 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let geocoder = CLGeocoder()
     private var lastFetch: Date?
     private var weatherRequestID = UUID()
+    // Prevent slower geocoding responses from replacing results for a newer query.
+    private var placeSearchRequestID = UUID()
     // A manually selected or notification-targeted place must not be replaced
     // by the delayed startup GPS callback. Explicit refresh re-enables GPS.
     private var prefersExplicitPlaceSelection = false
@@ -300,15 +302,21 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     func searchPlaces(_ query: String) {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
+            placeSearchRequestID = UUID()
             placeSearchResults = []
+            isSearchingPlaces = false
             placeSearchStatus = "Skriv en ort eller stad."
             return
         }
+
+        let requestID = UUID()
+        placeSearchRequestID = requestID
         isSearchingPlaces = true
         placeSearchStatus = "Söker…"
         Task {
             do {
                 let placemarks = try await geocoder.geocodeAddressString(query, in: nil, preferredLocale: Locale(identifier: "sv_SE"))
+                guard placeSearchRequestID == requestID else { return }
                 placeSearchResults = placemarks.compactMap { placemark in
                     guard let location = placemark.location else { return nil }
                     let name = [placemark.locality, placemark.subAdministrativeArea, placemark.administrativeArea]
@@ -320,13 +328,14 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 }
                 placeSearchStatus = placeSearchResults.isEmpty ? "Hittade ingen ort. Prova ett annat namn." : "Välj plats för att hämta väder."
             } catch {
+                guard placeSearchRequestID == requestID else { return }
                 placeSearchResults = []
                 placeSearchStatus = "Sökningen misslyckades. Kontrollera anslutningen och försök igen."
             }
+            guard placeSearchRequestID == requestID else { return }
             isSearchingPlaces = false
         }
     }
-
     func selectPlace(_ place: PlaceSearchResult) {
         prefersExplicitPlaceSelection = true
         savePlace(place)
