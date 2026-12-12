@@ -15,9 +15,21 @@ enum RadarNowcastCoverage: String, Equatable {
     case unknown
 }
 
+enum RadarNowcastPrecipitationStatus: Equatable {
+    case precipitation
+    case noPrecipitation
+    case unknown
+}
+
 struct RadarNowcastResult: Equatable {
     let coverage: RadarNowcastCoverage
     let points: [NowcastPoint]
+
+    var precipitationStatus: RadarNowcastPrecipitationStatus {
+        let knownRates = points.compactMap(\\.precipitationRate)
+        guard !knownRates.isEmpty else { return .unknown }
+        return knownRates.contains(where: { $0 >= 0.1 }) ? .precipitation : .noPrecipitation
+    }
 }
 
 enum RadarNowcastParser {
