@@ -27,6 +27,28 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         XCTAssertNil(registry)
     }
 
+    func testRemovingForecastLocationPreservesOtherMonitoredPlaces() {
+        let registry = [
+            "61.7275,17.1058": RegistryTestRecord(name: "Hudiksvall"),
+            "62.3908,17.3069": RegistryTestRecord(name: "Sundsvall")
+        ]
+
+        let updated = WeatherWatchRules.removingForecastLocation(
+            "61.7275,17.1058",
+            from: registry
+        )
+
+        XCTAssertNil(updated["61.7275,17.1058"])
+        XCTAssertEqual(updated["62.3908,17.3069"], RegistryTestRecord(name: "Sundsvall"))
+        XCTAssertEqual(updated.count, 1)
+    }
+
+    func testRemovingUnknownForecastLocationLeavesRegistryUnchanged() {
+        let registry = ["61.7275,17.1058": RegistryTestRecord(name: "Hudiksvall")]
+        let updated = WeatherWatchRules.removingForecastLocation("unknown", from: registry)
+        XCTAssertEqual(updated, registry)
+    }
+
     private func candidate(
         _ id: String,
         location: String = "place",
