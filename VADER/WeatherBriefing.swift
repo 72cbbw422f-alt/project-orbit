@@ -43,7 +43,7 @@ enum WeatherBriefingEngine {
             )
         }
 
-        let forecastHours = upcoming.map(\.0)
+        let forecastHours = upcoming.map { $0.0 }
         let low = forecastHours.map(\.temperature).min() ?? weather.temperature
         let high = forecastHours.map(\.temperature).max() ?? weather.temperature
         let strongestGust = forecastHours.map(\.gust).max() ?? weather.windGust
@@ -116,7 +116,8 @@ enum WeatherBriefingEngine {
             ("Eftermiddag", 16..<19, "sun.haze.fill"),
             ("Kväll och natt", 19..<24, "moon.stars.fill")
         ]
-        return groups.compactMap { title, hours, symbol in
+        return groups.compactMap { group in
+            let (title, hours, symbol) = group
             let matching = values.filter { hours.contains(calendar.component(.hour, from: $0.1)) }
             guard let first = matching.first?.0, let last = matching.last?.0 else { return nil }
             let low = matching.map { $0.0.temperature }.min() ?? first.temperature
