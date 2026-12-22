@@ -50,7 +50,8 @@ enum WeatherBriefingEngine {
         let high = forecastHours.map(\.temperature).max() ?? weather.temperature
         let strongestGust = forecastHours.map(\.gust).max() ?? weather.windGust
         let strongestWind = forecastHours.map(\.wind).max() ?? weather.wind
-        let wetHours = upcoming.filter { $0.0.precipitation >= 0.2 || $0.0.precipitationChance >= 50 }
+        // Keep the briefing aligned with the precipitation thresholds used by Vädervakten.
+        let wetHours = upcoming.filter { WeatherWatchRules.isPrecipitationRisk($0.0) }
         let firstWet = wetHours.first
         let condition = weather.condition.trimmingCharacters(in: .whitespacesAndNewlines)
         let windRisk = WeatherWatchRules.isWindRisk(wind: strongestWind, gust: strongestGust)
@@ -60,10 +61,8 @@ enum WeatherBriefingEngine {
             let time = firstWet.1.formatted(date: .omitted, time: .shortened)
             let kind = firstWet.0.condition.isEmpty ? "nederbörd" : firstWet.0.condition.lowercased()
             precipitationText = "Risk för \(kind) omkring kl. \(time)."
-        } else if forecastHours.allSatisfy({ $0.precipitationChance < 50 && $0.precipitation < 0.2 }) {
-            precipitationText = "Ingen tydlig nederbördssignal finns i timprognosen."
         } else {
-            precipitationText = "Nederbördsunderlaget är ofullständigt och går inte att bedöma säkert."
+            precipitationText = "Ingen tydlig nederbördssignal når Vädervakts risknivå i timprognosen."
         }
 
         let headline: String
@@ -126,7 +125,7 @@ enum WeatherBriefingEngine {
             let low = matching.map { $0.0.temperature }.min() ?? first.temperature
             let high = matching.map { $0.0.temperature }.max() ?? first.temperature
             let gust = matching.map { $0.0.gust }.max() ?? first.gust
-            let wet = matching.contains { $0.0.precipitation >= 0.2 || $0.0.precipitationChance >= 50 }
+            let wet = matching.contains { WeatherWatchRules.isPrecipitationRisk($0.0) }
             let detail = "Temperatur \(low)–\(high)°. Vindbyar upp till \(Int(gust.rounded())) m/s. " + (wet ? "Nederbörd kan förekomma." : "Ingen tydlig nederbördssignal.")
             return WeatherBriefingPeriod(id: title, title: title, detail: detail, symbol: symbol)
         }
