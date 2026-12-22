@@ -116,4 +116,38 @@ final class WeatherBriefingEngineTests: XCTestCase {
 
         XCTAssertEqual(result.periods.map(\\.title), ["Mitt på dagen"])
     }
+
+    func testBriefingUsesSamePrecipitationThresholdAsWeatherWatch() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Molnigt",
+            temperature: 4,
+            feelsLike: 2,
+            wind: 2,
+            windGust: 3,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 50,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let belowRiskThreshold = makeHour(
+            date: now.addingTimeInterval(3600),
+            precipitation: 0.2,
+            chance: 50,
+            condition: "Regn"
+        )
+        let result = WeatherBriefingEngine.make(
+            weather: weather,
+            hours: [belowRiskThreshold],
+            days: [],
+            updatedAt: now,
+            now: now
+        )
+
+        XCTAssertFalse(result.highlights.contains { $0.contains("Risk för") })
+        XCTAssertTrue(result.highlights.contains { $0.contains("Ingen tydlig nederbördssignal") })
+    }
 }
