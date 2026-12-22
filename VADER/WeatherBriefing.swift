@@ -55,7 +55,9 @@ enum WeatherBriefingEngine {
         let firstWet = wetHours.first
         let condition = weather.condition.trimmingCharacters(in: .whitespacesAndNewlines)
         let windRisk = WeatherWatchRules.isWindRisk(wind: strongestWind, gust: strongestGust)
-        let frostRisk = forecastHours.contains { $0.temperature <= 0 }
+        let frostRisk = upcoming.contains { hour, date in
+            FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
+        }
         let precipitationText: String
         if let firstWet {
             let time = firstWet.1.formatted(date: .omitted, time: .shortened)
