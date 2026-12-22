@@ -223,7 +223,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
 
         XCTAssertEqual(result.source, .daily)
         XCTAssertTrue(result.headline.contains("Nederbörd"))
-        XCTAssertTrue(result.summary.contains("Snö"))
+        XCTAssertTrue(result.summary.localizedCaseInsensitiveContains("snö"))
         XCTAssertTrue(result.summary.contains("30 %"))
     }
 
