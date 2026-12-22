@@ -192,6 +192,8 @@ struct WeatherBriefingDetailView: View {
     let days: [DayForecast]
     let updatedAt: Date?
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("Regnvakt.smhi.active") private var smhiWarningActive = false
+    @AppStorage("Regnvakt.smhi.level") private var smhiWarningLevel = ""
 
     private var briefing: WeatherBriefing {
         WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
@@ -249,6 +251,17 @@ struct WeatherBriefingDetailView: View {
                                     }
                                 }
                             }
+                        }
+                    }
+                    section("OFFICIELLA VÄDERVARNINGAR", symbol: "exclamationmark.triangle.fill") {
+                        if smhiWarningActive {
+                            Text("Aktiv SMHI-varning: \(smhiWarningLevel.isEmpty ? "nivå ej angiven" : smhiWarningLevel). Kontrollera varningens område och giltighetstid i varningsvyn.")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Color.orange)
+                        } else {
+                            Text("Ingen aktiv SMHI-varning är registrerad i appens aktuella underlag.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.72))
                         }
                     }
                     section("PROGNOSENS UNDERLAG", symbol: "chart.xyaxis.line") {
