@@ -33,6 +33,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         let result = WeatherBriefingEngine.make(weather: weather, hours: [], days: [], updatedAt: nil, now: Date())
 
         XCTAssertFalse(result.hasForecastData)
+        XCTAssertEqual(result.source, .unavailable)
         XCTAssertEqual(result.headline, "Dagens prognos saknas")
         XCTAssertTrue(result.periods.isEmpty)
     }
@@ -61,6 +62,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         let result = WeatherBriefingEngine.make(weather: weather, hours: hours, days: [], updatedAt: now, now: now)
 
         XCTAssertTrue(result.hasForecastData)
+        XCTAssertEqual(result.source, .hourly)
         XCTAssertTrue(result.summary.contains("Hudiksvall"))
         XCTAssertTrue(result.highlights.contains { $0.contains("Risk för regn") })
         XCTAssertFalse(result.periods.isEmpty)
@@ -220,6 +222,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         )
 
         XCTAssertTrue(result.hasForecastData)
+        XCTAssertEqual(result.source, .daily)
         XCTAssertTrue(result.summary.contains("1–5°"))
         XCTAssertTrue(result.highlights.contains { $0.contains("dagsprognosen") })
         XCTAssertTrue(result.periods.isEmpty)
