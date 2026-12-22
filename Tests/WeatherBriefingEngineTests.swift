@@ -114,7 +114,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
             now: now
         )
 
-        XCTAssertEqual(result.periods.map(\\.title), ["Mitt på dagen"])
+        XCTAssertEqual(result.periods.map(\.title), ["Mitt på dagen"])
     }
 
     func testBriefingUsesSamePrecipitationThresholdAsWeatherWatch() {
