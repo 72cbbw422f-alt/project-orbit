@@ -34,9 +34,12 @@ enum WeatherBriefingEngine {
         }.sorted { $0.1 < $1.1 }
 
         guard !upcoming.isEmpty else {
+            if let day = days.first(where: { swedishCalendar.isDate($0.date, inSameDayAs: now) }) {
+                return makeDailyFallback(weather: weather, day: day, updatedAt: updatedAt)
+            }
             return WeatherBriefing(
                 headline: "Dagens prognos saknas",
-                summary: "Vädervakt har inte tillräckligt med timprognoser för att sammanfatta resten av dagen. Uppdatera vädret för att försöka hämta ett nytt underlag.",
+                summary: "Vädervakt har inte tillräckligt med timprognoser eller dagsprognos för att sammanfatta resten av dagen. Uppdatera vädret för att försöka hämta ett nytt underlag.",
                 recommendation: "Kontrollera prognosen igen när nya väderdata finns tillgängliga.",
                 highlights: [],
                 periods: [],
@@ -106,6 +109,55 @@ enum WeatherBriefingEngine {
             recommendation: recommendation,
             highlights: highlights,
             periods: periods,
+            updatedAt: updatedAt,
+            hasForecastData: true
+        )
+    }
+    
+    private static func makeDailyFallback(
+        weather: WeatherSnapshot,
+        day: DayForecast,
+        updatedAt: Date?
+    ) -> WeatherBriefing {
+        let condition = day.condition.trimmingCharacters(in: .whitespacesAndNewlines)
+        let windRisk = WeatherWatchRules.isWindRisk(wind: day.wind, gust: day.gust)
+        let conditionLower = condition.lowercased()
+        let wetCondition = conditionLower.contains("regn") || conditionLower.contains("dugg") ||
+            conditionLower.contains("skur") || conditionLower.contains("snö")
+        let precipitationRisk = wetCondition &&
+            (day.precipitationChance >= 40 || day.precipitation >= 0.3)
+        let precipitationText = precipitationRisk
+            ? "Dagsprognosen visar nederbördssignal: (conditionLower), (day.precipitationChance) % sannolikhet."
+            : "Dagsprognosen visar ingen tydlig nederbördssignal på Vädervakts risknivå."
+        let headline: String
+        if windRisk {
+            headline = "Blåsigt väder väntar."
+        } else if precipitationRisk {
+            headline = "Nederbörd kan påverka dagen."
+        } else if condition.isEmpty {
+            headline = "Så ser dagens väder ut."
+        } else {
+            headline = "En dag med (conditionLower)."
+        }
+        let recommendation: String
+        if windRisk {
+            recommendation = "Ta höjd för vind och vindbyar, särskilt på öppna och utsatta platser."
+        } else if precipitationRisk {
+            recommendation = "Planera med utrymme för nederbörd och kontrollera prognosen igen innan du ger dig iväg."
+        } else {
+            recommendation = "Följ prognosen under dagen om dina planer är väderkänsliga."
+        }
+        return WeatherBriefing(
+            headline: headline,
+            summary: "Dagsprognosen för (weather.place) visar (day.low)–(day.high)°. (precipitationText) Vindbyar kan nå omkring (Int(day.gust.rounded())) m/s.",
+            recommendation: recommendation,
+            highlights: [
+                "Dagens temperatur väntas ligga mellan (day.low)° och (day.high)°.",
+                "Prognostiserade vindbyar: upp till (Int(day.gust.rounded())) m/s.",
+                precipitationText,
+                "Översikten bygger på dagsprognosen; timvisa tidpunkter saknas."
+            ],
+            periods: [],
             updatedAt: updatedAt,
             hasForecastData: true
         )
