@@ -119,6 +119,35 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertEqual(result.periods.map(\.title), ["Mitt på dagen"])
     }
 
+    func testOvernightHoursAppearInNightPeriod() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 1))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Klart",
+            temperature: -2,
+            feelsLike: -4,
+            wind: 2,
+            windGust: 3,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 80,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let result = WeatherBriefingEngine.make(
+            weather: weather,
+            hours: [makeHour(date: now.addingTimeInterval(3600), temperature: -2)],
+            days: [],
+            updatedAt: now,
+            now: now
+        )
+
+        XCTAssertEqual(result.source, .hourly)
+        XCTAssertEqual(result.periods.map(\\.title), ["Natt"])
+    }
+
     func testBriefingUsesSamePrecipitationThresholdAsWeatherWatch() {
         let calendar = Calendar(identifier: .gregorian)
         let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
