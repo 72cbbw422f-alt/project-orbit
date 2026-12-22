@@ -122,10 +122,11 @@ enum WeatherBriefingEngine {
         let condition = day.condition.trimmingCharacters(in: .whitespacesAndNewlines)
         let windRisk = WeatherWatchRules.isWindRisk(wind: day.wind, gust: day.gust)
         let conditionLower = condition.lowercased()
-        let wetCondition = conditionLower.contains("regn") || conditionLower.contains("dugg") ||
-            conditionLower.contains("skur") || conditionLower.contains("snö")
-        let precipitationRisk = wetCondition &&
-            (day.precipitationChance >= 40 || day.precipitation >= 0.3)
+        let isSnow = conditionLower.contains("snö")
+        let isRain = conditionLower.contains("regn") || conditionLower.contains("dugg") ||
+            conditionLower.contains("skur")
+        let precipitationRisk = (isRain && (day.precipitationChance >= 40 || day.precipitation >= 0.3)) ||
+            (isSnow && (day.precipitationChance >= 40 || day.precipitation >= 0.2))
         let precipitationText = precipitationRisk
             ? "Dagsprognosen visar nederbördssignal: (conditionLower), (day.precipitationChance) % sannolikhet."
             : "Dagsprognosen visar ingen tydlig nederbördssignal på Vädervakts risknivå."
