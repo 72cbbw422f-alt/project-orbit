@@ -178,6 +178,7 @@ enum WeatherBriefingEngine {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
         let groups: [(String, Range<Int>, String)] = [
+            ("Natt", 0..<5, "moon.stars.fill"),
             ("Morgon", 5..<11, "sunrise.fill"),
             ("Mitt på dagen", 11..<16, "sun.max.fill"),
             ("Eftermiddag", 16..<19, "sun.haze.fill"),
