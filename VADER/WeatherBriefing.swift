@@ -25,9 +25,11 @@ enum WeatherBriefingEngine {
         updatedAt: Date?,
         now: Date = Date()
     ) -> WeatherBriefing {
+        var swedishCalendar = Calendar(identifier: .gregorian)
+        swedishCalendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
         let upcoming = hours.compactMap { hour -> (HourForecast, Date)? in
             guard let date = hour.date, date >= now,
-                  Calendar.current.isDate(date, inSameDayAs: now) else { return nil }
+                  swedishCalendar.isDate(date, inSameDayAs: now) else { return nil }
             return (hour, date)
         }.sorted { $0.1 < $1.1 }
 
@@ -109,7 +111,8 @@ enum WeatherBriefingEngine {
     }
 
     private static func makePeriods(from values: [(HourForecast, Date)]) -> [WeatherBriefingPeriod] {
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
         let groups: [(String, Range<Int>, String)] = [
             ("Morgon", 5..<11, "sunrise.fill"),
             ("Mitt på dagen", 11..<16, "sun.max.fill"),
