@@ -182,6 +182,51 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertTrue(result.headline.contains("Kyla och frost"))
     }
     
+    func testDailySnowRiskUsesSnowSpecificThreshold() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Mulet",
+            temperature: -1,
+            feelsLike: -4,
+            wind: 2,
+            windGust: 4,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 80,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let day = DayForecast(
+            date: calendar.startOfDay(for: now),
+            day: "Måndag",
+            symbol: "cloud.snow.fill",
+            condition: "Snö",
+            precipitationChance: 30,
+            precipitation: 0.2,
+            low: -3,
+            high: 1,
+            wind: 4,
+            gust: 7,
+            uv: 0
+        )
+
+        let result = WeatherBriefingEngine.make(
+            weather: weather,
+            hours: [],
+            days: [day],
+            updatedAt: now,
+            now: now
+        )
+
+        XCTAssertEqual(result.source, .daily)
+        XCTAssertTrue(result.headline.contains("Nederbörd"))
+        XCTAssertTrue(result.summary.contains("Snö"))
+        XCTAssertTrue(result.summary.contains("30 %"))
+    }
+
     func testDailyForecastIsUsedWhenHourlyForecastIsMissing() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
