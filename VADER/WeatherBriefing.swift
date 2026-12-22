@@ -1,0 +1,295 @@
+import SwiftUI
+
+struct WeatherBriefingPeriod: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let detail: String
+    let symbol: String
+}
+
+struct WeatherBriefing: Equatable {
+    let headline: String
+    let summary: String
+    let recommendation: String
+    let highlights: [String]
+    let periods: [WeatherBriefingPeriod]
+    let updatedAt: Date?
+    let hasForecastData: Bool
+}
+
+enum WeatherBriefingEngine {
+    static func make(
+        weather: WeatherSnapshot,
+        hours: [HourForecast],
+        days: [DayForecast],
+        updatedAt: Date?,
+        now: Date = Date()
+    ) -> WeatherBriefing {
+        let upcoming = hours.compactMap { hour -> (HourForecast, Date)? in
+            guard let date = hour.date, date >= now,
+                  Calendar.current.isDate(date, inSameDayAs: now) else { return nil }
+            return (hour, date)
+        }.sorted { $0.1 < $1.1 }
+
+        guard !upcoming.isEmpty else {
+            return WeatherBriefing(
+                headline: "Dagens prognos saknas",
+                summary: "Vädervakt har inte tillräckligt med timprognoser för att sammanfatta resten av dagen. Uppdatera vädret för att försöka hämta ett nytt underlag.",
+                recommendation: "Kontrollera prognosen igen när nya väderdata finns tillgängliga.",
+                highlights: [],
+                periods: [],
+                updatedAt: updatedAt,
+                hasForecastData: false
+            )
+        }
+
+        let forecastHours = upcoming.map(\.0)
+        let low = forecastHours.map(\.temperature).min() ?? weather.temperature
+        let high = forecastHours.map(\.temperature).max() ?? weather.temperature
+        let strongestGust = forecastHours.map(\.gust).max() ?? weather.windGust
+        let strongestWind = forecastHours.map(\.wind).max() ?? weather.wind
+        let wetHours = upcoming.filter { $0.0.precipitation >= 0.2 || $0.0.precipitationChance >= 50 }
+        let firstWet = wetHours.first
+        let condition = weather.condition.trimmingCharacters(in: .whitespacesAndNewlines)
+        let windRisk = WeatherWatchRules.isWindRisk(wind: strongestWind, gust: strongestGust)
+        let frostRisk = forecastHours.contains { $0.temperature <= 0 }
+        let precipitationText: String
+        if let firstWet {
+            let time = firstWet.1.formatted(date: .omitted, time: .shortened)
+            let kind = firstWet.0.condition.isEmpty ? "nederbörd" : firstWet.0.condition.lowercased()
+            precipitationText = "Risk för \(kind) omkring kl. \(time)."
+        } else if forecastHours.allSatisfy({ $0.precipitationChance < 50 && $0.precipitation < 0.2 }) {
+            precipitationText = "Ingen tydlig nederbördssignal finns i timprognosen."
+        } else {
+            precipitationText = "Nederbördsunderlaget är ofullständigt och går inte att bedöma säkert."
+        }
+
+        let headline: String
+        if windRisk {
+            headline = "Blåsigt väder väntar."
+        } else if frostRisk {
+            headline = "Kyla och frost kan påverka dagen."
+        } else if firstWet != nil {
+            headline = "Nederbörd kan påverka dagen."
+        } else {
+            headline = condition.isEmpty ? "Så utvecklas vädret idag." : "En dag med \(condition.lowercased())."
+        }
+
+        var highlights = [
+            "Temperaturen väntas ligga mellan \(low)° och \(high)°.",
+            "Högsta prognostiserade vindby: \(Int(strongestGust.rounded())) m/s.",
+            precipitationText
+        ]
+        if frostRisk { highlights.append("Minst en prognostimme ligger på eller under noll grader.") }
+        if windRisk { highlights.append("Vind och byvind når Vädervakts nivå för vindbevakning.") }
+
+        let recommendation: String
+        if windRisk && frostRisk {
+            recommendation = "Klä dig varmt och var extra uppmärksam på utsatta platser där vinden kan kännas kraftigare."
+        } else if windRisk {
+            recommendation = "Ta höjd för kraftiga vindbyar, särskilt på öppna och utsatta platser."
+        } else if frostRisk {
+            recommendation = "Var uppmärksam på frost och möjliga hala partier där fukt finns på vägbanan."
+        } else if firstWet != nil {
+            recommendation = "Planera med utrymme för nederbörden och kontrollera timprognosen innan du ger dig iväg."
+        } else {
+            recommendation = "Följ timprognosen om dina planer är väderkänsliga."
+        }
+
+        let periods = makePeriods(from: upcoming)
+        return WeatherBriefing(
+            headline: headline,
+            summary: "För \(weather.place) visar prognosen temperatur mellan \(low)° och \(high)°. \(precipitationText) Vindbyarna kan nå omkring \(Int(strongestGust.rounded())) m/s.",
+            recommendation: recommendation,
+            highlights: highlights,
+            periods: periods,
+            updatedAt: updatedAt,
+            hasForecastData: true
+        )
+    }
+
+    private static func makePeriods(from values: [(HourForecast, Date)]) -> [WeatherBriefingPeriod] {
+        let calendar = Calendar(identifier: .gregorian)
+        let groups: [(String, Range<Int>, String)] = [
+            ("Morgon", 5..<11, "sunrise.fill"),
+            ("Mitt på dagen", 11..<16, "sun.max.fill"),
+            ("Eftermiddag", 16..<19, "sun.haze.fill"),
+            ("Kväll och natt", 19..<24, "moon.stars.fill")
+        ]
+        return groups.compactMap { title, hours, symbol in
+            let matching = values.filter { hours.contains(calendar.component(.hour, from: $0.1)) }
+            guard let first = matching.first?.0, let last = matching.last?.0 else { return nil }
+            let low = matching.map { $0.0.temperature }.min() ?? first.temperature
+            let high = matching.map { $0.0.temperature }.max() ?? first.temperature
+            let gust = matching.map { $0.0.gust }.max() ?? first.gust
+            let wet = matching.contains { $0.0.precipitation >= 0.2 || $0.0.precipitationChance >= 50 }
+            let detail = "Temperatur \(low)–\(high)°. Vindbyar upp till \(Int(gust.rounded())) m/s. " + (wet ? "Nederbörd kan förekomma." : "Ingen tydlig nederbördssignal.")
+            return WeatherBriefingPeriod(id: title, title: title, detail: detail, symbol: symbol)
+        }
+    }
+}
+
+struct WeatherBriefingCard: View {
+    let weather: WeatherSnapshot
+    let hours: [HourForecast]
+    let days: [DayForecast]
+    let updatedAt: Date?
+    let openDetail: () -> Void
+
+    private var briefing: WeatherBriefing {
+        WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
+    }
+
+    var body: some View {
+        Button(action: openDetail) {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    Label("DAGENS VÄDERBRIEFING", systemImage: "text.alignleft")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .tracking(1)
+                        .foregroundStyle(Color.cyan)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+                Text(briefing.headline)
+                    .font(.system(size: 19, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                Text(briefing.summary)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(3)
+                HStack(spacing: 7) {
+                    Image(systemName: "lightbulb.fill")
+                        .foregroundStyle(Color.orange)
+                    Text(briefing.recommendation)
+                        .foregroundStyle(.white.opacity(0.88))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .font(.system(size: 12, weight: .semibold))
+            }
+            .padding(15)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                LinearGradient(colors: [Color(red: 0.025, green: 0.16, blue: 0.25), Color(red: 0.015, green: 0.075, blue: 0.13)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 19, style: .continuous)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(Color.cyan.opacity(0.28), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dagens väderbriefing. \(briefing.headline) Öppna fördjupad briefing.")
+    }
+}
+
+struct WeatherBriefingDetailView: View {
+    let weather: WeatherSnapshot
+    let hours: [HourForecast]
+    let days: [DayForecast]
+    let updatedAt: Date?
+    @Environment(\.dismiss) private var dismiss
+
+    private var briefing: WeatherBriefing {
+        WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("VÄDERBRIEFING")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .tracking(1.3)
+                            .foregroundStyle(Color.cyan)
+                        Text(briefing.headline)
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                        Text(briefing.summary)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white.opacity(0.78))
+                        if let updatedAt {
+                            Text("Prognosunderlag uppdaterat \(updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.5))
+                        }
+                    }
+                    section("DET HÄR BÖR DU VETA", symbol: "lightbulb.fill") {
+                        Text(briefing.recommendation)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.88))
+                        ForEach(briefing.highlights, id: \.self) { item in
+                            Label(item, systemImage: "checkmark.circle")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.78))
+                        }
+                    }
+                    section("DAGENS UTVECKLING", symbol: "clock") {
+                        if briefing.periods.isEmpty {
+                            Text("Det finns inte tillräckligt med timdata för att visa dagens utveckling.")
+                                .foregroundStyle(.white.opacity(0.65))
+                        } else {
+                            ForEach(briefing.periods) { period in
+                                HStack(alignment: .top, spacing: 12) {
+                                    Image(systemName: period.symbol)
+                                        .font(.system(size: 17))
+                                        .foregroundStyle(Color.cyan)
+                                        .frame(width: 24)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(period.title)
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(.white)
+                                        Text(period.detail)
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(.white.opacity(0.72))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    section("PROGNOSENS UNDERLAG", symbol: "chart.xyaxis.line") {
+                        Text(briefing.hasForecastData ? "Analysen bygger på tillgängliga timprognoser. Värden och tidpunkter kan ändras när prognosen uppdateras." : "Prognosunderlaget är otillräckligt. Ingen slutsats om dagens väder har dragits.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.72))
+                    }
+                    Text("Väderbriefingen är en sammanfattning av prognosdata och ersätter inte officiella SMHI-varningar.")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.48))
+                        .padding(.top, 4)
+                }
+                .padding(18)
+            }
+            .background(Color(red: 0.008, green: 0.025, blue: 0.055).ignoresSafeArea())
+            .navigationTitle(weather.place)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Stäng") { dismiss() }
+                        .foregroundStyle(Color.cyan)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func section<Content: View>(
+        _ title: String,
+        symbol: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(1)
+                .foregroundStyle(Color.cyan)
+            content()
+        }
+        .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(Color.white.opacity(0.09), lineWidth: 1))
+    }
+}
