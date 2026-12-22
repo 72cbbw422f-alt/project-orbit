@@ -87,4 +87,33 @@ final class WeatherBriefingEngineTests: XCTestCase {
 
         XCTAssertTrue(result.highlights.contains { $0.contains("Ingen tydlig nederbördssignal") })
     }
+
+    func testPeriodsUseSwedishLocalTimeInsteadOfDeviceTimezone() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = utc.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 9))!
+        let forecastTime = utc.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 10))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Klart",
+            temperature: 4,
+            feelsLike: 2,
+            wind: 2,
+            windGust: 3,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 50,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let result = WeatherBriefingEngine.make(
+            weather: weather,
+            hours: [makeHour(date: forecastTime)],
+            days: [],
+            updatedAt: now,
+            now: now
+        )
+
+        XCTAssertEqual(result.periods.map(\\.title), ["Mitt på dagen"])
+    }
 }
