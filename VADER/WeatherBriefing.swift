@@ -121,7 +121,7 @@ enum WeatherBriefingEngine {
         return groups.compactMap { group in
             let (title, hours, symbol) = group
             let matching = values.filter { hours.contains(calendar.component(.hour, from: $0.1)) }
-            guard let first = matching.first?.0, let last = matching.last?.0 else { return nil }
+            guard let first = matching.first?.0 else { return nil }
             let low = matching.map { $0.0.temperature }.min() ?? first.temperature
             let high = matching.map { $0.0.temperature }.max() ?? first.temperature
             let gust = matching.map { $0.0.gust }.max() ?? first.gust
