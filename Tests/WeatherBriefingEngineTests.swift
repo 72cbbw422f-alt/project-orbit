@@ -176,7 +176,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
             now: now
         )
 
-        XCTAssertTrue(result.highlights.contains { $0.contains("frost") })
+        XCTAssertTrue(result.highlights.contains { $0.contains("noll grader") })
         XCTAssertTrue(result.headline.contains("Kyla och frost"))
     }
     
