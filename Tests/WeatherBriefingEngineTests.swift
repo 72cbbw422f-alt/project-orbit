@@ -136,7 +136,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         let belowRiskThreshold = makeHour(
             date: now.addingTimeInterval(3600),
             precipitation: 0.2,
-            chance: 50,
+            chance: 30,
             condition: "Regn"
         )
         let result = WeatherBriefingEngine.make(
