@@ -62,6 +62,7 @@ struct ContentView: View {
                         showHourlyForecast: { showingHourlyForecast = true },
                         showPlaceSearch: { showingPlaceSearch = true },
                         showWatches: { selectedTab = .watch },
+                        showDetailedBriefing: { showingDetailedBriefing = true },
                         selectForecastDay: { selectedForecastDay = $0 }
                     )
                     } else {
@@ -220,6 +221,7 @@ private struct ReferenceWeatherHome: View {
     let showHourlyForecast: () -> Void
     let showPlaceSearch: () -> Void
     let showWatches: () -> Void
+    let showDetailedBriefing: () -> Void
     let selectForecastDay: (DayForecast) -> Void
     @AppStorage("Regnvakt.notifications.hasUnread") private var hasUnreadNotifications = false
     @AppStorage("Regnvakt.smhi.hasNewNationalWarnings") private var hasNewNationalWarnings = false
@@ -254,7 +256,7 @@ private struct ReferenceWeatherHome: View {
                     brandHeader
                     locationHeader
                     homeRiskIndicator
-                    WeatherBriefingCard(weather: weather, hours: hours, days: days, updatedAt: lastUpdated, openDetail: { showingDetailedBriefing = true })
+                    WeatherBriefingCard(weather: weather, hours: hours, days: days, updatedAt: lastUpdated, openDetail: showDetailedBriefing)
                     currentConditions
                     mainCards(width: geo.size.width - 28)
                     ActiveWatchSummary(weather: weather, days: days, hours: hours)
