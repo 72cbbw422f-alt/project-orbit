@@ -19,16 +19,29 @@ enum WeatherWatchRules {
     static let windGustThreshold = 15.0
     static let windSpeedThreshold = 11.0
 
-    /// Shared precipitation thresholds keep dashboard and detail rows in sync.
+    /// Shared precipitation thresholds keep hourly and daily summaries in sync.
+    static func isRainRisk(condition: String, precipitationChance: Int, precipitation: Double) -> Bool {
+        let normalized = condition.lowercased()
+        let isRain = normalized.contains("regn") || normalized.contains("dugg") || normalized.contains("skur")
+        return isRain && (precipitationChance >= 40 || precipitation >= 0.3)
+    }
+
+    static func isSnowRisk(condition: String, precipitationChance: Int, precipitation: Double) -> Bool {
+        condition.localizedCaseInsensitiveContains("snö")
+            && (precipitationChance >= 40 || precipitation >= 0.2)
+    }
+
     static func isRainRisk(_ hour: HourForecast) -> Bool {
-        let condition = hour.condition.lowercased()
-        let isRain = condition.contains("regn") || condition.contains("dugg") || condition.contains("skur")
-        return isRain && (hour.precipitationChance >= 40 || hour.precipitation >= 0.3)
+        isRainRisk(condition: hour.condition, precipitationChance: hour.precipitationChance, precipitation: hour.precipitation)
     }
 
     static func isSnowRisk(_ hour: HourForecast) -> Bool {
-        hour.condition.localizedCaseInsensitiveContains("snö")
-            && (hour.precipitationChance >= 40 || hour.precipitation >= 0.2)
+        isSnowRisk(condition: hour.condition, precipitationChance: hour.precipitationChance, precipitation: hour.precipitation)
+    }
+
+    static func isPrecipitationRisk(condition: String, precipitationChance: Int, precipitation: Double) -> Bool {
+        isRainRisk(condition: condition, precipitationChance: precipitationChance, precipitation: precipitation)
+            || isSnowRisk(condition: condition, precipitationChance: precipitationChance, precipitation: precipitation)
     }
 
     static func isWindRisk(_ hour: HourForecast) -> Bool {
