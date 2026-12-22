@@ -152,7 +152,8 @@ final class WeatherBriefingEngineTests: XCTestCase {
     }
 
     func testBriefingUsesSharedNighttimeFrostThreshold() {
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
         let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 20))!
         let weather = WeatherSnapshot(
             place: "Hudiksvall",
@@ -180,7 +181,8 @@ final class WeatherBriefingEngineTests: XCTestCase {
     }
     
     func testDailyForecastIsUsedWhenHourlyForecastIsMissing() {
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
         let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
         let weather = WeatherSnapshot(
             place: "Hudiksvall",
