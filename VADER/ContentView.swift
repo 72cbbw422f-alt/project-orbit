@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var selectedTab: WeatherTab = .weather
     @State private var showingSevenDayForecast = false
     @State private var showingWeatherDetails = false
+    @State private var showingDetailedBriefing = false
     @State private var selectedForecastDay: DayForecast? = nil
     @State private var showingHourlyForecast = false
     @State private var showingPlaceSearch = false
@@ -108,6 +109,15 @@ struct ContentView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(RTheme.bg)
                 .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $showingDetailedBriefing) {
+            if let snapshot = weatherModel.snapshot {
+                WeatherBriefingDetailView(weather: snapshot, hours: weatherModel.hours, days: weatherModel.days, updatedAt: weatherModel.lastUpdated)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(RTheme.bg)
+                    .preferredColorScheme(.dark)
+            }
         }
         .sheet(isPresented: $showingWeatherDetails) {
             Group {
@@ -244,6 +254,7 @@ private struct ReferenceWeatherHome: View {
                     brandHeader
                     locationHeader
                     homeRiskIndicator
+                    WeatherBriefingCard(weather: weather, hours: hours, days: days, updatedAt: lastUpdated, openDetail: { showingDetailedBriefing = true })
                     currentConditions
                     mainCards(width: geo.size.width - 28)
                     ActiveWatchSummary(weather: weather, days: days, hours: hours)
