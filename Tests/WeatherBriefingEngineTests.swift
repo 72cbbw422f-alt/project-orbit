@@ -178,4 +178,50 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertTrue(result.highlights.contains { $0.contains("frost") })
         XCTAssertTrue(result.headline.contains("Kyla och frost"))
     }
+    
+    func testDailyForecastIsUsedWhenHourlyForecastIsMissing() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Molnigt",
+            temperature: 2,
+            feelsLike: -1,
+            wind: 2,
+            windGust: 4,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 80,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let day = DayForecast(
+            date: calendar.startOfDay(for: now),
+            day: "Måndag",
+            symbol: "cloud.rain.fill",
+            condition: "Regn",
+            precipitationChance: 60,
+            precipitation: 1.2,
+            low: 1,
+            high: 5,
+            wind: 4,
+            gust: 7,
+            uv: 0
+        )
+
+        let result = WeatherBriefingEngine.make(
+            weather: weather,
+            hours: [],
+            days: [day],
+            updatedAt: now,
+            now: now
+        )
+
+        XCTAssertTrue(result.hasForecastData)
+        XCTAssertTrue(result.summary.contains("1–5°"))
+        XCTAssertTrue(result.highlights.contains { $0.contains("dagsprognosen") })
+        XCTAssertTrue(result.periods.isEmpty)
+        XCTAssertTrue(result.headline.contains("Nederbörd"))
+    }
+
 }
