@@ -7,7 +7,14 @@ struct WeatherBriefingPeriod: Identifiable, Equatable {
     let symbol: String
 }
 
+enum WeatherBriefingSource: Equatable {
+    case hourly
+    case daily
+    case unavailable
+}
+
 struct WeatherBriefing: Equatable {
+    let source: WeatherBriefingSource
     let headline: String
     let summary: String
     let recommendation: String
@@ -38,6 +45,7 @@ enum WeatherBriefingEngine {
                 return makeDailyFallback(weather: weather, day: day, updatedAt: updatedAt)
             }
             return WeatherBriefing(
+                source: .unavailable,
                 headline: "Dagens prognos saknas",
                 summary: "Vädervakt har inte tillräckligt med timprognoser eller dagsprognos för att sammanfatta resten av dagen. Uppdatera vädret för att försöka hämta ett nytt underlag.",
                 recommendation: "Kontrollera prognosen igen när nya väderdata finns tillgängliga.",
@@ -104,6 +112,7 @@ enum WeatherBriefingEngine {
 
         let periods = makePeriods(from: upcoming)
         return WeatherBriefing(
+            source: .hourly,
             headline: headline,
             summary: "För \(weather.place) visar prognosen temperatur mellan \(low)° och \(high)°. \(precipitationText) Vindbyarna kan nå omkring \(Int(strongestGust.rounded())) m/s.",
             recommendation: recommendation,
@@ -149,6 +158,7 @@ enum WeatherBriefingEngine {
             recommendation = "Följ prognosen under dagen om dina planer är väderkänsliga."
         }
         return WeatherBriefing(
+            source: .daily,
             headline: headline,
             summary: "Dagsprognosen för \(weather.place) visar \(day.low)–\(day.high)°. \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s.",
             recommendation: recommendation,
@@ -322,7 +332,16 @@ struct WeatherBriefingDetailView: View {
                         }
                     }
                     section("PROGNOSENS UNDERLAG", symbol: "chart.xyaxis.line") {
-                        Text(briefing.hasForecastData ? "Analysen bygger på tillgängliga timprognoser. Värden och tidpunkter kan ändras när prognosen uppdateras." : "Prognosunderlaget är otillräckligt. Ingen slutsats om dagens väder har dragits.")
+                        Text({
+                            switch briefing.source {
+                            case .hourly:
+                                return "Analysen bygger på tillgängliga timprognoser. Värden och tidpunkter kan ändras när prognosen uppdateras."
+                            case .daily:
+                                return "Timprognoser saknas. Sammanfattningen bygger därför på dagsprognosens temperatur-, nederbörds- och vindvärden. Inga timvisa tidpunkter har uppskattats."
+                            case .unavailable:
+                                return "Prognosunderlaget är otillräckligt. Ingen slutsats om dagens väder har dragits."
+                            }
+                        }())
                             .font(.system(size: 13))
                             .foregroundStyle(.white.opacity(0.72))
                     }
