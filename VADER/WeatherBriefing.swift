@@ -128,7 +128,7 @@ enum WeatherBriefingEngine {
         let precipitationRisk = (isRain && (day.precipitationChance >= 40 || day.precipitation >= 0.3)) ||
             (isSnow && (day.precipitationChance >= 40 || day.precipitation >= 0.2))
         let precipitationText = precipitationRisk
-            ? "Dagsprognosen visar nederbördssignal: (conditionLower), (day.precipitationChance) % sannolikhet."
+            ? "Dagsprognosen visar nederbördssignal: \(conditionLower), \(day.precipitationChance) % sannolikhet."
             : "Dagsprognosen visar ingen tydlig nederbördssignal på Vädervakts risknivå."
         let headline: String
         if windRisk {
@@ -138,7 +138,7 @@ enum WeatherBriefingEngine {
         } else if condition.isEmpty {
             headline = "Så ser dagens väder ut."
         } else {
-            headline = "En dag med (conditionLower)."
+            headline = "En dag med \(conditionLower)."
         }
         let recommendation: String
         if windRisk {
@@ -150,11 +150,11 @@ enum WeatherBriefingEngine {
         }
         return WeatherBriefing(
             headline: headline,
-            summary: "Dagsprognosen för (weather.place) visar (day.low)–(day.high)°. (precipitationText) Vindbyar kan nå omkring (Int(day.gust.rounded())) m/s.",
+            summary: "Dagsprognosen för \(weather.place) visar \(day.low)–\(day.high)°. \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s.",
             recommendation: recommendation,
             highlights: [
-                "Dagens temperatur väntas ligga mellan (day.low)° och (day.high)°.",
-                "Prognostiserade vindbyar: upp till (Int(day.gust.rounded())) m/s.",
+                "Dagens temperatur väntas ligga mellan \(day.low)° och \(day.high)°.",
+                "Prognostiserade vindbyar: upp till \(Int(day.gust.rounded())) m/s.",
                 precipitationText,
                 "Översikten bygger på dagsprognosen; timvisa tidpunkter saknas."
             ],
