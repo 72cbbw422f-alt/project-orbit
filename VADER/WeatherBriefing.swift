@@ -137,7 +137,7 @@ enum WeatherBriefingEngine {
             precipitation: day.precipitation
         )
         let precipitationText = precipitationRisk
-            ? "Dagsprognosen visar nederbördssignal: \(conditionLower), \(day.precipitationChance) % sannolikhet."
+            ? "Dagsprognosen visar nederbördssignal: \(conditionLower), \(day.precipitationChance) % sannolikhet och \(String(format: "%.1f", day.precipitation)) mm."
             : "Dagsprognosen visar ingen tydlig nederbördssignal på Vädervakts risknivå."
         let headline: String
         if windRisk {
