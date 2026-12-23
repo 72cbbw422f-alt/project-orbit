@@ -145,7 +145,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         )
 
         XCTAssertEqual(result.source, .hourly)
-        XCTAssertEqual(result.periods.map(\\.title), ["Natt"])
+        XCTAssertEqual(result.periods.map(\.title), ["Natt"])
     }
 
     func testBriefingUsesSamePrecipitationThresholdAsWeatherWatch() {
