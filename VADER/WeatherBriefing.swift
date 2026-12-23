@@ -300,7 +300,16 @@ struct WeatherBriefingDetailView: View {
                     }
                     section("DAGENS UTVECKLING", symbol: "clock") {
                         if briefing.periods.isEmpty {
-                            Text("Det finns inte tillräckligt med timdata för att visa dagens utveckling.")
+                            let explanation: String
+                            switch briefing.source {
+                            case .hourly:
+                                explanation = "Det finns inte tillräckligt med timdata för att dela upp resten av dagen i tidsperioder."
+                            case .daily:
+                                explanation = "Timprognosen saknas. Dagsprognosen ger en överblick, men innehåller inga tillförlitliga tidpunkter för dagens olika perioder."
+                            case .unavailable:
+                                explanation = "Det finns inte tillräckligt med prognosdata för att beskriva dagens utveckling."
+                            }
+                            Text(explanation)
                                 .foregroundStyle(.white.opacity(0.65))
                         } else {
                             ForEach(briefing.periods) { period in
