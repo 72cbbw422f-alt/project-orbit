@@ -209,6 +209,28 @@ struct WeatherBriefingCard: View {
         WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
     }
 
+    private var periodExplanation: String {
+        switch briefing.source {
+        case .hourly:
+            return "Det finns inte tillräckligt med timdata för att dela upp resten av dagen i tidsperioder."
+        case .daily:
+            return "Timprognosen saknas. Dagsprognosen ger en överblick, men innehåller inga tillförlitliga tidpunkter för dagens olika perioder."
+        case .unavailable:
+            return "Det finns inte tillräckligt med prognosdata för att beskriva dagens utveckling."
+        }
+    }
+
+    private var sourceExplanation: String {
+        switch briefing.source {
+        case .hourly:
+            return "Analysen bygger på tillgängliga timprognoser. Värden och tidpunkter kan ändras när prognosen uppdateras."
+        case .daily:
+            return "Timprognoser saknas. Sammanfattningen bygger därför på dagsprognosens temperatur-, nederbörds- och vindvärden. Inga timvisa tidpunkter har uppskattats."
+        case .unavailable:
+            return "Prognosunderlaget är otillräckligt. Ingen slutsats om dagens väder har dragits."
+        }
+    }
+
     var body: some View {
         Button(action: openDetail) {
             VStack(alignment: .leading, spacing: 11) {
@@ -300,16 +322,7 @@ struct WeatherBriefingDetailView: View {
                     }
                     section("DAGENS UTVECKLING", symbol: "clock") {
                         if briefing.periods.isEmpty {
-                            let explanation: String
-                            switch briefing.source {
-                            case .hourly:
-                                explanation = "Det finns inte tillräckligt med timdata för att dela upp resten av dagen i tidsperioder."
-                            case .daily:
-                                explanation = "Timprognosen saknas. Dagsprognosen ger en överblick, men innehåller inga tillförlitliga tidpunkter för dagens olika perioder."
-                            case .unavailable:
-                                explanation = "Det finns inte tillräckligt med prognosdata för att beskriva dagens utveckling."
-                            }
-                            Text(explanation)
+                            Text(periodExplanation)
                                 .foregroundStyle(.white.opacity(0.65))
                         } else {
                             ForEach(briefing.periods) { period in
@@ -342,16 +355,7 @@ struct WeatherBriefingDetailView: View {
                         }
                     }
                     section("PROGNOSENS UNDERLAG", symbol: "chart.xyaxis.line") {
-                        Text({
-                            switch briefing.source {
-                            case .hourly:
-                                return "Analysen bygger på tillgängliga timprognoser. Värden och tidpunkter kan ändras när prognosen uppdateras."
-                            case .daily:
-                                return "Timprognoser saknas. Sammanfattningen bygger därför på dagsprognosens temperatur-, nederbörds- och vindvärden. Inga timvisa tidpunkter har uppskattats."
-                            case .unavailable:
-                                return "Prognosunderlaget är otillräckligt. Ingen slutsats om dagens väder har dragits."
-                            }
-                        }())
+                        Text(sourceExplanation)
                             .font(.system(size: 13))
                             .foregroundStyle(.white.opacity(0.72))
                     }
