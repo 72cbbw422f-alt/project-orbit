@@ -88,6 +88,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         let result = WeatherBriefingEngine.make(weather: weather, hours: hours, days: [], updatedAt: now, now: now)
 
         XCTAssertTrue(result.highlights.contains { $0.contains("Ingen tydlig nederbördssignal") })
+        XCTAssertTrue(result.highlights.contains { $0.contains("tillgängliga timprognoserna") })
     }
 
     func testPeriodsUseSwedishLocalTimeInsteadOfDeviceTimezone() {
