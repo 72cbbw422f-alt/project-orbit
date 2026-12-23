@@ -254,6 +254,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertTrue(result.headline.contains("Nederbörd"))
         XCTAssertTrue(result.summary.localizedCaseInsensitiveContains("snö"))
         XCTAssertTrue(result.summary.contains("30 %"))
+        XCTAssertTrue(result.summary.contains("0.2 mm"))
     }
 
     func testDailyForecastIsUsedWhenHourlyForecastIsMissing() {
