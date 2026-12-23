@@ -269,7 +269,7 @@ struct WeatherBriefingDetailView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 9) {
                         Text("VÄDERBRIEFING")
