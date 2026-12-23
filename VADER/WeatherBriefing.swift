@@ -75,7 +75,7 @@ enum WeatherBriefingEngine {
             let kind = firstWet.0.condition.isEmpty ? "nederbörd" : firstWet.0.condition.lowercased()
             precipitationText = "Risk för \(kind) omkring kl. \(time)."
         } else {
-            precipitationText = "Ingen tydlig nederbördssignal når Vädervakts risknivå i timprognosen."
+            precipitationText = "Ingen tydlig nederbördssignal når Vädervakts risknivå i de tillgängliga timprognoserna."
         }
 
         let headline: String
@@ -192,7 +192,7 @@ enum WeatherBriefingEngine {
             let high = matching.map { $0.0.temperature }.max() ?? first.temperature
             let gust = matching.map { $0.0.gust }.max() ?? first.gust
             let wet = matching.contains { WeatherWatchRules.isPrecipitationRisk($0.0) }
-            let detail = "Temperatur \(low)–\(high)°. Vindbyar upp till \(Int(gust.rounded())) m/s. " + (wet ? "Nederbörd kan förekomma." : "Ingen tydlig nederbördssignal.")
+            let detail = "Temperatur \(low)–\(high)°. Vindbyar upp till \(Int(gust.rounded())) m/s. " + (wet ? "Nederbörd kan förekomma." : "Ingen tydlig nederbördssignal i de tillgängliga timmarna.")
             return WeatherBriefingPeriod(id: title, title: title, detail: detail, symbol: symbol)
         }
     }
