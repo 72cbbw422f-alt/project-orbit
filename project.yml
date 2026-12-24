@@ -39,8 +39,8 @@ targets:
         PRODUCT_NAME: Regnvakt
         EXECUTABLE_NAME: VADRA
         SWIFT_VERSION: "5.0"
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_ALLOWED: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UIRequiresFullScreen: YES
