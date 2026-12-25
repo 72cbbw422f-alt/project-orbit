@@ -601,6 +601,21 @@ extension SMHIWarningNotificationPolicyTests {
         XCTAssertNil(SMHIWarningNotificationPolicy.smhiEventFingerprint(warningID: "123", start: nil))
     }
 
+    func testDifferentSMHIWarningAreasKeepSeparateNotificationIdentities() {
+        let northernArea = SMHIWarningNotificationPolicy.smhiEventFingerprint(
+            warningID: "123-area-north",
+            start: "2026-12-25T13:00:00Z"
+        )
+        let southernArea = SMHIWarningNotificationPolicy.smhiEventFingerprint(
+            warningID: "123-area-south",
+            start: "2026-12-25T13:00:00Z"
+        )
+
+        XCTAssertNotNil(northernArea)
+        XCTAssertNotNil(southernArea)
+        XCTAssertNotEqual(northernArea, southernArea)
+    }
+
     func testNationalWarningBaselineMigratesLegacySignaturesWithoutReplayingKnownWarnings() {
         let legacy = "123|Gul|Plötslig ishalka"
 
