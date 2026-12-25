@@ -1535,6 +1535,11 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             // Invalidate every location-bound response as soon as the selected place changes.
             radarPlaceRequestID = UUID()
             nowcastRequestID = UUID()
+            // Never leave the previous location's nowcast visible while the
+            // new location is loading or if MET Norway has no coverage there.
+            nowcastPoints = []
+            nowcastUpdated = nil
+            nowcastStatus = "Hämtar närprognos för vald plats…"
             if showWind || showTemperature || showClouds || showPrecipitationTypes {
                 // A place change and MapLibre's ensuing camera animation can both
                 // request a field. Route the place change through the same
@@ -1798,7 +1803,18 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             let (data, response) = try await URLSession.shared.data(for: request)
             guard !Task.isCancelled, nowcastRequestID == requestID,
                   coordinateKey == String(format: "%.5f,%.5f", requestedCoordinate.latitude, requestedCoordinate.longitude) else { return }
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw URLError(.badServerResponse)
+            }
+            // MET Norway uses 422 when the selected point is outside radar
+            // coverage. This is a valid coverage result, not a transient error.
+            if httpResponse.statusCode == 422 {
+                nowcastPoints = []
+                nowcastUpdated = nil
+                nowcastStatus = "Ingen radarbaserad närprognos för den här platsen."
+                return
+            }
+            guard (200..<300).contains(httpResponse.statusCode) else {
                 throw URLError(.badServerResponse)
             }
 
