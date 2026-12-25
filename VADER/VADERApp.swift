@@ -131,7 +131,8 @@ final class RegnvaktNotificationDelegate: NSObject, UNUserNotificationCenterDele
                 scheduledAt: userInfo["scheduledAt"] as? TimeInterval ?? 0,
                 start: userInfo["start"] as? String ?? "",
                 end: userInfo["end"] as? String ?? "",
-                now: Date()
+                now: Date(),
+                isScheduledStart: (userInfo["deliveryMode"] as? String) == "scheduledStart"
             )
             completionHandler(shouldPresent ? [.banner, .sound, .list] : [])
             return
