@@ -379,6 +379,13 @@ final class SMHIWarningGeometryTests: XCTestCase {
         ))
     }
 
+    func testPolygonBoundaryMatchesWithZeroDistanceTolerance() {
+        XCTAssertTrue(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 1, geometryType: "Polygon",
+            coordinates: square, maximumDistanceMeters: 0
+        ))
+    }
+
     func testPolygonHoleDoesNotMatchPointInsideHole() {
         let polygon: [Any] = [
             [
