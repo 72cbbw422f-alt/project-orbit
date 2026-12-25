@@ -138,8 +138,8 @@ enum SMHIWarningService {
         try await fetchWarnings(filterCoordinates: coordinates)
     }
 
-    static func nationwideWarnings() async throws -> [SMHIWarning] {
-        try await fetchWarnings(filterCoordinates: nil, includeUpcoming: false)
+    static func nationwideWarnings(includeUpcoming: Bool = false) async throws -> [SMHIWarning] {
+        try await fetchWarnings(filterCoordinates: nil, includeUpcoming: includeUpcoming)
     }
 
     private static func fetchWarnings(
@@ -934,9 +934,23 @@ struct NationalWarningsView: View {
     @State private var loadGeneration = UUID()
     private let cyan = Color(red: 0.04, green: 0.78, blue: 0.98)
 
-    private var yellowCount: Int { warnings.filter { $0.level.localizedCaseInsensitiveContains("gul") }.count }
-    private var orangeCount: Int { warnings.filter { $0.level.localizedCaseInsensitiveContains("orange") }.count }
-    private var redCount: Int { warnings.filter { $0.level.localizedCaseInsensitiveContains("röd") }.count }
+    private var activeWarnings: [SMHIWarning] {
+        warnings.filter {
+            guard let start = SMHIWarningNotificationPolicy.parseDate($0.start) else { return false }
+            return start <= Date()
+        }
+    }
+
+    private var upcomingWarnings: [SMHIWarning] {
+        warnings.filter {
+            guard let start = SMHIWarningNotificationPolicy.parseDate($0.start) else { return false }
+            return start > Date()
+        }
+    }
+
+    private var yellowCount: Int { activeWarnings.filter { $0.level.localizedCaseInsensitiveContains("gul") }.count }
+    private var orangeCount: Int { activeWarnings.filter { $0.level.localizedCaseInsensitiveContains("orange") }.count }
+    private var redCount: Int { activeWarnings.filter { $0.level.localizedCaseInsensitiveContains("röd") }.count }
 
     var body: some View {
         NavigationStack {
@@ -963,14 +977,28 @@ struct NationalWarningsView: View {
                     if let errorMessage {
                         Label(errorMessage, systemImage: "wifi.exclamationmark").font(.system(size: 15)).foregroundStyle(.orange)
                     }
-                    if !isLoading && warnings.isEmpty && errorMessage == nil {
-                        Label("Inga aktiva SMHI-varningar i Sverige just nu.", systemImage: "checkmark.shield.fill")
-                            .font(.system(size: 16, weight: .medium)).foregroundStyle(.green)
+                    if !isLoading && activeWarnings.isEmpty && errorMessage == nil {
+                        let message = upcomingWarnings.isEmpty
+                            ? "Inga aktiva SMHI-varningar i Sverige just nu."
+                            : "Inga varningar har börjat gälla ännu. \(upcomingWarnings.count) kommande varningar visas längre ned."
+                        Label(message, systemImage: upcomingWarnings.isEmpty ? "checkmark.shield.fill" : "clock.badge.exclamationmark")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(upcomingWarnings.isEmpty ? .green : .orange)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(15)
-                            .background(Color.green.opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
+                            .background((upcomingWarnings.isEmpty ? Color.green : Color.orange).opacity(0.09), in: RoundedRectangle(cornerRadius: 15))
                     }
-                    ForEach(warnings) { warning in
+                    ForEach(activeWarnings) { warning in
                         warningCard(warning)
+                    }
+                    if !upcomingWarnings.isEmpty {
+                        Text("KOMMANDE VARNINGAR")
+                            .font(.system(size: 15, weight: .heavy))
+                            .tracking(1)
+                            .foregroundStyle(cyan)
+                            .padding(.top, 5)
+                        ForEach(upcomingWarnings) { warning in
+                            warningCard(warning)
+                        }
                     }
                     if let lastUpdated {
                         Text("Senast hämtad " + lastUpdated.formatted(date: .omitted, time: .shortened))
@@ -1002,11 +1030,16 @@ struct NationalWarningsView: View {
             lower.contains("åska") ? "cloud.bolt.rain.fill" :
             lower.contains("is") || lower.contains("halka") ? "car.side.fill" :
             lower.contains("värme") ? "sun.max.fill" : "exclamationmark.triangle.fill"
+        let isUpcoming = SMHIWarningNotificationPolicy.parseDate(warning.start).map { $0 > Date() } ?? false
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(warning.color)
                 Text(warning.level.uppercased()).font(.system(size: 15, weight: .black)).tracking(0.9).foregroundStyle(warning.color)
                 Spacer()
+                Text(isUpcoming ? "KOMMANDE" : "AKTIV")
+                    .font(.system(size: 11, weight: .heavy))
+                    .tracking(0.6)
+                    .foregroundStyle(isUpcoming ? .orange : .white.opacity(0.75))
                 Text("SMHI").font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.5))
             }
             Text(warning.title).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -1035,7 +1068,7 @@ struct NationalWarningsView: View {
         isLoading = true
         errorMessage = nil
         do {
-            let refreshedWarnings = try await SMHIWarningService.nationwideWarnings()
+            let refreshedWarnings = try await SMHIWarningService.nationwideWarnings(includeUpcoming: true)
             guard SMHIWarningNotificationPolicy.isCurrentInboxLoad(generation, currentGeneration: loadGeneration) else { return }
             warnings = refreshedWarnings
             lastUpdated = Date()
