@@ -569,6 +569,22 @@ extension SMHIWarningNotificationPolicyTests {
         XCTAssertEqual(transition.retainedBaseline, ["warning-a"])
     }
 
+    func testEndedWarningCanBeNotifiedAgainIfItReappears() {
+        let firstEnd = SMHIWarningNotificationPolicy.activeWarningTransition(
+            current: ["warning-a"],
+            previous: ["warning-a", "warning-b"],
+            hasBaseline: true
+        )
+        XCTAssertEqual(firstEnd.retainedBaseline, ["warning-a"])
+
+        let reappearance = SMHIWarningNotificationPolicy.activeWarningTransition(
+            current: ["warning-a", "warning-b"],
+            previous: firstEnd.retainedBaseline,
+            hasBaseline: true
+        )
+        XCTAssertEqual(reappearance.newlyActive, ["warning-b"])
+    }
+
     func testWarningEpisodeFingerprintIgnoresPresentationChanges() {
         let first = SMHIWarningNotificationPolicy.smhiEventFingerprint(
             warningID: "123",
