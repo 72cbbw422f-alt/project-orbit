@@ -150,6 +150,24 @@ final class RadarNowcastParserTests: XCTestCase {
         XCTAssertEqual(RadarNowcastParser.representativePoints(from: [point], maximumCount: 1), [point])
     }
 
+    func testCoordinateParametersUseFourDecimalPlacesAndPOSIXDecimalSeparator() {
+        XCTAssertEqual(
+            RadarNowcastParser.coordinateParameter(61.734567, validRange: -90...90),
+            "61.7346"
+        )
+        XCTAssertEqual(
+            RadarNowcastParser.coordinateParameter(-17.123456, validRange: -180...180),
+            "-17.1235"
+        )
+    }
+
+    func testCoordinateParametersRejectInvalidValues() {
+        XCTAssertNil(RadarNowcastParser.coordinateParameter(.nan, validRange: -90...90))
+        XCTAssertNil(RadarNowcastParser.coordinateParameter(.infinity, validRange: -180...180))
+        XCTAssertNil(RadarNowcastParser.coordinateParameter(91, validRange: -90...90))
+        XCTAssertNil(RadarNowcastParser.coordinateParameter(-181, validRange: -180...180))
+    }
+
     func testMalformedDocumentThrows() {
         XCTAssertThrowsError(try RadarNowcastParser.parse(Data("{}".utf8)))
     }
