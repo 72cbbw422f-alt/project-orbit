@@ -1,7 +1,7 @@
 name: Build Regnvakt iOS
 
 on:
-  # Validate the active Regnvakt work branch and main on every push.
+  # Validate all Regnvakt source changes on the active work branch and main.
   # Pull requests targeting main are also validated before merge.
   push:
     branches: [main, feature/frost-notification-audit]
