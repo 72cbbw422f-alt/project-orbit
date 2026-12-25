@@ -600,7 +600,6 @@ enum SMHIWarningService {
                         signature, token: claimToken, epoch: notificationEpoch, accepted: true
                     )
                     queuedUpcomingWarnings += 1
-                    defaults.set(true, forKey: "Regnvakt.notifications.hasUnread")
                 } catch {
                     _ = await SMHIWarningNotificationGate.shared.finish(
                         signature, token: claimToken, epoch: notificationEpoch, accepted: false
@@ -695,6 +694,7 @@ struct NotificationInboxView: View {
                     ForEach(pending, id: \.identifier) { item in
                         let watch = (item.content.userInfo["watch"] as? String) ?? watchNameFromIdentifier(item.identifier)
                         let isImmediate = (item.content.userInfo["immediate"] as? Bool) ?? false
+                        let isSMHIStart = (item.content.userInfo["deliveryMode"] as? String) == "scheduledStart"
                         let fireDate = (item.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
                             ?? (item.trigger as? UNTimeIntervalNotificationTrigger).map { Date().addingTimeInterval($0.timeInterval) }
                         VStack(alignment: .leading, spacing: 6) {
@@ -703,7 +703,7 @@ struct NotificationInboxView: View {
                             Text(item.content.body).font(.system(size: 15)).foregroundStyle(.white.opacity(0.78))
                             if let fireDate {
                                 Label {
-                                    Text((isImmediate ? "Avisering: " : "Förvarning: ") + fireDate.formatted(
+                                    Text((isSMHIStart ? "SMHI-start: " : (isImmediate ? "Avisering: " : "Förvarning: ")) + fireDate.formatted(
                                         .dateTime.day().month(.abbreviated).hour().minute()
                                             .locale(Locale(identifier: "sv_SE"))
                                     ))
