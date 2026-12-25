@@ -107,6 +107,11 @@ private actor SMHIWarningNotificationGate {
         defaults.set(Array(baseline).sorted(), forKey: baselineKey)
     }
 
+    func isScheduled(_ signature: String, epoch: String) -> Bool {
+        guard (UserDefaults.standard.string(forKey: notificationEpochKey) ?? "") == epoch else { return false }
+        return scheduled.contains(signature)
+    }
+
     func claim(_ signature: String, epoch: String) -> UUID? {
         guard (UserDefaults.standard.string(forKey: notificationEpochKey) ?? "") == epoch,
               !scheduled.contains(signature), inFlight[signature] == nil else { return nil }
@@ -399,10 +404,15 @@ enum SMHIWarningService {
             // Baseline identity must match the stable event fingerprint used by
             // notification IDs. Severity and wording can change during one SMHI
             // episode and must not turn that same warning into a second alert.
-            let currentSignatures = Set(active.compactMap {
+            let activeSignatures = Set(active.compactMap {
                 SMHIWarningNotificationPolicy.smhiEventFingerprint(warningID: $0.id, start: $0.start)
             })
-            let persistedSignatures = Set(defaults.stringArray(forKey: key) ?? [])
+            let upcomingSignatures = Set(upcoming.compactMap {
+                SMHIWarningNotificationPolicy.smhiEventFingerprint(warningID: $0.id, start: $0.start)
+            })
+            let currentSignatures = activeSignatures.union(upcomingSignatures)
+            let persistedSignatures = Set(defaults.stringArray(forKey: key) ?? []));
+
             // The actor serializes claims across overlapping refreshes. A warning
             // is claimed before awaiting UNUserNotificationCenter.add, preventing
             // two concurrent checks from scheduling the same active warning.
@@ -440,7 +450,7 @@ enum SMHIWarningService {
                 if leftStart != rightStart { return leftStart < rightStart }
                 return $0.id < $1.id
             }
-            let activeNotificationIDs = Set(active.map {
+            let currentWarningIDs = Set((active + upcoming).map {
                 notificationIdentifier(for: $0, epoch: notificationEpoch)
             })
             let allPendingRequests = await center.pendingNotificationRequests()
@@ -450,13 +460,13 @@ enum SMHIWarningService {
             // Remove queued alerts that no longer affect any currently monitored
             // coordinate, including warnings that ended or belonged to a removed place.
             let staleSMHIIDs = pendingSMHIRequests
-                .filter { !activeNotificationIDs.contains($0.identifier) }
+                .filter { !currentWarningIDs.contains($0.identifier) }
                 .map(\.identifier)
             if !staleSMHIIDs.isEmpty {
                 center.removePendingNotificationRequests(withIdentifiers: staleSMHIIDs)
             }
             let currentPendingSMHIRequests = pendingSMHIRequests.filter {
-                activeNotificationIDs.contains($0.identifier)
+                currentWarningIDs.contains($0.identifier)
             }
             let pendingSMHIIDs = Set(currentPendingSMHIRequests.map(\.identifier))
             let availableSMHISlots = max(0, 8 - currentPendingSMHIRequests.count)
@@ -473,6 +483,10 @@ enum SMHIWarningService {
                     if let claimToken = await SMHIWarningNotificationGate.shared.claim(signature, epoch: notificationEpoch) {
                         _ = await SMHIWarningNotificationGate.shared.finish(signature, token: claimToken, epoch: notificationEpoch, accepted: true)
                     }
+                    continue
+                }
+                if await SMHIWarningNotificationGate.shared.isScheduled(signature, epoch: notificationEpoch) {
+                    await SMHIWarningNotificationGate.shared.recordBaselineSignature(signature, epoch: notificationEpoch, generation: generation)
                     continue
                 }
                 guard queuedSMHIWarnings < availableSMHISlots else { break }
@@ -510,6 +524,87 @@ enum SMHIWarningService {
                 } catch {
                     _ = await SMHIWarningNotificationGate.shared.finish(signature, token: claimToken, epoch: notificationEpoch, accepted: false)
                     // Leave the signature uncommitted so the next check retries.
+                }
+            }
+
+            // Schedule each valid upcoming warning for its official SMHI start.
+            // The same stable identifier is used after it becomes active, preventing
+            // a second immediate notification for an already queued episode.
+            let prioritizedUpcoming = upcoming.compactMap { warning -> (SMHIWarning, Date)? in
+                guard let fireDate = SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+                    level: warning.level, start: warning.start, end: warning.end, now: now
+                ) else { return nil }
+                return (warning, fireDate)
+            }.sorted {
+                let leftRank = rank($0.0.level), rightRank = rank($1.0.level)
+                if leftRank != rightRank { return leftRank > rightRank }
+                return $0.1 < $1.1
+            }
+            var queuedUpcomingWarnings = 0
+            for (warning, fireDate) in prioritizedUpcoming {
+                guard isCurrentCheck(generation),
+                      (defaults.string(forKey: notificationEpochKey) ?? "") == notificationEpoch else { return false }
+                let signature = SMHIWarningNotificationPolicy.smhiEventFingerprint(
+                    warningID: warning.id, start: warning.start
+                ) ?? (warning.id + "|" + warning.start)
+                let identifier = notificationIdentifier(for: warning, epoch: notificationEpoch)
+                let alreadyScheduled = await SMHIWarningNotificationGate.shared.isScheduled(
+                    signature, epoch: notificationEpoch
+                )
+                if pendingSMHIIDs.contains(identifier) || alreadyScheduled { continue }
+                guard queuedSMHIWarnings + queuedUpcomingWarnings < availableSMHISlots else { break }
+                guard let claimToken = await SMHIWarningNotificationGate.shared.claim(
+                    signature, epoch: notificationEpoch
+                ) else { continue }
+
+                let content = UNMutableNotificationContent()
+                content.title = "SMHI: \(warning.level)"
+                content.body = "\(warning.title) – \(warning.area)"
+                content.sound = .default
+                content.userInfo = [
+                    "watch": "smhi", "warningID": warning.id, "area": warning.area,
+                    "level": warning.level, "start": warning.start, "end": warning.end,
+                    "scheduledAt": Date().timeIntervalSince1970, "deliveryMode": "scheduledStart"
+                ]
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
+                var components = calendar.dateComponents(
+                    [.year, .month, .day, .hour, .minute, .second], from: fireDate
+                )
+                components.timeZone = calendar.timeZone
+                let request = UNNotificationRequest(
+                    identifier: identifier,
+                    content: content,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                )
+                do {
+                    try await center.add(request)
+                    guard isCurrentCheck(generation) else {
+                        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+                        _ = await SMHIWarningNotificationGate.shared.finish(
+                            signature, token: claimToken, epoch: notificationEpoch, accepted: false
+                        )
+                        return false
+                    }
+                    let stillEnabled = (defaults.object(forKey: "Regnvakt.notifications.enabled") as? Bool ?? true)
+                        && (defaults.object(forKey: "Regnvakt.notifications.smhi") as? Bool ?? true)
+                        && (defaults.string(forKey: notificationEpochKey) ?? "") == notificationEpoch
+                    guard stillEnabled else {
+                        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+                        _ = await SMHIWarningNotificationGate.shared.finish(
+                            signature, token: claimToken, epoch: notificationEpoch, accepted: false
+                        )
+                        continue
+                    }
+                    _ = await SMHIWarningNotificationGate.shared.finish(
+                        signature, token: claimToken, epoch: notificationEpoch, accepted: true
+                    )
+                    queuedUpcomingWarnings += 1
+                    defaults.set(true, forKey: "Regnvakt.notifications.hasUnread")
+                } catch {
+                    _ = await SMHIWarningNotificationGate.shared.finish(
+                        signature, token: claimToken, epoch: notificationEpoch, accepted: false
+                    )
                 }
             }
 
