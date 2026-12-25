@@ -277,7 +277,7 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
     func testUpcomingWarningPolicyRejectsActiveExpiredAndDistantWarnings() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
-            level: "Orange", start: "2027-01-15T10:00:00Z", end: "", now: now
+            level: "Orange", start: "2027-01-15T07:00:00Z", end: "", now: now
         ))
         XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
             level: "Gul", start: "2026-12-01T10:00:00Z", end: "", now: now
