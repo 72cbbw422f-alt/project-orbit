@@ -517,3 +517,124 @@ final class SMHIWarningGeometryTests: XCTestCase {
         ))
     }
 }
+
+
+final class SMHIWarningNotificationPolicyTests: XCTestCase {
+    func testInitialWarningSnapshotCreatesBaselineWithoutNotifications() {
+        let current: Set<String> = ["warning-a", "warning-b"]
+        let transition = SMHIWarningNotificationPolicy.activeWarningTransition(
+            current: current,
+            previous: [],
+            hasBaseline: false
+        )
+
+        XCTAssertTrue(transition.newlyActive.isEmpty)
+        XCTAssertEqual(transition.retainedBaseline, current)
+    }
+
+    func testNewWarningsRemainEligibleUntilAcceptedAndExistingWarningsStayBaselined() {
+        let previous: Set<String> = ["warning-a"]
+        let current: Set<String> = ["warning-a", "warning-b"]
+
+        let transition = SMHIWarningNotificationPolicy.activeWarningTransition(
+            current: current,
+            previous: previous,
+            hasBaseline: true
+        )
+
+        XCTAssertEqual(transition.newlyActive, ["warning-b"])
+        XCTAssertEqual(transition.retainedBaseline, previous)
+    }
+
+    func testEndedWarningsAreRemovedFromPersistedBaseline() {
+        let previous: Set<String> = ["warning-a", "warning-b"]
+        let current: Set<String> = ["warning-a"]
+
+        let transition = SMHIWarningNotificationPolicy.activeWarningTransition(
+            current: current,
+            previous: previous,
+            hasBaseline: true
+        )
+
+        XCTAssertTrue(transition.newlyActive.isEmpty)
+        XCTAssertEqual(transition.retainedBaseline, ["warning-a"])
+    }
+
+    func testWarningEpisodeFingerprintIgnoresPresentationChanges() {
+        let first = SMHIWarningNotificationPolicy.smhiEventFingerprint(
+            warningID: "123",
+            start: "2026-12-25T13:00:00Z"
+        )
+        let revised = SMHIWarningNotificationPolicy.smhiEventFingerprint(
+            warningID: "123",
+            start: "2026-12-25T13:00:00Z"
+        )
+
+        XCTAssertEqual(first, "smhi|123|2026-12-25T13:00:00Z")
+        XCTAssertEqual(first, revised)
+        XCTAssertNil(SMHIWarningNotificationPolicy.smhiEventFingerprint(warningID: nil, start: "2026-12-25T13:00:00Z"))
+        XCTAssertNil(SMHIWarningNotificationPolicy.smhiEventFingerprint(warningID: "123", start: nil))
+    }
+
+    func testNationalWarningBaselineMigratesLegacySignaturesWithoutReplayingKnownWarnings() {
+        let legacy = "123|Gul|Plötslig ishalka"
+
+        XCTAssertFalse(SMHIWarningNotificationPolicy.hasNewNationalWarnings(
+            current: ["smhi|123|2026-12-25T13:00:00Z"],
+            previous: [legacy],
+            legacyCurrent: [legacy],
+            hasBaseline: true
+        ))
+        XCTAssertTrue(SMHIWarningNotificationPolicy.hasNewNationalWarnings(
+            current: ["smhi|123|2026-12-25T13:00:00Z", "smhi|456|2026-12-26T13:00:00Z"],
+            previous: [legacy],
+            legacyCurrent: [legacy, "456|Gul|Snöfall"],
+            hasBaseline: true
+        ))
+    }
+
+    func testFirstNationalSnapshotDoesNotAnnounceAllExistingWarningsAsNew() {
+        XCTAssertFalse(SMHIWarningNotificationPolicy.hasNewNationalWarnings(
+            current: ["smhi|123|2026-12-25T13:00:00Z"],
+            previous: [],
+            legacyCurrent: ["123|Gul|Plötslig ishalka"],
+            hasBaseline: false
+        ))
+    }
+
+    func testMarineWarningAreasAreClassifiedWithoutTreatingVänernAsSea() {
+        XCTAssertTrue(SMHIWarningNotificationPolicy.isMarineWarningArea(
+            areaCode: "SWE_SEA_DISTRICTS",
+            areaName: "Södra Bottenhavet"
+        ))
+        XCTAssertTrue(SMHIWarningNotificationPolicy.isMarineWarningArea(
+            areaCode: "OTHER",
+            areaName: "Skagerrak"
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.isMarineWarningArea(
+            areaCode: "OTHER",
+            areaName: "Vänern"
+        ))
+    }
+
+    func testForegroundWarningNotificationRequiresAnActiveRecognizedWarning() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000)
+        let activeStart = ISO8601DateFormatter().string(from: now.addingTimeInterval(-60))
+        let activeEnd = ISO8601DateFormatter().string(from: now.addingTimeInterval(3600))
+        let upcomingStart = ISO8601DateFormatter().string(from: now.addingTimeInterval(60))
+
+        XCTAssertTrue(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Gul", scheduledAt: now.timeIntervalSince1970,
+            start: activeStart, end: activeEnd, now: now
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Gul", scheduledAt: now.timeIntervalSince1970,
+            start: upcomingStart, end: activeEnd, now: now
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Meddelande", scheduledAt: now.timeIntervalSince1970,
+            start: activeStart, end: activeEnd, now: now
+        ))
+    }
+}
+
