@@ -701,3 +701,75 @@ extension SMHIWarningNotificationPolicyTests {
     }
 }
 
+
+
+extension SMHIWarningNotificationPolicyTests {
+    func testUpcomingWarningSchedulesAtOfficialStartWithinFourDayHorizon() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000)
+        let start = now.addingTimeInterval(2 * 60 * 60)
+        let end = start.addingTimeInterval(3 * 60 * 60)
+        let formatter = ISO8601DateFormatter()
+
+        XCTAssertEqual(
+            SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+                level: "Gul",
+                start: formatter.string(from: start),
+                end: formatter.string(from: end),
+                now: now
+            ),
+            start
+        )
+    }
+
+    func testUpcomingWarningRejectsInvalidLevelDatesAndOutOfHorizonStart() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000)
+        let formatter = ISO8601DateFormatter()
+        let validStart = now.addingTimeInterval(60 * 60)
+        let validEnd = validStart.addingTimeInterval(60 * 60)
+
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Meddelande",
+            start: formatter.string(from: validStart),
+            end: formatter.string(from: validEnd),
+            now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Orange",
+            start: "invalid",
+            end: formatter.string(from: validEnd),
+            now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Röd",
+            start: formatter.string(from: now.addingTimeInterval(5 * 24 * 60 * 60)),
+            end: "",
+            now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul",
+            start: formatter.string(from: validStart),
+            end: formatter.string(from: validStart),
+            now: now
+        ))
+    }
+
+    func testUpcomingWarningRejectsAlreadyStartedAndExpiredWarnings() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000)
+        let formatter = ISO8601DateFormatter()
+        let started = now.addingTimeInterval(-60)
+        let expiredEnd = now.addingTimeInterval(-1)
+
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul",
+            start: formatter.string(from: started),
+            end: "",
+            now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul",
+            start: formatter.string(from: now.addingTimeInterval(60)),
+            end: formatter.string(from: expiredEnd),
+            now: now
+        ))
+    }
+}
