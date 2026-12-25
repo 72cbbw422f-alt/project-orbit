@@ -1790,7 +1790,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.setValue("Regnvakt/1.0 (iOS weather app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Regnvakt/1.0 (https://github.com/72cbbw422f-alt/project-orbit)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/geo+json, application/json", forHTTPHeaderField: "Accept")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
