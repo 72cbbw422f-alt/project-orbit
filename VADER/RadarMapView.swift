@@ -1762,10 +1762,24 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
         nowcastRequestID = requestID
         let requestedCoordinate = mapCoordinate
 
+        guard
+            let latitude = RadarNowcastParser.coordinateParameter(
+                requestedCoordinate.latitude, validRange: -90...90
+            ),
+            let longitude = RadarNowcastParser.coordinateParameter(
+                requestedCoordinate.longitude, validRange: -180...180
+            )
+        else {
+            guard nowcastRequestID == requestID else { return }
+            nowcastPoints = []
+            nowcastStatus = "Vald position har ogiltiga koordinater."
+            return
+        }
+
         var components = URLComponents(string: "https://api.met.no/weatherapi/nowcast/2.0/complete")!
         components.queryItems = [
-            URLQueryItem(name: "lat", value: String(requestedCoordinate.latitude)),
-            URLQueryItem(name: "lon", value: String(requestedCoordinate.longitude))
+            URLQueryItem(name: "lat", value: latitude),
+            URLQueryItem(name: "lon", value: longitude)
         ]
         guard let url = components.url else {
             guard nowcastRequestID == requestID else { return }
