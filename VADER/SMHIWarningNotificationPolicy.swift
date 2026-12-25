@@ -89,6 +89,29 @@ enum SMHIWarningNotificationPolicy {
         return local.date(from: value)
     }
 
+    /// Returns the exact local-notification fire date for a valid upcoming warning.
+    /// The bounded horizon prevents stale or unexpectedly distant SMHI records from
+    /// occupying the device's limited pending-notification capacity.
+    static func upcomingWarningFireDate(
+        level: String,
+        start: String,
+        end: String,
+        now: Date,
+        maximumHorizon: TimeInterval = 4 * 24 * 60 * 60
+    ) -> Date? {
+        let normalizedLevel = level.lowercased()
+        let recognizedLevel = normalizedLevel.contains("gul") || normalizedLevel.contains("orange")
+            || normalizedLevel.contains("röd") || normalizedLevel.contains("rod")
+        guard recognizedLevel, maximumHorizon > 0,
+              let startDate = parseDate(start),
+              startDate > now,
+              startDate.timeIntervalSince(now) <= maximumHorizon else { return nil }
+        if !end.isEmpty {
+            guard let endDate = parseDate(end), endDate > startDate else { return nil }
+        }
+        return startDate
+    }
+
     static func shouldPresentInForeground(
         level: String, scheduledAt: TimeInterval, start: String, end: String,
         now: Date, maximumAge: TimeInterval = 10 * 60
