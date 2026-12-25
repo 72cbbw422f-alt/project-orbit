@@ -237,16 +237,15 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
     }
     func testUpcomingWarningPolicyReturnsExactFutureStart() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let expected = now.addingTimeInterval(3 * 60 * 60)
+        let expected = now.addingTimeInterval(5 * 60 * 60)
         let fireDate = SMHIWarningNotificationPolicy.upcomingWarningFireDate(
             level: "Gul",
             start: "2027-01-15T13:00:00Z",
             end: "2027-01-15T16:00:00Z",
             now: Date(timeIntervalSince1970: 1_800_000_000)
         )
-        XCTAssertEqual(fireDate, SMHIWarningNotificationPolicy.parseDate("2027-01-15T13:00:00Z"))
+        XCTAssertEqual(fireDate, expected)
         XCTAssertGreaterThan(fireDate ?? .distantPast, now)
-        XCTAssertNotNil(expected)
     }
 
     func testUpcomingWarningPolicyRejectsActiveExpiredAndDistantWarnings() {
