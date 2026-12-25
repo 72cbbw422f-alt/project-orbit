@@ -215,7 +215,7 @@ enum SMHIWarningService {
                 if includeUpcoming {
                     if startDate > now.addingTimeInterval(4 * 24 * 3600) { continue }
                 } else if startDate > now {
-                    // The national overview is explicitly an active-warning view.
+                    // Active-only callers omit warnings that have not started yet.
                     continue
                 }
                 let whereText = text(for: "WHERE").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -981,7 +981,7 @@ struct NationalWarningsView: View {
                         let message = upcomingWarnings.isEmpty
                             ? "Inga aktiva SMHI-varningar i Sverige just nu."
                             : "Inga varningar har börjat gälla ännu. \(upcomingWarnings.count) kommande varningar visas längre ned."
-                        Label(message, systemImage: upcomingWarnings.isEmpty ? "checkmark.shield.fill" : "clock.badge.exclamationmark")
+                        Label(message, systemImage: upcomingWarnings.isEmpty ? "checkmark.shield.fill" : "clock")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(upcomingWarnings.isEmpty ? .green : .orange)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(15)
