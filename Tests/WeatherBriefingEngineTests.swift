@@ -358,3 +358,96 @@ final class WeatherBriefingEngineTests: XCTestCase {
     }
 
 }
+
+
+final class SMHIWarningGeometryTests: XCTestCase {
+    private let square: [Any] = [
+        [
+            [-1.0, -1.0], [1.0, -1.0], [1.0, 1.0],
+            [-1.0, 1.0], [-1.0, -1.0]
+        ]
+    ]
+
+    func testPolygonMatchesPointInsideAndRejectsPointOutside() {
+        XCTAssertTrue(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 0, geometryType: "Polygon",
+            coordinates: square, maximumDistanceMeters: 0
+        ))
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 2, longitude: 2, geometryType: "Polygon",
+            coordinates: square, maximumDistanceMeters: 0
+        ))
+    }
+
+    func testPolygonHoleDoesNotMatchPointInsideHole() {
+        let polygon: [Any] = [
+            [
+                [-2.0, -2.0], [2.0, -2.0], [2.0, 2.0],
+                [-2.0, 2.0], [-2.0, -2.0]
+            ],
+            [
+                [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5],
+                [-0.5, 0.5], [-0.5, -0.5]
+            ]
+        ]
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 0, geometryType: "Polygon",
+            coordinates: polygon, maximumDistanceMeters: 0
+        ))
+        XCTAssertTrue(SMHIWarningGeometry.matches(
+            latitude: 1, longitude: 1, geometryType: "Polygon",
+            coordinates: polygon, maximumDistanceMeters: 0
+        ))
+    }
+
+    func testMultiPolygonMatchesAnyComponent() {
+        let first: [Any] = [[
+            [-5.0, -5.0], [-4.0, -5.0], [-4.0, -4.0],
+            [-5.0, -4.0], [-5.0, -5.0]
+        ]]
+        let second: [Any] = [[
+            [4.0, 4.0], [5.0, 4.0], [5.0, 5.0],
+            [4.0, 5.0], [4.0, 4.0]
+        ]]
+        XCTAssertTrue(SMHIWarningGeometry.matches(
+            latitude: 4.5, longitude: 4.5, geometryType: "MultiPolygon",
+            coordinates: [first, second], maximumDistanceMeters: 0
+        ))
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 0, geometryType: "MultiPolygon",
+            coordinates: [first, second], maximumDistanceMeters: 0
+        ))
+    }
+
+    func testDistanceToleranceMatchesNearbyBoundaryOnlyWhenWithinLimit() {
+        XCTAssertTrue(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 1.01, geometryType: "Polygon",
+            coordinates: square, maximumDistanceMeters: 2_000
+        ))
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 1.1, geometryType: "Polygon",
+            coordinates: square, maximumDistanceMeters: 2_000
+        ))
+    }
+
+    func testMalformedCoordinatesAndUnsupportedGeometryAreRejected() {
+        let malformed: [Any] = [[
+            [-1.0, -1.0], ["not-a-number", 1.0], [1.0, 1.0]
+        ]]
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 0, geometryType: "Polygon",
+            coordinates: malformed, maximumDistanceMeters: 100_000
+        ))
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 0, longitude: 0, geometryType: "Point",
+            coordinates: [0.0, 0.0], maximumDistanceMeters: 100_000
+        ))
+    }
+
+    func testInvalidQueryCoordinatesAreRejected() {
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 91, longitude: 0, geometryType: "Polygon",
+            coordinates: square, maximumDistanceMeters: 1_000
+        ))
+    }
+}
