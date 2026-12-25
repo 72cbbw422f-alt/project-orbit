@@ -788,7 +788,8 @@ extension SMHIWarningNotificationPolicyTests {
             ),
             boundary
         )
-        for invalidHorizon in [0, -1, .infinity, -.infinity, .nan] {
+        let invalidHorizons: [TimeInterval] = [0, -1, .infinity, -.infinity, .nan]
+        for invalidHorizon in invalidHorizons {
             XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
                 level: "Gul",
                 start: formatter.string(from: now.addingTimeInterval(60)),
