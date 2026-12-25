@@ -54,7 +54,7 @@ workflows:
       - $HOME/Library/Developer/Xcode/DerivedData/**/Logs/Test/*.xcresult
 
   ios-signed-ipa:
-    name: Regnvakt – signed IPA (manual distribution)
+    name: Regnvakt – TestFlight
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
@@ -83,3 +83,7 @@ workflows:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM.zip
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
