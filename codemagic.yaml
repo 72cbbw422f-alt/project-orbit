@@ -69,9 +69,29 @@ workflows:
         script: |
           brew install xcodegen
           xcodegen --version
-      - name: Render app icon
+      - name: Render opaque App Store app icon
         script: |
-          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
+          set -euo pipefail
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024 flatten --background "#031126"
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1024, 1024):
+              raise SystemExit(f"Unexpected app icon dimensions: {width}x{height}")
+          import subprocess
+          channels = subprocess.check_output(["sips", "-g", "format", str(icon)], text=True)
+          print(channels)
+          # Decode PNG color type directly: type 6 is RGBA and is not accepted by App Store.
+          color_type = data[25]
+          if color_type not in (2, 0):
+              raise SystemExit(f"App icon PNG still has alpha or unsupported color type: {color_type}")
+          print("Verified opaque 1024x1024 App Store icon")
+          PY
       - name: Generate Xcode project
         script: xcodegen generate
       - name: Set and verify App Store version metadata
