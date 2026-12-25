@@ -772,4 +772,30 @@ extension SMHIWarningNotificationPolicyTests {
             now: now
         ))
     }
+
+    func testUpcomingWarningAcceptsExactHorizonAndRejectsInvalidHorizons() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000)
+        let formatter = ISO8601DateFormatter()
+        let boundary = now.addingTimeInterval(4 * 24 * 60 * 60)
+        let boundaryString = formatter.string(from: boundary)
+
+        XCTAssertEqual(
+            SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+                level: "Orange",
+                start: boundaryString,
+                end: "",
+                now: now
+            ),
+            boundary
+        )
+        for invalidHorizon in [0, -1, .infinity, -.infinity, .nan] {
+            XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+                level: "Gul",
+                start: formatter.string(from: now.addingTimeInterval(60)),
+                end: "",
+                now: now,
+                maximumHorizon: invalidHorizon
+            ))
+        }
+    }
 }

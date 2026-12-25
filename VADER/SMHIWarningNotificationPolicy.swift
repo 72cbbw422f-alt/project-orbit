@@ -102,7 +102,7 @@ enum SMHIWarningNotificationPolicy {
         let normalizedLevel = level.lowercased()
         let recognizedLevel = normalizedLevel.contains("gul") || normalizedLevel.contains("orange")
             || normalizedLevel.contains("röd") || normalizedLevel.contains("rod")
-        guard recognizedLevel, maximumHorizon > 0,
+        guard recognizedLevel, maximumHorizon.isFinite, maximumHorizon > 0,
               let startDate = parseDate(start),
               startDate > now,
               startDate.timeIntervalSince(now) <= maximumHorizon else { return nil }
