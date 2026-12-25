@@ -519,7 +519,7 @@ final class SMHIWarningGeometryTests: XCTestCase {
 }
 
 
-final class SMHIWarningNotificationPolicyTests: XCTestCase {
+extension SMHIWarningNotificationPolicyTests {
     func testInitialWarningSnapshotCreatesBaselineWithoutNotifications() {
         let current: Set<String> = ["warning-a", "warning-b"]
         let transition = SMHIWarningNotificationPolicy.activeWarningTransition(
