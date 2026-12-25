@@ -959,7 +959,7 @@ struct NationalWarningsView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("SVERIGE JUST NU").font(.system(size: 16, weight: .heavy)).tracking(1.4).foregroundStyle(cyan)
                         Text("SMHI-varningar").font(.system(size: 27, weight: .black, design: .rounded)).foregroundStyle(.white)
-                        Text("Aktiva vädervarningar i hela Sverige").font(.system(size: 15)).foregroundStyle(.white.opacity(0.65))
+                        Text("Aktiva och kommande vädervarningar i hela Sverige").font(.system(size: 15)).foregroundStyle(.white.opacity(0.65))
                     }
                     HStack(spacing: 8) {
                         levelCount("Gula", count: yellowCount, color: .yellow)
@@ -1004,7 +1004,7 @@ struct NationalWarningsView: View {
                         Text("Senast hämtad " + lastUpdated.formatted(date: .omitted, time: .shortened))
                             .font(.system(size: 16)).foregroundStyle(.white.opacity(0.45))
                     }
-                    Text("Källa: SMHI:s öppna varnings-API. Översikten visar aktiva varningar nationellt och uppdateras när du hämtar information.")
+                    Text("Källa: SMHI:s öppna varnings-API. Översikten skiljer mellan aktiva och kommande varningar nationellt.")
                         .font(.system(size: 16)).foregroundStyle(.white.opacity(0.48))
                 }.padding(16)
             }
