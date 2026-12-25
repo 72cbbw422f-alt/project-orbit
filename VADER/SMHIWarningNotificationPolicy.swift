@@ -104,3 +104,120 @@ enum SMHIWarningNotificationPolicy {
         return true
     }
 }
+
+
+/// Pure GeoJSON matching used by the SMHI warning service.
+/// Coordinates follow GeoJSON order: [longitude, latitude].
+enum SMHIWarningGeometry {
+    static func matches(
+        latitude: Double,
+        longitude: Double,
+        geometryType: String,
+        coordinates: Any,
+        maximumDistanceMeters: Double
+    ) -> Bool {
+        guard latitude.isFinite, longitude.isFinite,
+              (-90.0...90.0).contains(latitude),
+              (-180.0...180.0).contains(longitude),
+              maximumDistanceMeters >= 0,
+              let polygons = validatedPolygons(geometryType: geometryType, coordinates: coordinates) else {
+            return false
+        }
+
+        let pointInside = polygons.contains { polygon in
+            guard let exterior = polygon.first, pointInRing(longitude: longitude, latitude: latitude, ring: exterior) else {
+                return false
+            }
+            // GeoJSON interior rings are holes and are not part of the warning area.
+            return !polygon.dropFirst().contains {
+                pointInRing(longitude: longitude, latitude: latitude, ring: $0)
+            }
+        }
+        if pointInside { return true }
+        guard maximumDistanceMeters > 0 else { return false }
+
+        // Local equirectangular projection is sufficiently accurate for the
+        // short coastal/GPS tolerances used here; all vertices share the
+        // query latitude's longitude scale.
+        let latitudeScale = 110_540.0
+        let longitudeScale = 111_320.0 * cos(latitude * .pi / 180)
+        let px = longitude * longitudeScale
+        let py = latitude * latitudeScale
+
+        for ring in polygons.compactMap(\.first) where ring.count >= 2 {
+            for index in ring.indices {
+                let next = (index + 1) % ring.count
+                let ax = ring[index][0] * longitudeScale
+                let ay = ring[index][1] * latitudeScale
+                let bx = ring[next][0] * longitudeScale
+                let by = ring[next][1] * latitudeScale
+                let dx = bx - ax
+                let dy = by - ay
+                let lengthSquared = dx * dx + dy * dy
+                let projection = lengthSquared == 0 ? 0 : max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared))
+                let distance = hypot(px - (ax + projection * dx), py - (ay + projection * dy))
+                if distance <= maximumDistanceMeters { return true }
+            }
+        }
+        return false
+    }
+
+    private static func validatedPolygons(geometryType: String, coordinates: Any) -> [[[[Double]]]]? {
+        guard let raw = coordinates as? [Any] else { return nil }
+        let polygonValues: [[Any]]
+        switch geometryType {
+        case "Polygon":
+            polygonValues = [raw]
+        case "MultiPolygon":
+            polygonValues = raw.compactMap { $0 as? [Any] }
+            guard polygonValues.count == raw.count else { return nil }
+        default:
+            return nil
+        }
+
+        var polygons: [[[[Double]]]] = []
+        for polygon in polygonValues {
+            guard !polygon.isEmpty else { return nil }
+            let rings = polygon.compactMap { validatedRing($0) }
+            guard rings.count == polygon.count, !rings.isEmpty else { return nil }
+            polygons.append(rings)
+        }
+        return polygons.isEmpty ? nil : polygons
+    }
+
+    private static func validatedRing(_ raw: Any) -> [[Double]]? {
+        guard let positions = raw as? [Any], positions.count >= 3 else { return nil }
+        var ring: [[Double]] = []
+        ring.reserveCapacity(positions.count)
+        for position in positions {
+            guard let values = position as? [Any], values.count >= 2,
+                  let longitude = values[0] as? NSNumber,
+                  let latitude = values[1] as? NSNumber else { return nil }
+            let lon = longitude.doubleValue
+            let lat = latitude.doubleValue
+            guard lon.isFinite, lat.isFinite,
+                  (-180.0...180.0).contains(lon),
+                  (-90.0...90.0).contains(lat) else { return nil }
+            ring.append([lon, lat])
+        }
+        return ring
+    }
+
+    private static func pointInRing(longitude: Double, latitude: Double, ring: [[Double]]) -> Bool {
+        guard ring.count >= 3 else { return false }
+        var inside = false
+        var previous = ring.count - 1
+        for current in ring.indices {
+            let x1 = ring[current][0]
+            let y1 = ring[current][1]
+            let x2 = ring[previous][0]
+            let y2 = ring[previous][1]
+            if ((y1 > latitude) != (y2 > latitude)) &&
+                (longitude < (x2 - x1) * (latitude - y1) / (y2 - y1) + x1) {
+                inside.toggle()
+            }
+            previous = current
+        }
+        return inside
+    }
+}
