@@ -15,6 +15,45 @@ final class WeatherBriefingEngineTests: XCTestCase {
         )
     }
 
+    func testSMHIRefreshFailureIsNeverPresentedAsNoActiveWarning() {
+        let state = SMHIWarningDisplayState.resolve(
+            isActive: false,
+            level: "",
+            summary: "Kunde inte uppdatera SMHI – senast kända status visas",
+            updated: "09:15"
+        )
+
+        XCTAssertEqual(state, .unavailable(lastSuccessfulUpdate: "09:15"))
+    }
+
+    func testUpcomingSMHIWarningIsNotPresentedAsNoWarning() {
+        let state = SMHIWarningDisplayState.resolve(
+            isActive: false,
+            level: "",
+            summary: "Kommande: Plötslig ishalka – Norra Gävleborgs kustland",
+            updated: "09:15"
+        )
+
+        XCTAssertEqual(
+            state,
+            .upcoming(
+                summary: "Kommande: Plötslig ishalka – Norra Gävleborgs kustland",
+                updated: "09:15"
+            )
+        )
+    }
+
+    func testOnlySuccessfulEmptySMHIResponseCanBePresentedAsNoWarning() {
+        let state = SMHIWarningDisplayState.resolve(
+            isActive: false,
+            level: "",
+            summary: "Inga aktiva eller kommande SMHI-varningar nära din plats",
+            updated: "09:15"
+        )
+
+        XCTAssertEqual(state, .none(lastUpdate: "09:15"))
+    }
+
     func testTemperatureFormatMakesPositiveAndNegativeValuesUnambiguous() {
         XCTAssertEqual(WeatherBriefingTemperatureFormat.value(1), "+1")
         XCTAssertEqual(WeatherBriefingTemperatureFormat.value(-2), "−2")
