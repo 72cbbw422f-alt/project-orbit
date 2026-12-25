@@ -143,7 +143,7 @@ enum SMHIWarningGeometry {
         guard latitude.isFinite, longitude.isFinite,
               (-90.0...90.0).contains(latitude),
               (-180.0...180.0).contains(longitude),
-              maximumDistanceMeters >= 0,
+              maximumDistanceMeters.isFinite, maximumDistanceMeters >= 0,
               let polygons = validatedPolygons(geometryType: geometryType, coordinates: coordinates) else {
             return false
         }
