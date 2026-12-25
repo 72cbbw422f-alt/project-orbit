@@ -83,6 +83,21 @@ jobs:
           echo "SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           echo "Selected simulator: $DEVICE_ID"
 
+      - name: Resolve Swift package dependencies (retry transient downloads)
+        timeout-minutes: 20
+        run: |
+          for attempt in 1 2 3; do
+            echo "Resolving Swift packages (attempt $attempt/3)"
+            if xcodebuild -resolvePackageDependencies -project VADER.xcodeproj -scheme VADERTests; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 15))
+            fi
+          done
+          echo "Swift package resolution failed after 3 attempts"
+          exit 1
+
       - name: Run frost risk unit tests
         timeout-minutes: 15
         run: |
@@ -118,6 +133,7 @@ jobs:
 
       - name: Upload XCTest results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Regnvakt-xctest-results-${{ github.run_number }}
