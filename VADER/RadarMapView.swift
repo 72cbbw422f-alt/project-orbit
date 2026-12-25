@@ -1448,7 +1448,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
                             .fixedSize(horizontal: false, vertical: true)
                         if !nowcastPoints.isEmpty {
                             HStack(alignment: .bottom, spacing: 5) {
-                                ForEach(nowcastPoints.prefix(6)) { point in
+                                ForEach(RadarNowcastParser.representativePoints(from: nowcastPoints)) { point in
                                     VStack(spacing: 2) {
                                         Text(point.precipitationRate.map { String(format: "%.1f", $0) } ?? "—")
                                             .font(.system(size: 13, weight: .bold).monospacedDigit())
@@ -1789,7 +1789,7 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             let result = try RadarNowcastParser.parse(data)
             let parsed = result.points
             guard !Task.isCancelled, nowcastRequestID == requestID else { return }
-            nowcastPoints = Array(parsed.prefix(8))
+            nowcastPoints = parsed
             nowcastUpdated = Date()
 
             switch result.coverage {
