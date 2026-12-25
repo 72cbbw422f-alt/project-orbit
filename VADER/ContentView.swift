@@ -472,7 +472,7 @@ private struct ReferenceWeatherHome: View {
                 .font(.system(size: 66))
                 .shadow(color: RTheme.cyan.opacity(0.42), radius: 16)
                 .frame(width: 84)
-            Text("\(weather.temperature)°")
+            Text("\(WeatherBriefingTemperatureFormat.value(weather.temperature))°")
                 .font(.system(size: 72, weight: .bold, design: .rounded))
                 .tracking(-4)
                 .foregroundStyle(.white)
@@ -482,7 +482,7 @@ private struct ReferenceWeatherHome: View {
                 Text(weather.condition)
                     .font(.system(size: 19, weight: .bold)).foregroundStyle(.white)
                     .lineLimit(2).minimumScaleFactor(0.78)
-                Text("Känns som \(weather.feelsLike)°")
+                Text("Känns som \(WeatherBriefingTemperatureFormat.value(weather.feelsLike))°")
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(RTheme.muted)
             }
             Spacer(minLength: 0)
@@ -781,11 +781,11 @@ private struct ReferenceWeatherHome: View {
                                 Image(systemName: day.symbol).symbolRenderingMode(.palette)
                                     .foregroundStyle(Color(red:0.86,green:0.91,blue:1),RTheme.cyan)
                                     .font(.system(size: 20)).frame(height: 25)
-                                Text("\(day.high)°")
+                                Text("\(WeatherBriefingTemperatureFormat.value(day.high))°")
                                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                     .contentTransition(.numericText())
                                     .animation(.easeInOut(duration: 0.3), value: day.high)
-                                Text("\(day.low)°")
+                                Text("\(WeatherBriefingTemperatureFormat.value(day.low))°")
                                     .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(RTheme.muted)
                                     .contentTransition(.numericText())
                                     .animation(.easeInOut(duration: 0.3), value: day.low)
@@ -1017,7 +1017,7 @@ private struct ReferenceWeatherHome: View {
                                 .foregroundStyle(Color(red: 0.82, green: 0.90, blue: 1), RTheme.cyan)
                                 .font(.system(size: 18)).frame(height: 22)
                             Text("\(hour.precipitationChance)%").font(.system(size: 12, weight: .bold)).foregroundStyle(RTheme.cyan)
-                            Text("\(hour.temperature)°")
+                            Text("\(WeatherBriefingTemperatureFormat.value(hour.temperature))°")
                                 .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
@@ -1054,9 +1054,9 @@ private struct TodayWeatherDetails: View {
                                 .foregroundStyle(Color(red:0.88,green:0.91,blue:1), RTheme.cyan)
                                 .font(.system(size:58))
                             VStack(alignment:.leading,spacing:3) {
-                                Text("\(weather.temperature)°").font(.system(size:48,weight:.bold,design:.rounded)).foregroundStyle(.white)
+                                Text("\(WeatherBriefingTemperatureFormat.value(weather.temperature))°").font(.system(size:48,weight:.bold,design:.rounded)).foregroundStyle(.white)
                                 Text(weather.condition.uppercased()).font(.system(size:12,weight:.heavy)).tracking(1).foregroundStyle(RTheme.cyan)
-                                Text("Känns som \(weather.feelsLike)°").font(.system(size:14,weight:.medium)).foregroundStyle(RTheme.muted)
+                                Text("Känns som \(WeatherBriefingTemperatureFormat.value(weather.feelsLike))°").font(.system(size:14,weight:.medium)).foregroundStyle(RTheme.muted)
                             }
                             Spacer(minLength:0)
                         }
@@ -1073,8 +1073,8 @@ private struct TodayWeatherDetails: View {
                                             Text(day.day).font(.system(size:12,weight:.bold)).foregroundStyle(RTheme.muted)
                                             Image(systemName:day.symbol).symbolRenderingMode(.palette)
                                                 .foregroundStyle(Color(red:0.88,green:0.91,blue:1),RTheme.cyan).font(.system(size:22))
-                                            Text("\(day.high)°").font(.system(size:15,weight:.bold,design:.rounded)).foregroundStyle(.white)
-                                            Text("\(day.low)°").font(.system(size:12,weight:.medium)).foregroundStyle(RTheme.muted)
+                                            Text("\(WeatherBriefingTemperatureFormat.value(day.high))°").font(.system(size:15,weight:.bold,design:.rounded)).foregroundStyle(.white)
+                                            Text("\(WeatherBriefingTemperatureFormat.value(day.low))°").font(.system(size:12,weight:.medium)).foregroundStyle(RTheme.muted)
                                             if day.precipitationChance > 0 {
                                                 Text("\(day.precipitationChance)%").font(.system(size:12,weight:.bold)).foregroundStyle(RTheme.cyan)
                                             } else {
@@ -1137,7 +1137,7 @@ private struct TodayWeatherDetails: View {
                                 HStack(spacing:9) {
                                     Text(hour.time).font(.system(size:12,weight:.bold)).foregroundStyle(.white).frame(width:38,alignment:.leading)
                                     Image(systemName:hour.symbol).font(.system(size:18)).foregroundStyle(RTheme.cyan).frame(width:25)
-                                    Text("\(hour.temperature)°").font(.system(size:13,weight:.bold,design:.rounded)).foregroundStyle(.white).frame(width:34)
+                                    Text("\(WeatherBriefingTemperatureFormat.value(hour.temperature))°").font(.system(size:13,weight:.bold,design:.rounded)).foregroundStyle(.white).frame(width:34)
                                     VStack(alignment:.leading,spacing:2) {
                                         Text("Nederbördsrisk \(hour.precipitationChance)%").font(.system(size:12,weight:.semibold)).foregroundStyle(RTheme.cyan)
                                         Text(String(format:"Vind %.1f • By %.1f m/s",hour.wind,hour.gust)).font(.system(size:12)).foregroundStyle(RTheme.muted)
@@ -1286,9 +1286,9 @@ private struct ForecastDayDetails: View {
                                 .foregroundStyle(Color(red:0.88,green:0.91,blue:1), RTheme.cyan)
                                 .font(.system(size: 58))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("\(day.high)°").font(.system(size: 48, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                Text("\(WeatherBriefingTemperatureFormat.value(day.high))°").font(.system(size: 48, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 Text("HÖGSTA TEMPERATUR").font(.system(size: 12, weight: .heavy)).tracking(1).foregroundStyle(RTheme.cyan)
-                                Text("Lägsta \(day.low)°").font(.system(size: 14, weight: .medium)).foregroundStyle(RTheme.muted)
+                                Text("Lägsta \(WeatherBriefingTemperatureFormat.value(day.low))°").font(.system(size: 14, weight: .medium)).foregroundStyle(RTheme.muted)
                             }
                             Spacer(minLength: 0)
                         }
@@ -1323,7 +1323,7 @@ private struct ForecastDayDetails: View {
                                         Image(systemName: hour.symbol).symbolRenderingMode(.palette)
                                             .foregroundStyle(Color(red:0.82,green:0.90,blue:1), RTheme.cyan)
                                             .font(.system(size: 18)).frame(width: 25)
-                                        Text("\(hour.temperature)°").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).frame(width: 34)
+                                        Text("\(WeatherBriefingTemperatureFormat.value(hour.temperature))°").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).frame(width: 34)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text("Nederbördsrisk \(hour.precipitationChance)%").font(.system(size: 12, weight: .semibold)).foregroundStyle(RTheme.cyan)
                                             Text(String(format: "Vind %.1f • By %.1f m/s", hour.wind, hour.gust)).font(.system(size: 12)).foregroundStyle(RTheme.muted)
@@ -1690,10 +1690,10 @@ private struct SevenDayForecastDetail: View {
                                             }
                                             Spacer()
                                             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                                                Text("\(day.high)°")
+                                                Text("\(WeatherBriefingTemperatureFormat.value(day.high))°")
                                                     .font(.system(size: 21, weight: .bold, design: .rounded))
                                                     .foregroundStyle(.white)
-                                                Text("\(day.low)°")
+                                                Text("\(WeatherBriefingTemperatureFormat.value(day.low))°")
                                                     .font(.system(size: 14, weight: .medium, design: .rounded))
                                                     .foregroundStyle(RTheme.muted)
                                             }
