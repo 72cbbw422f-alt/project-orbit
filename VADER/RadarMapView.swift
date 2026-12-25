@@ -1789,9 +1789,11 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
         }
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        // Respect MET Norway's Expires/Last-Modified cache headers. Re-fetching
+        // identical coordinates while bypassing URLCache wastes bandwidth and
+        // can trigger unnecessary API traffic.
+        request.cachePolicy = .useProtocolCachePolicy
         request.setValue("Regnvakt/1.0 (https://github.com/72cbbw422f-alt/project-orbit)", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/geo+json, application/json", forHTTPHeaderField: "Accept")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard !Task.isCancelled, nowcastRequestID == requestID,
@@ -1829,8 +1831,9 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             }
         } catch {
             guard !Task.isCancelled, nowcastRequestID == requestID else { return }
-            nowcastPoints = []
-            nowcastStatus = "Kunde inte hämta MET Norways närprognos."
+            nowcastStatus = nowcastPoints.isEmpty
+                ? "Kunde inte hämta MET Norways närprognos."
+                : "Kunde inte uppdatera närprognosen. Visar senast hämtade värden."
         }
     }
 
