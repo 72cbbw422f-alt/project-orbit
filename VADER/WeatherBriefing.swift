@@ -24,6 +24,18 @@ struct WeatherBriefing: Equatable {
     let hasForecastData: Bool
 }
 
+enum WeatherBriefingTemperatureFormat {
+    static func value(_ temperature: Int) -> String {
+        if temperature > 0 { return "+\(temperature)" }
+        if temperature < 0 { return "−\(temperature.magnitude)" }
+        return "0"
+    }
+
+    static func range(low: Int, high: Int) -> String {
+        "\(value(low)) till \(value(high)) °C"
+    }
+}
+
 enum WeatherBriefingEngine {
     static func make(
         weather: WeatherSnapshot,
@@ -90,7 +102,7 @@ enum WeatherBriefingEngine {
         }
 
         var highlights = [
-            "Temperaturen väntas ligga mellan \(low)° och \(high)°.",
+            "Temperaturen väntas ligga mellan \(WeatherBriefingTemperatureFormat.range(low: low, high: high)).",
             "Högsta prognostiserade vindby: \(Int(strongestGust.rounded())) m/s.",
             precipitationText
         ]
@@ -114,7 +126,7 @@ enum WeatherBriefingEngine {
         return WeatherBriefing(
             source: .hourly,
             headline: headline,
-            summary: "För \(weather.place) visar prognosen temperatur mellan \(low)° och \(high)°. \(precipitationText) Vindbyarna kan nå omkring \(Int(strongestGust.rounded())) m/s.",
+            summary: "För \(weather.place) visar prognosen temperatur mellan \(WeatherBriefingTemperatureFormat.range(low: low, high: high)). \(precipitationText) Vindbyarna kan nå omkring \(Int(strongestGust.rounded())) m/s.",
             recommendation: recommendation,
             highlights: highlights,
             periods: periods,
@@ -160,10 +172,10 @@ enum WeatherBriefingEngine {
         return WeatherBriefing(
             source: .daily,
             headline: headline,
-            summary: "Dagsprognosen för \(weather.place) visar \(day.low)–\(day.high)°. \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s.",
+            summary: "Dagsprognosen för \(weather.place) visar \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)). \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s.",
             recommendation: recommendation,
             highlights: [
-                "Dagens temperatur väntas ligga mellan \(day.low)° och \(day.high)°.",
+                "Dagens temperatur väntas ligga mellan \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)).",
                 "Prognostiserade vindbyar: upp till \(Int(day.gust.rounded())) m/s.",
                 precipitationText,
                 "Översikten bygger på dagsprognosen; timvisa tidpunkter saknas."
@@ -192,7 +204,7 @@ enum WeatherBriefingEngine {
             let high = matching.map { $0.0.temperature }.max() ?? first.temperature
             let gust = matching.map { $0.0.gust }.max() ?? first.gust
             let wet = matching.contains { WeatherWatchRules.isPrecipitationRisk($0.0) }
-            let detail = "Temperatur \(low)–\(high)°. Vindbyar upp till \(Int(gust.rounded())) m/s. " + (wet ? "Nederbörd kan förekomma." : "Ingen tydlig nederbördssignal i de tillgängliga timmarna.")
+            let detail = "Temperatur \(WeatherBriefingTemperatureFormat.range(low: low, high: high)). Vindbyar upp till \(Int(gust.rounded())) m/s. " + (wet ? "Nederbörd kan förekomma." : "Ingen tydlig nederbördssignal i de tillgängliga timmarna.")
             return WeatherBriefingPeriod(id: title, title: title, detail: detail, symbol: symbol)
         }
     }
@@ -262,6 +274,8 @@ struct WeatherBriefingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("Regnvakt.smhi.active") private var smhiWarningActive = false
     @AppStorage("Regnvakt.smhi.level") private var smhiWarningLevel = ""
+    @AppStorage("Regnvakt.smhi.summary") private var smhiWarningSummary = ""
+    @AppStorage("Regnvakt.smhi.updated") private var smhiWarningUpdated = ""
 
     private var briefing: WeatherBriefing {
         WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
@@ -344,12 +358,45 @@ struct WeatherBriefingDetailView: View {
                         }
                     }
                     section("OFFICIELLA VÄDERVARNINGAR", symbol: "exclamationmark.triangle.fill") {
-                        if smhiWarningActive {
+                        if smhiWarningSummary.hasPrefix("Kunde inte uppdatera SMHI") {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("SMHI-varningarna kunde inte hämtas. Varningsstatus är därför okänd – det går inte att bekräfta att det saknas aktiva varningar.")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.orange)
+                                if !smhiWarningUpdated.isEmpty {
+                                    Text("Senast lyckade hämtning: \(smhiWarningUpdated).")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.white.opacity(0.58))
+                                }
+                            }
+                        } else if smhiWarningActive {
                             Text("Aktiv SMHI-varning: \(smhiWarningLevel.isEmpty ? "nivå ej angiven" : smhiWarningLevel). Kontrollera varningens område och giltighetstid i varningsvyn.")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.orange)
+                        } else if smhiWarningSummary.localizedCaseInsensitiveContains("Kommande:") {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Ingen varning har börjat gälla ännu. SMHI har registrerat följande kommande varning: \(smhiWarningSummary)")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.orange)
+                                if !smhiWarningUpdated.isEmpty {
+                                    Text("Hämtad: \(smhiWarningUpdated).")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.white.opacity(0.58))
+                                }
+                            }
+                        } else if smhiWarningSummary.localizedCaseInsensitiveContains("Inga aktiva eller kommande") {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Ingen aktiv eller kommande SMHI-varning finns i den senast hämtade informationen.")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.white.opacity(0.72))
+                                if !smhiWarningUpdated.isEmpty {
+                                    Text("Senast hämtad: \(smhiWarningUpdated).")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.white.opacity(0.58))
+                                }
+                            }
                         } else {
-                            Text("Ingen aktiv SMHI-varning är registrerad i appens aktuella underlag.")
+                            Text("SMHI-statusen är ännu inte verifierad. Varningsinformation saknas eller väntar på en lyckad hämtning.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.white.opacity(0.72))
                         }
