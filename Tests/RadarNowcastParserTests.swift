@@ -138,7 +138,7 @@ final class RadarNowcastParserTests: XCTestCase {
         XCTAssertEqual(sampled.first, points.first)
         XCTAssertEqual(sampled.last, points.last)
         XCTAssertGreaterThan(sampled[1].time, sampled[0].time.addingTimeInterval(5 * 60))
-        XCTAssertEqual(sampled.map(\.precipitationRate), [0, 5, 9, 14, 18, 23])
+        XCTAssertEqual(sampled.map(\.precipitationRate), [0.0, 5.0, 9.0, 14.0, 18.0, 23.0])
     }
 
     func testRepresentativePointsHandleSmallAndEmptySeries() {
