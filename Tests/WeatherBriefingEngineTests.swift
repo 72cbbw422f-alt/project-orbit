@@ -15,6 +15,13 @@ final class WeatherBriefingEngineTests: XCTestCase {
         )
     }
 
+    func testTemperatureFormatMakesPositiveAndNegativeValuesUnambiguous() {
+        XCTAssertEqual(WeatherBriefingTemperatureFormat.value(1), "+1")
+        XCTAssertEqual(WeatherBriefingTemperatureFormat.value(-2), "−2")
+        XCTAssertEqual(WeatherBriefingTemperatureFormat.value(0), "0")
+        XCTAssertEqual(WeatherBriefingTemperatureFormat.range(low: -2, high: 1), "−2 till +1 °C")
+    }
+
     func testMissingHourlyForecastDoesNotInventWeatherSummary() {
         let weather = WeatherSnapshot(
             place: "Hudiksvall",
@@ -64,6 +71,9 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertTrue(result.hasForecastData)
         XCTAssertEqual(result.source, .hourly)
         XCTAssertTrue(result.summary.contains("Hudiksvall"))
+        XCTAssertTrue(result.summary.contains("−1 till +3 °C"))
+        XCTAssertTrue(result.highlights.contains { $0.contains("−1 till +3 °C") })
+        XCTAssertTrue(result.periods.contains { $0.detail.contains("−1 till +3 °C") })
         XCTAssertTrue(result.highlights.contains { $0.contains("Risk för regn") })
         XCTAssertFalse(result.periods.isEmpty)
     }
@@ -256,6 +266,8 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertTrue(result.summary.localizedCaseInsensitiveContains("snö"))
         XCTAssertTrue(result.summary.contains("30 %"))
         XCTAssertTrue(result.summary.contains("0.2 mm"))
+        XCTAssertTrue(result.summary.contains("−3 till +1 °C"))
+        XCTAssertTrue(result.highlights.contains { $0.contains("−3 till +1 °C") })
     }
 
     func testDailyForecastIsUsedWhenHourlyForecastIsMissing() {
@@ -299,7 +311,7 @@ final class WeatherBriefingEngineTests: XCTestCase {
 
         XCTAssertTrue(result.hasForecastData)
         XCTAssertEqual(result.source, .daily)
-        XCTAssertTrue(result.summary.contains("1–5°"))
+        XCTAssertTrue(result.summary.contains("+1 till +5 °C"))
         XCTAssertTrue(result.highlights.contains { $0.contains("dagsprognosen") })
         XCTAssertTrue(result.periods.isEmpty)
         XCTAssertTrue(result.headline.contains("Nederbörd"))
