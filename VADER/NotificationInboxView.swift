@@ -407,7 +407,7 @@ enum SMHIWarningService {
             // is claimed before awaiting UNUserNotificationCenter.add, preventing
             // two concurrent checks from scheduling the same active warning.
             let newlyActiveSignatures = await SMHIWarningNotificationGate.shared.newlyActiveSignatures(
-                current: currentSignatures,
+                current: activeSignatures,
                 epoch: notificationEpoch,
                 generation: generation
             )
