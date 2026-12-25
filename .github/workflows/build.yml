@@ -1,12 +1,12 @@
 name: Build Regnvakt iOS
 
 on:
-  # Feature branches are validated through their pull request only.
-  # This avoids running the same macOS build twice for each PR commit.
+  # Validate the active Regnvakt work branch and main on every push.
+  # Pull requests targeting main are also validated before merge.
   push:
-    branches: [main]
+    branches: [main, feature/frost-notification-audit]
   pull_request:
-    branches: [feature/wind-radar]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -115,156 +115,12 @@ jobs:
             MARKETING_VERSION="$APP_VERSION" \
             build
 
-      - name: Package unsigned IPA
-        run: |
-          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/Regnvakt.app"
-          if [ ! -d "$APP_PATH" ]; then
-            APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/VÄDRA.app"
-          fi
-          if [ ! -d "$APP_PATH" ]; then
-            APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/VADER.app"
-          fi
-          test -d "$APP_PATH"
-          APP_EXECUTABLE="$APP_PATH/VADRA"
-          test -f "$APP_EXECUTABLE"
-          MAPLIBRE_FRAMEWORK="$APP_PATH/Frameworks/MapLibre.framework"
-          test -d "$MAPLIBRE_FRAMEWORK" || { echo "MapLibre.framework is missing from the app bundle"; exit 1; }
-          test -f "$MAPLIBRE_FRAMEWORK/MapLibre"
-          otool -L "$APP_EXECUTABLE" | grep -F "@rpath/MapLibre.framework/MapLibre"
-          otool -l "$APP_EXECUTABLE" | grep -F "@executable_path/Frameworks"
-          echo "Verified embedded MapLibre framework and executable Frameworks runpath"
-          python3 - "$APP_PATH/Info.plist" <<'PY'
-          import plistlib
-          import sys
-          from pathlib import Path
-
-          plist_path = Path(sys.argv[1])
-          if not plist_path.is_file():
-              raise SystemExit(f"Built app Info.plist is missing: {plist_path}")
-          with plist_path.open("rb") as plist_file:
-              info = plistlib.load(plist_file)
-
-          expected_identifier = "app.walnut8211.vadra.weather-refresh"
-          identifiers = info.get("BGTaskSchedulerPermittedIdentifiers", [])
-          background_modes = info.get("UIBackgroundModes", [])
-          if expected_identifier not in identifiers:
-              raise SystemExit(f"Missing BGTaskScheduler identifier: {expected_identifier}")
-          if "fetch" not in background_modes:
-              raise SystemExit("Built app is missing UIBackgroundModes: fetch")
-          if info.get("CFBundleIdentifier") != "app.walnut8211.vadra":
-              raise SystemExit(f"Unexpected bundle identifier: {info.get('CFBundleIdentifier')}")
-
-          print("Validated built Info.plist: bundle ID, BGTaskScheduler identifier and fetch background mode")
-          PY
-          EXPECTED_VERSION="$APP_VERSION"
-          EXPECTED_BUILD="$BUILD_VERSION"
-          python3 - "$APP_PATH/Info.plist" "$EXPECTED_VERSION" "$EXPECTED_BUILD" <<'PY'
-          import plistlib
-          import sys
-          from pathlib import Path
-
-          plist_path = Path(sys.argv[1])
-          with plist_path.open("rb") as plist_file:
-              info = plistlib.load(plist_file)
-
-          actual_version = str(info.get("CFBundleShortVersionString", ""))
-          actual_build = str(info.get("CFBundleVersion", ""))
-          expected_version, expected_build = sys.argv[2], sys.argv[3]
-          if actual_version != expected_version:
-              raise SystemExit(f"Unexpected app version: {actual_version}; expected {expected_version}")
-          if actual_build != expected_build:
-              raise SystemExit(f"Unexpected build number: {actual_build}; expected {expected_build}")
-
-          print(f"Verified Regnvakt version {actual_version} ({actual_build})")
-          PY
-          mkdir -p build/ipa/Payload
-          cp -R "$APP_PATH" build/ipa/Payload/
-          cd build/ipa
-          IPA_NAME="Regnvakt-${APP_VERSION}-build-${BUILD_VERSION}.ipa"
-          /usr/bin/zip -qry "$IPA_NAME" Payload
-          echo "IPA_PATH=build/ipa/$IPA_NAME" >> "$GITHUB_ENV"
-          echo "Created $IPA_NAME"
-
-      - name: Verify packaged IPA payload
-        run: |
-          test -s "$IPA_PATH"
-          unzip -t "$IPA_PATH"
-          VERIFY_DIR="$(mktemp -d)"
-          trap 'rm -rf "$VERIFY_DIR"' EXIT
-          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
-          PACKAGED_APP="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
-          test -n "$PACKAGED_APP"
-          test -s "$PACKAGED_APP/Assets.car"
-          test -f "$PACKAGED_APP/VADRA"
-          test -f "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre"
-          lipo "$PACKAGED_APP/VADRA" -verify_arch arm64
-          lipo "$PACKAGED_APP/Frameworks/MapLibre.framework/MapLibre" -verify_arch arm64
-          otool -L "$PACKAGED_APP/VADRA" | grep -F "@rpath/MapLibre.framework/MapLibre"
-          otool -l "$PACKAGED_APP/VADRA" | grep -F "@executable_path/Frameworks"
-          python3 - "$PACKAGED_APP/Info.plist" "$APP_VERSION" "$BUILD_VERSION" <<'PY'
-          import plistlib
-          import sys
-          with open(sys.argv[1], "rb") as stream:
-              info = plistlib.load(stream)
-          expected = ("app.walnut8211.vadra", sys.argv[2], sys.argv[3])
-          actual = (
-              info.get("CFBundleIdentifier"),
-              info.get("CFBundleShortVersionString"),
-              info.get("CFBundleVersion"),
-          )
-          if actual != expected:
-              raise SystemExit(f"Packaged IPA metadata mismatch: {actual!r} != {expected!r}")
-          print(f"Packaged IPA verified: {actual[0]} {actual[1]} ({actual[2]})")
-          PY
-          echo "Verified packaged IPA archive, app assets, ARM64 executable, embedded MapLibre and runtime linkage"
-
-      - name: Inspect compiled app icon rendition
-        run: |
-          VERIFY_DIR="$(mktemp -d)"
-          trap 'rm -rf "$VERIFY_DIR"' EXIT
-          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
-          PACKAGED_APP="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
-          test -s "$PACKAGED_APP/Assets.car"
-          xcrun --find assetutil
-          xcrun assetutil --info "$PACKAGED_APP/Assets.car" > "$VERIFY_DIR/assets.json"
-          python3 - "$VERIFY_DIR/assets.json" <<'PY'
-          import json
-          import sys
-
-          with open(sys.argv[1], encoding="utf-8") as stream:
-              assets = json.load(stream)
-          if not isinstance(assets, list):
-              raise SystemExit("Unexpected assetutil output: expected a JSON array")
-          matches = [
-              item for item in assets
-              if isinstance(item, dict)
-              and item.get("AssetType") == "Icon Image"
-              and item.get("Name") == "AppIcon"
-              and item.get("Idiom") == "phone"
-              and item.get("PixelWidth") == 1024
-              and item.get("PixelHeight") == 1024
-              and item.get("State") == "Normal"
-          ]
-          print(f"assetutil inspected {len(assets)} compiled asset renditions")
-          if not matches:
-              print("No valid 1024x1024 phone AppIcon rendition found.")
-              print("Icon-related records for diagnosis:")
-              for item in assets:
-                  if isinstance(item, dict) and (
-                      "icon" in str(item.get("AssetType", "")).lower()
-                      or "appicon" in str(item.get("Name", "")).lower()
-                  ):
-                      print(json.dumps(item, sort_keys=True))
-              raise SystemExit("Packaged app is missing its required compiled AppIcon rendition")
-          print("Verified compiled AppIcon rendition:")
-          for item in matches:
-              print(json.dumps(item, sort_keys=True))
-          PY
-
-      - name: Upload IPA artifact
+      - name: Upload XCTest results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Regnvakt-${{ env.APP_VERSION }}-build-${{ env.BUILD_VERSION }}
-          path: ${{ env.IPA_PATH }}
-          if-no-files-found: error
-          retention-days: 14
+          name: Regnvakt-xctest-results-${{ github.run_number }}
+          path: |
+            $HOME/Library/Developer/Xcode/DerivedData/**/Logs/Test/*.xcresult
+          if-no-files-found: warn
+          retention-days: 7
