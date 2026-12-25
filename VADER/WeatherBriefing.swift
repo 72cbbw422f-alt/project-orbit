@@ -36,6 +36,36 @@ enum WeatherBriefingTemperatureFormat {
     }
 }
 
+
+enum SMHIWarningDisplayState: Equatable {
+    case active(level: String)
+    case upcoming(summary: String, updated: String)
+    case unavailable(lastSuccessfulUpdate: String)
+    case none(lastUpdate: String)
+    case unknown
+
+    static func resolve(
+        isActive: Bool,
+        level: String,
+        summary: String,
+        updated: String
+    ) -> SMHIWarningDisplayState {
+        if summary.hasPrefix("Kunde inte uppdatera SMHI") {
+            return .unavailable(lastSuccessfulUpdate: updated)
+        }
+        if isActive {
+            return .active(level: level.isEmpty ? "nivå ej angiven" : level)
+        }
+        if summary.localizedCaseInsensitiveContains("Kommande:") {
+            return .upcoming(summary: summary, updated: updated)
+        }
+        if summary.localizedCaseInsensitiveContains("Inga aktiva eller kommande") {
+            return .none(lastUpdate: updated)
+        }
+        return .unknown
+    }
+}
+
 enum WeatherBriefingEngine {
     static func make(
         weather: WeatherSnapshot,
@@ -358,44 +388,50 @@ struct WeatherBriefingDetailView: View {
                         }
                     }
                     section("OFFICIELLA VÄDERVARNINGAR", symbol: "exclamationmark.triangle.fill") {
-                        if smhiWarningSummary.hasPrefix("Kunde inte uppdatera SMHI") {
+                        switch SMHIWarningDisplayState.resolve(
+                            isActive: smhiWarningActive,
+                            level: smhiWarningLevel,
+                            summary: smhiWarningSummary,
+                            updated: smhiWarningUpdated
+                        ) {
+                        case .unavailable(let lastSuccessfulUpdate):
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("SMHI-varningarna kunde inte hämtas. Varningsstatus är därför okänd – det går inte att bekräfta att det saknas aktiva varningar.")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(Color.orange)
-                                if !smhiWarningUpdated.isEmpty {
-                                    Text("Senast lyckade hämtning: \(smhiWarningUpdated).")
+                                if !lastSuccessfulUpdate.isEmpty {
+                                    Text("Senast lyckade hämtning: \(lastSuccessfulUpdate).")
                                         .font(.system(size: 12))
                                         .foregroundStyle(.white.opacity(0.58))
                                 }
                             }
-                        } else if smhiWarningActive {
-                            Text("Aktiv SMHI-varning: \(smhiWarningLevel.isEmpty ? "nivå ej angiven" : smhiWarningLevel). Kontrollera varningens område och giltighetstid i varningsvyn.")
+                        case .active(let level):
+                            Text("Aktiv SMHI-varning: \(level). Kontrollera varningens område och giltighetstid i varningsvyn.")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.orange)
-                        } else if smhiWarningSummary.localizedCaseInsensitiveContains("Kommande:") {
+                        case .upcoming(let summary, let updated):
                             VStack(alignment: .leading, spacing: 5) {
-                                Text("Ingen varning har börjat gälla ännu. SMHI har registrerat följande kommande varning: \(smhiWarningSummary)")
+                                Text("Ingen varning har börjat gälla ännu. SMHI har registrerat följande kommande varning: \(summary)")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(Color.orange)
-                                if !smhiWarningUpdated.isEmpty {
-                                    Text("Hämtad: \(smhiWarningUpdated).")
+                                if !updated.isEmpty {
+                                    Text("Hämtad: \(updated).")
                                         .font(.system(size: 12))
                                         .foregroundStyle(.white.opacity(0.58))
                                 }
                             }
-                        } else if smhiWarningSummary.localizedCaseInsensitiveContains("Inga aktiva eller kommande") {
+                        case .none(let lastUpdate):
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("Ingen aktiv eller kommande SMHI-varning finns i den senast hämtade informationen.")
                                     .font(.system(size: 13))
                                     .foregroundStyle(.white.opacity(0.72))
-                                if !smhiWarningUpdated.isEmpty {
-                                    Text("Senast hämtad: \(smhiWarningUpdated).")
+                                if !lastUpdate.isEmpty {
+                                    Text("Senast hämtad: \(lastUpdate).")
                                         .font(.system(size: 12))
                                         .foregroundStyle(.white.opacity(0.58))
                                 }
                             }
-                        } else {
+                        case .unknown:
                             Text("SMHI-statusen är ännu inte verifierad. Varningsinformation saknas eller väntar på en lyckad hämtning.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.white.opacity(0.72))
