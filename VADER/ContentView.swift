@@ -509,7 +509,7 @@ private struct ReferenceWeatherHome: View {
             return date >= now && date <= nearTermHorizon
         }
         if frostWatchEnabled && FrostRiskRules.isFrostRisk(temperature: weather.temperature, at: now) {
-            return ("Risk för frost", "Frostrisk just nu vid cirka \(weather.temperature)°. Frost kan bildas även utan nederbörd.", "thermometer.snowflake", "FROSTRISK", Color.cyan)
+            return ("Risk för frost", "Frostrisk just nu vid cirka \(WeatherBriefingTemperatureFormat.value(weather.temperature))°. Frost kan bildas även utan nederbörd.", "thermometer.snowflake", "FROSTRISK", Color.cyan)
         }
         guard !nearTermHours.isEmpty else {
             return ("Inväntar prognos", "Vädervakten analyserar kommande timmar när prognosen har hämtats.", "hourglass", "AVVAKTAR", RTheme.muted)
@@ -539,7 +539,7 @@ private struct ReferenceWeatherHome: View {
             guard let date = hour.date else { return false }
             return FrostRiskRules.isFrostRisk(temperature: hour.temperature, at: date)
         }) {
-            return ("Risk för frost", "Temperaturen väntas nå \(frost.temperature)° omkring kl. \(frost.time).", "thermometer.snowflake", "FROSTRISK", Color.cyan)
+            return ("Risk för frost", "Temperaturen väntas nå \(WeatherBriefingTemperatureFormat.value(frost.temperature))° omkring kl. \(frost.time).", "thermometer.snowflake", "FROSTRISK", Color.cyan)
         }
 
         let anyWatchEnabled = rainWatchEnabled || snowWatchEnabled || thunderWatchEnabled || windWatchEnabled || frostWatchEnabled
@@ -1467,7 +1467,7 @@ private struct HourlyForecastDetail: View {
                                             .foregroundStyle(Color(red: 0.82, green: 0.90, blue: 1), RTheme.cyan)
                                             .frame(width: 27)
                                         VStack(alignment: .leading, spacing: 3) {
-                                            Text("\(hour.temperature)°  •  Regnrisk \(hour.precipitationChance)%")
+                                            Text("\(WeatherBriefingTemperatureFormat.value(hour.temperature))°  •  Regnrisk \(hour.precipitationChance)%")
                                                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                                             Text(String(format: "%.1f mm nederbörd  •  Vind %.1f / by %.1f m/s", hour.precipitation, hour.wind, hour.gust))
                                                 .font(.system(size: 12, weight: .medium)).foregroundStyle(RTheme.muted)
