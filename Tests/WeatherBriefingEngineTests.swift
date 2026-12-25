@@ -451,6 +451,65 @@ final class SMHIWarningGeometryTests: XCTestCase {
         ))
     }
 
+    func testCurrentSMHISouthernNorrlandPolygonKeepsCoastalAndInlandBoundaryPrecise() {
+        // Regression fixture transcribed from SMHI warning area 10943,
+        // published 2026-12-25 for "Södra Norrland" (GeoJSON EPSG:4326).
+        // Coordinates are [longitude, latitude], as required by GeoJSON.
+        let southernNorrland: [Any] = [[
+            [11.984463456686306, 63.258322718015066],
+            [12.04601644188869, 63.19039347140368],
+            [12.788179, 63.198973],
+            [12.908862, 63.054959],
+            [13.886757, 63.030057],
+            [14.128501, 62.461567],
+            [14.172434, 62.083315],
+            [14.91944, 61.845783],
+            [16.149915, 61.990588],
+            [17.249912, 62.400551],
+            [18.194846, 63.084814],
+            [19.182127, 63.555892],
+            [19.028313, 63.680377],
+            [18.854088, 63.772777],
+            [18.623308, 63.814016],
+            [18.457026, 63.875762],
+            [18.424067, 63.949437],
+            [18.262021, 63.959085],
+            [17.907716, 63.902356],
+            [17.535345, 63.893897],
+            [17.105694, 63.925303],
+            [16.833796, 63.963908],
+            [16.710201, 64.024122],
+            [16.435547, 63.947025],
+            [15.688515, 63.75335],
+            [14.655781, 63.587675],
+            [13.449237, 63.578722],
+            [12.307562, 63.70636],
+            [12.28322, 63.68902],
+            [12.14977, 63.59395],
+            [12.1971, 63.50743],
+            [12.15331, 63.42625],
+            [12.07967, 63.361553],
+            [12.03416, 63.32157],
+            [12.031413248581915, 63.319157026364174],
+            [11.984463456686306, 63.258322718015066]
+        ]]
+
+        // Approximate city coordinates: Ånge is inside this warning area;
+        // Bergsjö and Hudiksvall are south of its actual southern boundary.
+        XCTAssertTrue(SMHIWarningGeometry.matches(
+            latitude: 62.52, longitude: 15.66, geometryType: "Polygon",
+            coordinates: southernNorrland, maximumDistanceMeters: 0
+        ))
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 61.98, longitude: 17.06, geometryType: "Polygon",
+            coordinates: southernNorrland, maximumDistanceMeters: 0
+        ))
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 61.73, longitude: 17.10, geometryType: "Polygon",
+            coordinates: southernNorrland, maximumDistanceMeters: 0
+        ))
+    }
+
     func testInvalidQueryCoordinatesAreRejected() {
         XCTAssertFalse(SMHIWarningGeometry.matches(
             latitude: 91, longitude: 0, geometryType: "Polygon",
