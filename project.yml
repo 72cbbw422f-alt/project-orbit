@@ -24,6 +24,8 @@ targets:
     info:
       path: VADER/Info.plist
       properties:
+        CFBundleShortVersionString: "1.3"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         BGTaskSchedulerPermittedIdentifiers:
           - app.walnut8211.vadra.weather-refresh
         UIBackgroundModes:
