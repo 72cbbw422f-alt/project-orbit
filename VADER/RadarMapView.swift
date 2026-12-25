@@ -1806,12 +1806,13 @@ Text(showWind ? "Vindfält" : (showTemperature ? "Temperaturkarta" : "Nederbörd
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw URLError(.badServerResponse)
             }
-            // MET Norway uses 422 when the selected point is outside radar
-            // coverage. This is a valid coverage result, not a transient error.
+            // A 422 means the requested coordinates are outside the product's
+            // supported geographic area. Radar-only gaps inside the Nordic area
+            // are reported in the successful payload's radar_coverage metadata.
             if httpResponse.statusCode == 422 {
                 nowcastPoints = []
                 nowcastUpdated = nil
-                nowcastStatus = "Ingen radarbaserad närprognos för den här platsen."
+                nowcastStatus = "Vald plats ligger utanför MET Norways geografiska täckning."
                 return
             }
             guard (200..<300).contains(httpResponse.statusCode) else {
