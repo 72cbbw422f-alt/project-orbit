@@ -411,7 +411,7 @@ enum SMHIWarningService {
                 SMHIWarningNotificationPolicy.smhiEventFingerprint(warningID: $0.id, start: $0.start)
             })
             let currentSignatures = activeSignatures.union(upcomingSignatures)
-            let persistedSignatures = Set(defaults.stringArray(forKey: key) ?? []));
+            let persistedSignatures = Set(defaults.stringArray(forKey: key) ?? [])
 
             // The actor serializes claims across overlapping refreshes. A warning
             // is claimed before awaiting UNUserNotificationCenter.add, preventing
