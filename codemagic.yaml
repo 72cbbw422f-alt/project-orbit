@@ -74,11 +74,45 @@ workflows:
           npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
       - name: Generate Xcode project
         script: xcodegen generate
+      - name: Set and verify App Store version metadata
+        script: |
+          set -euo pipefail
+          if [ -z "${PROJECT_BUILD_NUMBER:-}" ]; then
+            echo "PROJECT_BUILD_NUMBER is missing from Codemagic environment"
+            exit 1
+          fi
+          BUILD_NO="$PROJECT_BUILD_NUMBER"
+          echo "Setting Regnvakt version 1.3 build $BUILD_NO"
+          agvtool new-version -all "$BUILD_NO"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.3" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.3" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NO" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" VADER/Info.plist
       - name: Apply Apple provisioning profile
         script: xcode-project use-profiles
       - name: Build signed IPA
         script: |
           xcode-project build-ipa --project VADER.xcodeproj --scheme VADER --config Release
+      - name: Verify IPA version metadata
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, plistlib, zipfile
+          ipas = glob.glob("build/ios/ipa/*.ipa")
+          if len(ipas) != 1:
+              raise SystemExit(f"Expected exactly one IPA, found {len(ipas)}")
+          with zipfile.ZipFile(ipas[0]) as archive:
+              candidates = [n for n in archive.namelist() if n.startswith("Payload/") and n.endswith(".app/Info.plist")]
+              if len(candidates) != 1:
+                  raise SystemExit(f"Expected one app Info.plist, found {len(candidates)}")
+              info = plistlib.loads(archive.read(candidates[0]))
+          version = info.get("CFBundleShortVersionString")
+          build = info.get("CFBundleVersion")
+          print(f"IPA version: {version}")
+          print(f"IPA build: {build}")
+          if version != "1.3" or not build or not str(build).isdigit():
+              raise SystemExit("IPA is missing valid App Store version metadata")
+          PY
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
