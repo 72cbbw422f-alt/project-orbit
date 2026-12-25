@@ -510,6 +510,15 @@ final class SMHIWarningGeometryTests: XCTestCase {
         ))
     }
 
+    func testNonFiniteDistanceToleranceIsRejected() {
+        for tolerance in [Double.nan, Double.infinity, -Double.infinity] {
+            XCTAssertFalse(SMHIWarningGeometry.matches(
+                latitude: 0, longitude: 2, geometryType: "Polygon",
+                coordinates: square, maximumDistanceMeters: tolerance
+            ))
+        }
+    }
+
     func testInvalidQueryCoordinatesAreRejected() {
         XCTAssertFalse(SMHIWarningGeometry.matches(
             latitude: 91, longitude: 0, geometryType: "Polygon",
