@@ -114,14 +114,15 @@ enum SMHIWarningNotificationPolicy {
 
     static func shouldPresentInForeground(
         level: String, scheduledAt: TimeInterval, start: String, end: String,
-        now: Date, maximumAge: TimeInterval = 10 * 60
+        now: Date, maximumAge: TimeInterval = 10 * 60,
+        isScheduledStart: Bool = false
     ) -> Bool {
         let normalizedLevel = level.lowercased()
         let recognizedLevel = normalizedLevel.contains("gul") || normalizedLevel.contains("orange")
             || normalizedLevel.contains("röd") || normalizedLevel.contains("rod")
         guard recognizedLevel else { return false }
         let age = now.timeIntervalSince1970 - scheduledAt
-        guard age >= 0, age <= maximumAge,
+        guard (isScheduledStart || (age >= 0 && age <= maximumAge)),
               let startDate = parseDate(start), startDate <= now else { return false }
         guard end.isEmpty || (parseDate(end).map { $0 >= now } ?? false) else { return false }
         return true
