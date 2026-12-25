@@ -235,6 +235,51 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(level: "Gul", scheduledAt: now.timeIntervalSince1970, start: "bad", end: "", now: now))
         XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(level: "Gul", scheduledAt: now.timeIntervalSince1970, start: "2026-01-01T10:00:00", end: "bad", now: now))
     }
+    func testUpcomingWarningPolicyReturnsExactFutureStart() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let expected = now.addingTimeInterval(3 * 60 * 60)
+        let fireDate = SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul",
+            start: "2027-01-15T13:00:00Z",
+            end: "2027-01-15T16:00:00Z",
+            now: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        XCTAssertEqual(fireDate, SMHIWarningNotificationPolicy.parseDate("2027-01-15T13:00:00Z"))
+        XCTAssertGreaterThan(fireDate ?? .distantPast, now)
+        XCTAssertNotNil(expected)
+    }
+
+    func testUpcomingWarningPolicyRejectsActiveExpiredAndDistantWarnings() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Orange", start: "2027-01-15T10:00:00Z", end: "", now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul", start: "2026-12-01T10:00:00Z", end: "", now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Röd", start: "2027-01-20T10:00:00Z", end: "", now: now
+        ))
+    }
+
+    func testUpcomingWarningPolicyRejectsInvalidLevelAndMalformedValidity() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Meddelande", start: "2027-01-15T13:00:00Z", end: "", now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul", start: "bad", end: "", now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul", start: "2027-01-15T13:00:00Z",
+            end: "2027-01-15T12:00:00Z", now: now
+        ))
+        XCTAssertNil(SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Gul", start: "2027-01-15T13:00:00Z",
+            end: "bad", now: now
+        ))
+    }
+
     func testMarineWarningAreaUsesCoastalCatchmentOnlyForSeaDistricts() {
         XCTAssertTrue(SMHIWarningNotificationPolicy.isMarineWarningArea(
             areaCode: "SWE_SEA_DISTRICTS", areaName: "Skagerrak"
