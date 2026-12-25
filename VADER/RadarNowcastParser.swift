@@ -51,6 +51,13 @@ enum RadarNowcastParser {
         }
     }
 
+    /// MET Norway recommends no more than four decimal places in coordinates
+    /// so equivalent nearby requests can share the service cache.
+    static func coordinateParameter(_ value: Double, validRange: ClosedRange<Double>) -> String? {
+        guard value.isFinite, validRange.contains(value) else { return nil }
+        return String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), value)
+    }
+
     enum ParseError: Error {
         case invalidDocument
     }
