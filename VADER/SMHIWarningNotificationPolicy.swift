@@ -134,7 +134,6 @@ enum SMHIWarningGeometry {
             }
         }
         if pointInside { return true }
-        guard maximumDistanceMeters > 0 else { return false }
 
         // Local equirectangular projection is sufficiently accurate for the
         // short coastal/GPS tolerances used here; all vertices share the
