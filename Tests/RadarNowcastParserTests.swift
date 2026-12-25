@@ -122,6 +122,34 @@ final class RadarNowcastParserTests: XCTestCase {
         XCTAssertEqual(try result(rate: 0.2).precipitationStatus, .precipitation)
     }
 
+    func testRepresentativePointsCoverTheEntireTwoHourForecast() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let points = (0..<24).map { index in
+            NowcastPoint(
+                time: start.addingTimeInterval(Double(index * 5 * 60)),
+                precipitationRate: Double(index),
+                amountNextHour: nil
+            )
+        }
+
+        let sampled = RadarNowcastParser.representativePoints(from: points)
+
+        XCTAssertEqual(sampled.count, 6)
+        XCTAssertEqual(sampled.first, points.first)
+        XCTAssertEqual(sampled.last, points.last)
+        XCTAssertGreaterThan(sampled[1].time, sampled[0].time.addingTimeInterval(5 * 60))
+        XCTAssertEqual(sampled.map(\.precipitationRate), [0, 5, 9, 14, 18, 23])
+    }
+
+    func testRepresentativePointsHandleSmallAndEmptySeries() {
+        let point = NowcastPoint(time: Date(), precipitationRate: 0.4, amountNextHour: nil)
+
+        XCTAssertEqual(RadarNowcastParser.representativePoints(from: []), [])
+        XCTAssertEqual(RadarNowcastParser.representativePoints(from: [point]), [point])
+        XCTAssertEqual(RadarNowcastParser.representativePoints(from: [point], maximumCount: 0), [])
+        XCTAssertEqual(RadarNowcastParser.representativePoints(from: [point], maximumCount: 1), [point])
+    }
+
     func testMalformedDocumentThrows() {
         XCTAssertThrowsError(try RadarNowcastParser.parse(Data("{}".utf8)))
     }
