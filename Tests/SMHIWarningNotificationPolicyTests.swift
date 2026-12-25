@@ -256,6 +256,32 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         ))
     }
 
+    func testScheduledStartForegroundPolicyAllowsOldScheduleTimestampAtValidStart() {
+        let scheduledAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let now = scheduledAt.addingTimeInterval(3 * 60 * 60)
+        XCTAssertTrue(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Gul",
+            scheduledAt: scheduledAt.timeIntervalSince1970,
+            start: "2027-01-15T11:00:00Z",
+            end: "2027-01-15T14:00:00Z",
+            now: now,
+            isScheduledStart: true
+        ))
+    }
+
+    func testScheduledStartForegroundPolicyStillRejectsExpiredWarning() {
+        let scheduledAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let now = scheduledAt.addingTimeInterval(5 * 60 * 60)
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Orange",
+            scheduledAt: scheduledAt.timeIntervalSince1970,
+            start: "2027-01-15T09:00:00Z",
+            end: "2027-01-15T12:00:00Z",
+            now: now,
+            isScheduledStart: true
+        ))
+    }
+
     func testForegroundPolicyRejectsMalformedStartAndEnd() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(level: "Gul", scheduledAt: now.timeIntervalSince1970, start: "bad", end: "", now: now))
