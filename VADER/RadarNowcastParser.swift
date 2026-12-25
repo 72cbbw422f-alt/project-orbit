@@ -33,6 +33,24 @@ struct RadarNowcastResult: Equatable {
 }
 
 enum RadarNowcastParser {
+    /// Keeps a compact chart representative of the entire forecast horizon.
+    /// The MET Norway nowcast is a two-hour product updated every five minutes;
+    /// showing only the first few samples would misleadingly hide most of it.
+    static func representativePoints(
+        from points: [NowcastPoint],
+        maximumCount: Int = 6
+    ) -> [NowcastPoint] {
+        guard maximumCount > 0 else { return [] }
+        guard points.count > maximumCount else { return points }
+        guard maximumCount > 1 else { return [points[0]] }
+
+        let lastIndex = points.count - 1
+        return (0..<maximumCount).map { slot in
+            let position = Double(slot) * Double(lastIndex) / Double(maximumCount - 1)
+            return points[Int(position.rounded())]
+        }
+    }
+
     enum ParseError: Error {
         case invalidDocument
     }
