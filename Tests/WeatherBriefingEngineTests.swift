@@ -638,3 +638,66 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
     }
 }
 
+extension SMHIWarningNotificationPolicyTests {
+    func testTimestampParserHandlesFractionalUTCAndSwedishLocalTime() {
+        let fractional = SMHIWarningNotificationPolicy.parseDate("2026-12-25T13:00:00.365Z")
+        let standard = SMHIWarningNotificationPolicy.parseDate("2026-12-25T13:00:00Z")
+        let local = SMHIWarningNotificationPolicy.parseDate("2026-12-25T14:00:00")
+
+        XCTAssertNotNil(fractional)
+        XCTAssertNotNil(standard)
+        XCTAssertEqual(local, standard)
+    }
+
+    func testTimestampParserRejectsMalformedAndImpossibleDates() {
+        XCTAssertNil(SMHIWarningNotificationPolicy.parseDate("not-a-date"))
+        XCTAssertNil(SMHIWarningNotificationPolicy.parseDate("2026-99-99T25:61:61"))
+    }
+
+    func testStaleRefreshGenerationsCannotOverwriteNewerSnapshots() {
+        XCTAssertTrue(SMHIWarningNotificationPolicy.isCurrentCheck("new", storedGeneration: "new"))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.isCurrentCheck("old", storedGeneration: "new"))
+        XCTAssertTrue(SMHIWarningNotificationPolicy.isCurrentInboxLoad(
+            UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            currentGeneration: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.isCurrentInboxLoad(
+            UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            currentGeneration: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        ))
+    }
+
+    func testScheduledSignaturesAreRetainedOnlyWhileWarningRemainsActive() {
+        let retained = SMHIWarningNotificationPolicy.retainedScheduledSignatures(
+            scheduled: ["active", "ended", "unrelated"],
+            current: ["active", "new"]
+        )
+
+        XCTAssertEqual(retained, ["active"])
+    }
+
+    func testForegroundPresentationRejectsExpiredMalformedAndStaleWarnings() {
+        let now = Date(timeIntervalSince1970: 1_798_200_000)
+        let activeStart = ISO8601DateFormatter().string(from: now.addingTimeInterval(-60))
+        let expiredEnd = ISO8601DateFormatter().string(from: now.addingTimeInterval(-1))
+        let activeEnd = ISO8601DateFormatter().string(from: now.addingTimeInterval(3600))
+
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Röd", scheduledAt: now.timeIntervalSince1970,
+            start: activeStart, end: expiredEnd, now: now
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Orange", scheduledAt: now.timeIntervalSince1970,
+            start: activeStart, end: "malformed", now: now
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Gul", scheduledAt: now.addingTimeInterval(-11 * 60).timeIntervalSince1970,
+            start: activeStart, end: activeEnd, now: now
+        ))
+        XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Gul", scheduledAt: now.addingTimeInterval(1).timeIntervalSince1970,
+            start: activeStart, end: activeEnd, now: now
+        ))
+    }
+}
+
