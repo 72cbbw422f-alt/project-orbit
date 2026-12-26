@@ -1688,7 +1688,7 @@ private struct SevenDayForecastDetail: View {
                                                 Text(day.day)
                                                     .font(.system(size: 14, weight: .bold, design: .rounded))
                                                     .foregroundStyle(.white)
-                                                Text(day.date.formatted(.dateTime.day().month(.abbreviated)))
+                                                Text(forecastDateLabel(for: day.date))
                                                     .font(.system(size: 11, weight: .semibold))
                                                     .foregroundStyle(RTheme.cyan.opacity(0.9))
                                                 Text(day.condition)
@@ -1752,6 +1752,14 @@ private struct SevenDayForecastDetail: View {
                     .preferredColorScheme(.dark)
             }
         }
+    }
+
+    private func forecastDateLabel(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "sv_SE")
+        formatter.timeZone = TimeZone(identifier: "Europe/Stockholm")
+        formatter.dateFormat = "d MMM"
+        return formatter.string(from: date)
     }
 
     private func forecastMetricColumn(icon: String, label: String, value: String) -> some View {
