@@ -72,7 +72,7 @@ enum WeatherNotificationScheduler {
         guard let locationKey = storeForecast(place: place, latitude: latitude, longitude: longitude,
                                               hours: hours, days: days, currentTemperature: currentTemperature) else { return }
         // Foreground refreshes can schedule asynchronously; iOS keeps the app active.
-        refreshFromWeatherNotificationStoredForecast(allowImmediateCurrentFrost: true, immediateFrostLocationIDs: [locationKey])
+        refreshFromStoredForecast(allowImmediateCurrentFrost: true, immediateFrostLocationIDs: [locationKey])
     }
 
     /// Background refresh must not report completion while notification scheduling
@@ -210,13 +210,13 @@ enum WeatherNotificationScheduler {
         return Set(encodedUpdates.map { $0.2 })
     }
 
-    static func refreshFromWeatherNotificationStoredForecast() {
-        refreshFromWeatherNotificationStoredForecast(allowImmediateCurrentFrost: false, immediateFrostLocationIDs: nil)
+    static func refreshFromStoredForecast() {
+        refreshFromStoredForecast(allowImmediateCurrentFrost: false, immediateFrostLocationIDs: nil)
     }
 
     /// Reconcile persisted forecasts after a background fetch failure.
     /// This lets stale pending alerts expire even when no place produced a new forecast.
-    static func reconcileWeatherNotificationStoredForecastsAndWait() async -> Bool {
+    static func reconcileStoredForecastsAndWait() async -> Bool {
         guard !Task.isCancelled else { return false }
         let defaults = UserDefaults.standard
         let globalToken = UUID().uuidString
@@ -234,7 +234,7 @@ enum WeatherNotificationScheduler {
         )
     }
 
-    private static func refreshFromWeatherNotificationStoredForecast(allowImmediateCurrentFrost: Bool, immediateFrostLocationIDs: Set<String>?) {
+    private static func refreshFromStoredForecast(allowImmediateCurrentFrost: Bool, immediateFrostLocationIDs: Set<String>?) {
         let defaults = UserDefaults.standard
         // Every new batch invalidates any older batch before it can continue
         // after an asynchronous notification-center operation.
@@ -503,7 +503,7 @@ enum WeatherNotificationScheduler {
                     case .reconcileCurrentRegistry:
                         // Even a cancelled batch must trigger recovery when a newer
                         // generation may have snapshotted pending requests too early.
-                        refreshFromWeatherNotificationStoredForecast()
+                        refreshFromStoredForecast()
                     }
                     return false
                 }
@@ -625,7 +625,7 @@ enum WeatherNotificationScheduler {
             center.removeDeliveredNotifications(withIdentifiers: deliveredIDs)
 
             guard defaults.string(forKey: globalScheduleTokenKey) == removalToken else { return }
-            refreshFromWeatherNotificationStoredForecast()
+            refreshFromStoredForecast()
         }
     }
 
