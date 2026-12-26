@@ -88,6 +88,8 @@ final class WeatherWatchResponseValidationTests: XCTestCase {
         let valid: [AnyHashable: Any] = ["locationID": "61.7270,17.1050", "place": "Hudiksvall"]
         XCTAssertEqual(WeatherWatchRules.notificationRoute(fromUserInfo: valid)?.locationID, "61.7270,17.1050")
         XCTAssertEqual(WeatherWatchRules.notificationRoute(fromUserInfo: valid)?.place, "Hudiksvall")
+        let paddedPlace: [AnyHashable: Any] = ["locationID": "61.7270,17.1050", "place": "  Hudiksvall \n"]
+        XCTAssertEqual(WeatherWatchRules.notificationRoute(fromUserInfo: paddedPlace)?.place, "Hudiksvall")
 
         let invalidCoordinates: [AnyHashable: Any] = ["locationID": "91,17.1", "place": "Hudiksvall"]
         let blankPlace: [AnyHashable: Any] = ["locationID": "61.7270,17.1050", "place": "  \\n "]
