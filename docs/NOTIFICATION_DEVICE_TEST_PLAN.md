@@ -4,8 +4,10 @@ Status: testplan, ännu inte genomförd på fysisk enhet. Den här planen komple
 
 ## Förutsättningar
 
-- Installera en signerad build från den aktuella testgrenen efter att dess CI-körning har slutförts med godkänt resultat. Anteckna exakt commit-SHA för den installerade builden.
-- Kontrollera att builden innehåller den globala forecast-reconciliation som beskrivs i `NOTIFICATION_RECONCILIATION_DESIGN.md`.
+- CI-arbetsflödet bygger en **osignerad** iOS Release-app och kör simulatorns XCTest-svit. Det producerar inte en signerad app eller en IPA som kan installeras på iPhone.
+- En separat signerad enhetsbuild krävs för N01–N12. Den ska skapas från exakt den testgren/commit som har godkänd CI och först när distribution/testbuild uttryckligen har godkänts. Anteckna commit-SHA, appversion och buildnummer för den installerade artefakten.
+- Skapa inte eller distribuera en IPA som en del av den här testplanen utan separat uttryckligt godkännande.
+- Kontrollera att den signerade builden innehåller den globala forecast-reconciliation som beskrivs i `NOTIFICATION_RECONCILIATION_DESIGN.md`.
 - Kontrollera i appen att version/build motsvarar den installerade artefakten.
 - Tillåt notiser i iOS och kontrollera att Regnvakt har tillåtelse för notiser och ljud enligt testets syfte.
 - Lägg till minst två sparade platser med tydligt olika namn och koordinater.
@@ -44,7 +46,7 @@ För varje ID, anteckna:
 
 - Lokala notiser som redan accepterats av iOS kan levereras även när appen inte körs. Det är skilt från att appens bakgrundsuppgift hämtar en ny prognos.
 - `BGAppRefreshTask` är best-effort och schemaläggs av iOS. Appen kan inte garantera körning vid en viss tid eller efter att användaren tvångsavslutat appen.
-- CI/XCTest och en lyckad IPA-paketering bevisar inte APNs-/iOS-leverans, bakgrundskörning eller kallstartsflöde på en fysisk iPhone.
+- CI/XCTest och en lyckad osignerad Release-build bevisar inte APNs-/iOS-leverans, bakgrundskörning eller kallstartsflöde på en fysisk iPhone. Den aktuella CI:n paketerar inte en signerad IPA.
 - SMHI-detektering är för närvarande en foreground-kontroll. `BGAppRefreshTask` hämtar inte nya SMHI-varningar; en redan schemalagd lokal SMHI-notis kan däremot levereras av iOS enligt sin accepterade tid.
 - Markera N12 som Ej genomförd om iOS inte kör uppgiften under testfönstret; dra inte slutsatsen att notisleveransen i N02/N03 är trasig utifrån det.
 - Markera inte notiskedjan som färdig förrän relevanta testfall har genomförts och resultaten dokumenterats.
