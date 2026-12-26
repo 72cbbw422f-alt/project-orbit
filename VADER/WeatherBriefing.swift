@@ -7,7 +7,7 @@ struct WeatherBriefingPeriod: Identifiable, Equatable {
     let symbol: String
 }
 
-enum WeatherBriefingDetailLevel: String, CaseIterable, Identifiable {
+enum WeatherBriefingDetailLevel: String, CaseIterable, Identifiable, Equatable {
     case simple
     case detailed
     case expert
@@ -109,7 +109,7 @@ enum WeatherBriefingEngine {
 
         guard !upcoming.isEmpty else {
             if let day = days.first(where: { swedishCalendar.isDate($0.date, inSameDayAs: now) }) {
-                return makeDailyFallback(weather: weather, day: day, updatedAt: updatedAt)
+                return makeDailyFallback(weather: weather, day: day, updatedAt: updatedAt, detailLevel: detailLevel)
             }
             return WeatherBriefing(
                 source: .unavailable,
@@ -219,7 +219,8 @@ enum WeatherBriefingEngine {
     private static func makeDailyFallback(
         weather: WeatherSnapshot,
         day: DayForecast,
-        updatedAt: Date?
+        updatedAt: Date?,
+        detailLevel: WeatherBriefingDetailLevel
     ) -> WeatherBriefing {
         let condition = day.condition.trimmingCharacters(in: .whitespacesAndNewlines)
         let windRisk = WeatherWatchRules.isWindRisk(wind: day.wind, gust: day.gust)
@@ -250,17 +251,35 @@ enum WeatherBriefingEngine {
         } else {
             recommendation = "Följ prognosen under dagen om dina planer är väderkänsliga."
         }
+        var highlights = [
+            "Dagens temperatur väntas ligga mellan \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)).",
+            "Prognostiserade vindbyar: upp till \(Int(day.gust.rounded())) m/s.",
+            precipitationText,
+            "Översikten bygger på dagsprognosen; timvisa tidpunkter saknas."
+        ]
+        let summary: String
+        switch detailLevel {
+        case .simple:
+            summary = "I \(weather.place) väntas \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)). \(precipitationRisk ? "Det finns risk för nederbörd." : "Ingen tydlig nederbördssignal väntas.")"
+            highlights = [
+                "Temperaturen blir ungefär \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)).",
+                precipitationRisk ? "Det finns risk för nederbörd." : "Ingen tydlig nederbördssignal väntas.",
+                windRisk ? "Det kan blåsa rejält." : "Ingen tydlig vindrisk enligt Vädervakts nivåer."
+            ]
+        case .detailed:
+            summary = "Dagsprognosen för \(weather.place) visar \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)). \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s."
+        case .expert:
+            summary = "Dagsprognosen för \(weather.place) visar \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)). \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s."
+            highlights.append("Nederbördssannolikhet: \(day.precipitationChance) %.")
+            highlights.append("Prognostiserad nederbördsmängd: \(String(format: "%.1f", day.precipitation)) mm.")
+            highlights.append("Prognostiserad medelvind: \(String(format: "%.1f", day.wind)) m/s.")
+        }
         return WeatherBriefing(
             source: .daily,
             headline: headline,
-            summary: "Dagsprognosen för \(weather.place) visar \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)). \(precipitationText) Vindbyar kan nå omkring \(Int(day.gust.rounded())) m/s.",
+            summary: summary,
             recommendation: recommendation,
-            highlights: [
-                "Dagens temperatur väntas ligga mellan \(WeatherBriefingTemperatureFormat.range(low: day.low, high: day.high)).",
-                "Prognostiserade vindbyar: upp till \(Int(day.gust.rounded())) m/s.",
-                precipitationText,
-                "Översikten bygger på dagsprognosen; timvisa tidpunkter saknas."
-            ],
+            highlights: highlights,
             periods: [],
             updatedAt: updatedAt,
             hasForecastData: true
