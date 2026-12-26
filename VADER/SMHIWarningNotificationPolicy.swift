@@ -246,7 +246,7 @@ enum SMHIWarningGeometry {
     }
 
     private static func validatedRing(_ raw: Any) -> [[Double]]? {
-        guard let positions = raw as? [Any], positions.count >= 3 else { return nil }
+        guard let positions = raw as? [Any], positions.count >= 4 else { return nil }
         var ring: [[Double]] = []
         ring.reserveCapacity(positions.count)
         for position in positions {
@@ -260,6 +260,9 @@ enum SMHIWarningGeometry {
                   (-90.0...90.0).contains(lat) else { return nil }
             ring.append([lon, lat])
         }
+        // RFC 7946 LinearRings contain at least four positions and must be closed.
+        guard let first = ring.first, let last = ring.last,
+              first[0] == last[0], first[1] == last[1] else { return nil }
         return ring
     }
 
