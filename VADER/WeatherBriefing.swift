@@ -179,11 +179,14 @@ enum WeatherBriefingEngine {
 
         switch detailLevel {
         case .simple:
+            let simpleRisks = [
+                firstWet.map { "Risk för \($0.0.condition.isEmpty ? "nederbörd" : $0.0.condition.lowercased()) omkring kl. \($0.1.formatted(date: .omitted, time: .shortened))." },
+                windRisk ? "Vindbyarna kan bli kraftiga." : nil,
+                frostRisk ? "Frost kan förekomma under någon av prognostimmarna." : nil
+            ].compactMap { $0 }
             highlights = [
                 "Temperaturen blir ungefär \(WeatherBriefingTemperatureFormat.range(low: low, high: high)).",
-                firstWet.map { "Risk för \($0.0.condition.isEmpty ? "nederbörd" : $0.0.condition.lowercased()) omkring kl. \($0.1.formatted(date: .omitted, time: .shortened))." }
-                    ?? "Ingen tydlig nederbörd väntas enligt tillgängliga timmar.",
-                windRisk ? "Det kan blåsa rejält – vindbyarna kan bli kraftiga." : "Ingen tydlig vindrisk enligt Vädervakts nivåer."
+                simpleRisks.isEmpty ? "Ingen tydlig nederbörds-, vind- eller frostrisk enligt tillgängliga prognosvärden." : simpleRisks.joined(separator: " ")
             ]
         case .detailed:
             break
