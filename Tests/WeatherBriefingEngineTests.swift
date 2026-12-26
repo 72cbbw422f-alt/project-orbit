@@ -41,8 +41,8 @@ final class WeatherBriefingEngineTests: XCTestCase {
     }
 
     func testSMHILocationSnapshotKeepsCoordinatesAtTheDuplicateThreshold() {
-        let first = SMHIWarningCoordinate(latitude: 61.700, longitude: 17.100)!
-        let boundary = SMHIWarningCoordinate(latitude: 61.715, longitude: 17.115)!
+        let first = SMHIWarningCoordinate(latitude: 0, longitude: 0)!
+        let boundary = SMHIWarningCoordinate(latitude: 0.015, longitude: 0)!
 
         let result = SMHIWarningLocationSnapshot.uniqueCoordinates(
             current: first,
