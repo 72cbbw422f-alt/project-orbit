@@ -48,6 +48,24 @@ struct WeatherBriefing: Equatable {
     let hasForecastData: Bool
 }
 
+enum WeatherBriefingDateFormat {
+    private static func formatter(_ format: String) -> DateFormatter {
+        let value = DateFormatter()
+        value.locale = Locale(identifier: "sv_SE")
+        value.timeZone = TimeZone(identifier: "Europe/Stockholm")
+        value.dateFormat = format
+        return value
+    }
+
+    static func time(_ date: Date) -> String {
+        formatter("HH:mm").string(from: date)
+    }
+
+    static func dateTime(_ date: Date) -> String {
+        formatter("d MMM yyyy 'kl.' HH:mm").string(from: date)
+    }
+}
+
 enum WeatherBriefingTemperatureFormat {
     static func value(_ temperature: Int) -> String {
         if temperature > 0 { return "+\(temperature)" }
@@ -138,7 +156,7 @@ enum WeatherBriefingEngine {
         }
         let precipitationText: String
         if let firstWet {
-            let time = firstWet.1.formatted(date: .omitted, time: .shortened)
+            let time = WeatherBriefingDateFormat.time(firstWet.1)
             let kind = firstWet.0.condition.isEmpty ? "nederbörd" : firstWet.0.condition.lowercased()
             precipitationText = "Risk för \(kind) omkring kl. \(time)."
         } else {
@@ -180,7 +198,7 @@ enum WeatherBriefingEngine {
         switch detailLevel {
         case .simple:
             let simpleRisks = [
-                firstWet.map { "Risk för \($0.0.condition.isEmpty ? "nederbörd" : $0.0.condition.lowercased()) omkring kl. \($0.1.formatted(date: .omitted, time: .shortened))." },
+                firstWet.map { "Risk för \($0.0.condition.isEmpty ? "nederbörd" : $0.0.condition.lowercased()) omkring kl. \(WeatherBriefingDateFormat.time($0.1))." },
                 windRisk ? "Vindbyarna kan bli kraftiga." : nil,
                 frostRisk ? "Frost kan förekomma under någon av prognostimmarna." : nil
             ].compactMap { $0 }
@@ -450,7 +468,7 @@ struct WeatherBriefingDetailView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.55))
                         if let updatedAt {
-                            Text("Prognosunderlag uppdaterat \(updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                            Text("Prognosunderlag uppdaterat \(WeatherBriefingDateFormat.dateTime(updatedAt))")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.5))
                         }
