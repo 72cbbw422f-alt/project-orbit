@@ -854,6 +854,51 @@ extension WeatherBriefingEngineTests {
     func testBriefingDetailLevelDefaultsToDetailedForUnknownStoredValue() {
         XCTAssertEqual(WeatherBriefingDetailLevel(rawValue: "unsupported") ?? .detailed, .detailed)
     }
+
+    func testBriefingDetailLevelsAlsoApplyWhenOnlyDailyForecastIsAvailable() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Molnigt",
+            temperature: 2,
+            feelsLike: 0,
+            wind: 3,
+            windGust: 5,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 80,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let day = DayForecast(
+            date: now,
+            day: "Måndag",
+            symbol: "cloud.rain.fill",
+            condition: "Regn",
+            precipitationChance: 80,
+            precipitation: 4.2,
+            low: 1,
+            high: 5,
+            wind: 4,
+            gust: 8,
+            uv: 0
+        )
+
+        let simple = WeatherBriefingEngine.make(
+            weather: weather, hours: [], days: [day], updatedAt: now, now: now, detailLevel: .simple
+        )
+        let expert = WeatherBriefingEngine.make(
+            weather: weather, hours: [], days: [day], updatedAt: now, now: now, detailLevel: .expert
+        )
+
+        XCTAssertEqual(simple.source, .daily)
+        XCTAssertLessThan(simple.highlights.count, expert.highlights.count)
+        XCTAssertTrue(expert.highlights.contains { $0.contains("Nederbördssannolikhet: 80 %") })
+        XCTAssertTrue(expert.highlights.contains { $0.contains("4.2 mm") })
+        XCTAssertTrue(expert.periods.isEmpty)
+    }
 }
 
 extension SMHIWarningNotificationPolicyTests {
