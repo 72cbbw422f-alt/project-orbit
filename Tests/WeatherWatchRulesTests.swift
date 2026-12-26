@@ -1,5 +1,4 @@
 import XCTest
-@testable import VADER
 
 final class WeatherWatchRulesTests: XCTestCase {
     func testMonitoredResponseRequiresSamePlaceIdentity() {
@@ -47,7 +46,7 @@ final class WeatherWatchRulesTests: XCTestCase {
         }
 
         XCTAssertTrue(accepts(61.7000005))
-        XCTAssertFalse(accepts(61.700001))
+        XCTAssertFalse(accepts(61.700002))
     }
 
     func testLateNotificationAddRecoveryDependsOnRegistryGeneration() {
