@@ -1660,7 +1660,7 @@ private struct SevenDayForecastDetail: View {
                             Text("7-dagarsprognos")
                                 .font(.system(size: 23, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text(visibleDays.isEmpty ? "Ingen daglig prognos tillgänglig." : "Idag och kommande dagar • \\(visibleDays.count) dagar")
+                            Text(visibleDays.isEmpty ? "Ingen daglig prognos tillgänglig." : "Idag och kommande dagar • \(visibleDays.count) dagar")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(RTheme.muted)
                         }
