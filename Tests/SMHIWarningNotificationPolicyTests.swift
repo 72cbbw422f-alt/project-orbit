@@ -420,4 +420,26 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         ))
     }
 
+    func testWarningGeometryRejectsUnclosedLinearRing() {
+        let unclosedRing: [Any] = [[
+            [17.0, 61.0], [18.0, 61.0], [18.0, 62.0], [17.0, 62.0]
+        ]]
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 61.5, longitude: 17.5,
+            geometryType: "Polygon", coordinates: unclosedRing,
+            maximumDistanceMeters: 100
+        ))
+    }
+
+    func testWarningGeometryRejectsLinearRingWithFewerThanFourPositions() {
+        let tooShortRing: [Any] = [[
+            [17.0, 61.0], [18.0, 61.0], [17.0, 62.0]
+        ]]
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 61.5, longitude: 17.5,
+            geometryType: "Polygon", coordinates: tooShortRing,
+            maximumDistanceMeters: 100
+        ))
+    }
+
 }
