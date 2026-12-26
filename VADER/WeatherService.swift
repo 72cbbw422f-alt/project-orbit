@@ -194,6 +194,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                     latitude: latestPlace.latitude,
                     longitude: latestPlace.longitude,
                     hours: forecast.hours,
+                    days: forecast.days,
                     currentTemperature: forecast.current.temperature
                 ))
             } catch {
@@ -248,6 +249,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 latitude: activePlace.latitude,
                 longitude: activePlace.longitude,
                 hours: update.hours,
+                days: update.days,
                 currentTemperature: update.currentTemperature
             )
         }
@@ -422,6 +424,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                         latitude: activePlace.latitude,
                         longitude: activePlace.longitude,
                         hours: forecast.hours,
+                        days: forecast.days,
                         currentTemperature: forecast.current.temperature
                     )
                     // refresh(place:) reconciles the complete monitored registry.
