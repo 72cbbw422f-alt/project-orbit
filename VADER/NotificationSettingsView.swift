@@ -18,6 +18,7 @@ struct NotificationSettingsView: View {
     @AppStorage("Regnvakt.briefing.weekend.enabled") private var weekendBriefingEnabled = false
     @AppStorage("Regnvakt.briefing.weekend.hour") private var weekendBriefingHour = 8
     @AppStorage("Regnvakt.briefing.weekend.minute") private var weekendBriefingMinute = 0
+    @AppStorage("Regnvakt.briefing.scheduledCount") private var briefingScheduledCount = 0
     @State private var morningBriefingTime = Date()
     @State private var weekendBriefingTime = Date()
     @State private var permissionStatus = "Kontrollerar behörighet…"

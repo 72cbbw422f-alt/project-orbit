@@ -29,6 +29,7 @@ enum WeatherBriefingNotificationScheduler {
         isCurrent: () -> Bool
     ) async -> Int {
         let center = UNUserNotificationCenter.current()
+        guard isCurrent() else { return 0 }
         clearPending()
         guard isCurrent() else { return 0 }
 
