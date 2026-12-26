@@ -1,0 +1,139 @@
+workflows:
+  ios-validation:
+    name: Regnvakt – iOS validation
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Render and verify app icon
+        script: |
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
+          sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          if struct.unpack(">II", data[16:24]) != (1024, 1024):
+              raise SystemExit("App icon must be 1024x1024")
+          if len(data) < 20000:
+              raise SystemExit("Rendered app icon is unexpectedly small")
+          print("Verified 1024x1024 app icon")
+          PY
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Run unit tests
+        script: |
+          DEVICE_ID="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          devices = [d for group in data.get("devices", {}).values() for d in group
+                     if d.get("isAvailable") and d.get("name", "").startswith("iPhone")]
+          if not devices:
+              raise SystemExit("No available iPhone simulator")
+          print(devices[0]["udid"])
+          ')"
+          xcodebuild -project VADER.xcodeproj -scheme VADERTests -configuration Debug \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Build unsigned iOS app
+        script: |
+          xcodebuild -project VADER.xcodeproj -scheme VADER -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+    artifacts:
+      - build/DerivedData/Build/Products/Release-iphoneos/*.app
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Logs/Test/*.xcresult
+
+  ios-signed-ipa:
+    name: Regnvakt – signed IPA (manual distribution)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.walnut8211.vadra
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Render opaque App Store app icon
+        script: |
+          set -euo pipefail
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024 -- flatten "#031126"
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1024, 1024):
+              raise SystemExit(f"Unexpected app icon dimensions: {width}x{height}")
+          import subprocess
+          channels = subprocess.check_output(["sips", "-g", "format", str(icon)], text=True)
+          print(channels)
+          # Decode PNG color type directly: type 6 is RGBA and is not accepted by App Store.
+          color_type = data[25]
+          if color_type not in (2, 0):
+              raise SystemExit(f"App icon PNG still has alpha or unsupported color type: {color_type}")
+          print("Verified opaque 1024x1024 App Store icon")
+          PY
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Set and verify App Store version metadata
+        script: |
+          set -euo pipefail
+          if [ -z "${PROJECT_BUILD_NUMBER:-}" ]; then
+            echo "PROJECT_BUILD_NUMBER is missing from Codemagic environment"
+            exit 1
+          fi
+          BUILD_NO="$PROJECT_BUILD_NUMBER"
+          echo "Setting Regnvakt version 1.3 build $BUILD_NO"
+          agvtool new-version -all "$BUILD_NO"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.3" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.3" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NO" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" VADER/Info.plist
+      - name: Apply Apple provisioning profile
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa --project VADER.xcodeproj --scheme VADER --config Release
+      - name: Verify IPA version metadata
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, plistlib, zipfile
+          ipas = glob.glob("build/ios/ipa/*.ipa")
+          if len(ipas) != 1:
+              raise SystemExit(f"Expected exactly one IPA, found {len(ipas)}")
+          with zipfile.ZipFile(ipas[0]) as archive:
+              candidates = [n for n in archive.namelist() if n.startswith("Payload/") and n.endswith(".app/Info.plist")]
+              if len(candidates) != 1:
+                  raise SystemExit(f"Expected one app Info.plist, found {len(candidates)}")
+              info = plistlib.loads(archive.read(candidates[0]))
+          version = info.get("CFBundleShortVersionString")
+          build = info.get("CFBundleVersion")
+          print(f"IPA version: {version}")
+          print(f"IPA build: {build}")
+          if version != "1.3" or not build or not str(build).isdigit():
+              raise SystemExit("IPA is missing valid App Store version metadata")
+          PY
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM.zip
