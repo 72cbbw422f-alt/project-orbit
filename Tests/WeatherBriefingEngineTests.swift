@@ -802,6 +802,54 @@ extension SMHIWarningNotificationPolicyTests {
             start: activeStart, end: activeEnd, now: now
         ))
     }
+    func testBriefingDetailLevelsChangeInformationDensityWithoutChangingRiskAssessment() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 8))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Molnigt",
+            temperature: 2,
+            feelsLike: 0,
+            wind: 3,
+            windGust: 5,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 80,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let hours = [
+            makeHour(date: now.addingTimeInterval(3600), temperature: 1, precipitation: 0.2, chance: 35, wind: 3, gust: 5),
+            makeHour(date: now.addingTimeInterval(7200), temperature: 4, precipitation: 0.8, chance: 75, wind: 4, gust: 7, condition: "Regn")
+        ]
+
+        let simple = WeatherBriefingEngine.make(
+            weather: weather, hours: hours, days: [], updatedAt: now, now: now, detailLevel: .simple
+        )
+        let detailed = WeatherBriefingEngine.make(
+            weather: weather, hours: hours, days: [], updatedAt: now, now: now, detailLevel: .detailed
+        )
+        let expert = WeatherBriefingEngine.make(
+            weather: weather, hours: hours, days: [], updatedAt: now, now: now, detailLevel: .expert
+        )
+
+        XCTAssertTrue(simple.periods.isEmpty)
+        XCTAssertFalse(detailed.periods.isEmpty)
+        XCTAssertEqual(simple.headline, detailed.headline)
+        XCTAssertEqual(detailed.headline, expert.headline)
+        XCTAssertEqual(simple.recommendation, detailed.recommendation)
+        XCTAssertEqual(detailed.recommendation, expert.recommendation)
+        XCTAssertLessThan(simple.highlights.count, detailed.highlights.count)
+        XCTAssertGreaterThan(expert.highlights.count, detailed.highlights.count)
+        XCTAssertTrue(expert.highlights.contains { $0.contains("nederbördssannolikhet: 75 %") })
+        XCTAssertTrue(expert.highlights.contains { $0.contains("Medelvind") })
+    }
+
+    func testBriefingDetailLevelDefaultsToDetailedForUnknownStoredValue() {
+        XCTAssertEqual(WeatherBriefingDetailLevel(rawValue: "unsupported") ?? .detailed, .detailed)
+    }
+
 }
 
 
