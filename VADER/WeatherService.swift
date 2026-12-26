@@ -645,6 +645,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                             latitude: activePlace.latitude,
                             longitude: activePlace.longitude,
                             hours: result.hours,
+                            days: result.days,
                             currentTemperature: updatedSnapshot.temperature
                         )
                     }
@@ -685,6 +686,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
                             latitude: activePlace.latitude,
                             longitude: activePlace.longitude,
                             hours: placeForecast.hours,
+                            days: placeForecast.days,
                             currentTemperature: placeForecast.current.temperature
                         )
                     } catch {
