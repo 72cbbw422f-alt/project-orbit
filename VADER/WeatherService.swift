@@ -468,7 +468,9 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         persistSavedPlaces()
         // Notification cleanup triggers one global reconciliation after the
         // removed location's pending and delivered requests have been cleared.
-        refreshSMHIWarnings()
+        // Force a new SMHI location snapshot as well: the automatic foreground
+        // cooldown must not leave warnings for the removed place active.
+        refreshSMHIWarnings(force: true)
     }
 
     private func persistSavedPlaces() {
