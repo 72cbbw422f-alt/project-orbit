@@ -1,8 +1,10 @@
 # Global notification reconciliation
 
-Status: global reconciliation is integrated in the live scheduler; physical-device verification remains outstanding
+Status: global reconciliation is integrated in the live scheduler; automated simulator tests are passing; physical-device verification remains outstanding
 Branch: `feature/frost-notification-audit`
-Updated: 2026-11-20
+Updated: 2026-12-26
+
+Current implementation note: the active registry-backed path is `refreshFromStoredForecast()` → `reconcileGlobally(...)`. The older per-location `schedule(...)` path remains only for legacy single-place migration when no registry exists. Historical sections below describe earlier development states and are not the current implementation status.
 
 ## Why a global reconciliation is required
 
