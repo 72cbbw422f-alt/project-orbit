@@ -92,9 +92,10 @@ enum WeatherWatchRules {
     static func notificationRoute(fromUserInfo userInfo: [AnyHashable: Any]) -> (locationID: String, place: String)? {
         guard let locationID = userInfo["locationID"] as? String,
               coordinates(fromLocationID: locationID) != nil,
-              let place = userInfo["place"] as? String,
-              !place.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return (locationID, place)
+              let place = userInfo["place"] as? String else { return nil }
+        let normalizedPlace = place.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedPlace.isEmpty else { return nil }
+        return (locationID, normalizedPlace)
     }
 
     /// Stable forecast identity distinguishes the repeated local hour at the autumn clock change.
