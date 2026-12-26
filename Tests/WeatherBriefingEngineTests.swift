@@ -15,6 +15,69 @@ final class WeatherBriefingEngineTests: XCTestCase {
         )
     }
 
+    func testSMHILocationSnapshotKeepsSelectedLocationFirstAndDeduplicatesNearbyMonitoredPlaces() {
+        let current = SMHIWarningCoordinate(latitude: 61.727, longitude: 17.105)!
+        let nearby = SMHIWarningCoordinate(latitude: 61.735, longitude: 17.112)!
+        let distant = SMHIWarningCoordinate(latitude: 59.329, longitude: 18.069)!
+
+        let result = SMHIWarningLocationSnapshot.uniqueCoordinates(
+            current: current,
+            monitored: [nearby, distant]
+        )
+
+        XCTAssertEqual(result, [current, distant])
+    }
+
+    func testSMHILocationSnapshotRetainsMonitoredPlacesWhenNoCurrentLocationExists() {
+        let first = SMHIWarningCoordinate(latitude: 61.727, longitude: 17.105)!
+        let second = SMHIWarningCoordinate(latitude: 57.708, longitude: 11.974)!
+
+        let result = SMHIWarningLocationSnapshot.uniqueCoordinates(
+            current: nil,
+            monitored: [first, second]
+        )
+
+        XCTAssertEqual(result, [first, second])
+    }
+
+    func testSMHILocationSnapshotKeepsCoordinatesAtTheDuplicateThreshold() {
+        let first = SMHIWarningCoordinate(latitude: 61.700, longitude: 17.100)!
+        let boundary = SMHIWarningCoordinate(latitude: 61.715, longitude: 17.115)!
+
+        let result = SMHIWarningLocationSnapshot.uniqueCoordinates(
+            current: first,
+            monitored: [boundary]
+        )
+
+        XCTAssertEqual(result, [first, boundary])
+    }
+
+    func testSMHIWarningCoordinateRejectsNonFiniteAndOutOfRangeValues() {
+        XCTAssertNil(SMHIWarningCoordinate(latitude: .nan, longitude: 17.1))
+        XCTAssertNil(SMHIWarningCoordinate(latitude: 61.7, longitude: .infinity))
+        XCTAssertNil(SMHIWarningCoordinate(latitude: 90.001, longitude: 17.1))
+        XCTAssertNil(SMHIWarningCoordinate(latitude: 61.7, longitude: -180.001))
+    }
+
+    func testSMHILocationSnapshotRejectsInvalidDuplicateThreshold() {
+        let coordinate = SMHIWarningCoordinate(latitude: 61.7, longitude: 17.1)!
+
+        XCTAssertTrue(
+            SMHIWarningLocationSnapshot.uniqueCoordinates(
+                current: coordinate,
+                monitored: [coordinate],
+                duplicateThreshold: .nan
+            ).isEmpty
+        )
+        XCTAssertTrue(
+            SMHIWarningLocationSnapshot.uniqueCoordinates(
+                current: coordinate,
+                monitored: [coordinate],
+                duplicateThreshold: -0.001
+            ).isEmpty
+        )
+    }
+
     func testSMHIRefreshFailureIsNeverPresentedAsNoActiveWarning() {
         let state = SMHIWarningDisplayState.resolve(
             isActive: false,
