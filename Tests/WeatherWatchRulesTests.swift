@@ -1,6 +1,6 @@
 import XCTest
 
-final class WeatherWatchRulesTests: XCTestCase {
+final class WeatherWatchResponseValidationTests: XCTestCase {
     func testMonitoredResponseRequiresSamePlaceIdentity() {
         let placeID = UUID()
         XCTAssertTrue(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
