@@ -559,16 +559,19 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         // Check the currently selected place plus every explicitly monitored
         // saved place. This keeps SMHI coverage nationwide rather than tying
         // alerts only to the phone's current GPS position.
-        var coordinates: [CLLocationCoordinate2D] = []
-        if let currentCoordinate { coordinates.append(currentCoordinate) }
         let monitoredPlaces = savedPlaces.filter { monitoredPlaceIDs.contains($0.id) }
-        for place in monitoredPlaces {
-            let coordinate = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
-            let isDuplicate = coordinates.contains {
-                abs($0.latitude - coordinate.latitude) < 0.015 &&
-                abs($0.longitude - coordinate.longitude) < 0.015
-            }
-            if !isDuplicate { coordinates.append(coordinate) }
+        let currentSnapshotCoordinate = currentCoordinate.flatMap {
+            SMHIWarningCoordinate(latitude: $0.latitude, longitude: $0.longitude)
+        }
+        let monitoredSnapshotCoordinates = monitoredPlaces.compactMap {
+            SMHIWarningCoordinate(latitude: $0.latitude, longitude: $0.longitude)
+        }
+        let snapshotCoordinates = SMHIWarningLocationSnapshot.uniqueCoordinates(
+            current: currentSnapshotCoordinate,
+            monitored: monitoredSnapshotCoordinates
+        )
+        let coordinates = snapshotCoordinates.map {
+            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
         }
         guard !coordinates.isEmpty else {
             // Invalidate an older network response before clearing its notifications.
