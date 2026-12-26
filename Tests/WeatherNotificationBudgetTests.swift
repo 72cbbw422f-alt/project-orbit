@@ -1119,7 +1119,7 @@ final class WeatherNotificationBudgetTests: XCTestCase {
 
     func testBriefingCapacityReservesSpaceAfterWeatherAndOfficialAlerts() {
         let identifiers =
-            (0..<40).map { "regnvakt.weather.place.rain.\($0)" } +
+            (0..<41).map { "regnvakt.weather.place.rain.\($0)" } +
             ["smhi.warning.1", "smhi.warning.2", "other.app.1"]
 
         XCTAssertEqual(
@@ -1130,7 +1130,7 @@ final class WeatherNotificationBudgetTests: XCTestCase {
 
     func testBriefingCapacityUsesOnlyGenuinelyRemainingSharedBudget() {
         let identifiers =
-            (0..<38).map { "regnvakt.weather.place.rain.\($0)" } +
+            (0..<40).map { "regnvakt.weather.place.rain.\($0)" } +
             ["smhi.warning.1", "other.app.1", "regnvakt.briefing.morning"]
 
         XCTAssertEqual(
