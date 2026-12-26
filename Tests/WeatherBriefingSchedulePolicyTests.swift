@@ -1,0 +1,65 @@
+import XCTest
+
+final class WeatherBriefingSchedulePolicyTests: XCTestCase {
+    private var calendar: Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        return value
+    }
+
+    private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(
+            year: year, month: month, day: day, hour: hour, minute: minute
+        ))!
+    }
+
+    func testMorningBriefingUsesSameDayWhenScheduledTimeIsStillAhead() {
+        let now = date(2026, 1, 12, 6, 59)
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.nextMorning(after: now, hour: 7, minute: 0),
+            date(2026, 1, 12, 7, 0)
+        )
+    }
+
+    func testMorningBriefingMovesToTomorrowAtOrAfterScheduledTime() {
+        let now = date(2026, 1, 12, 7, 0)
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.nextMorning(after: now, hour: 7, minute: 0),
+            date(2026, 1, 13, 7, 0)
+        )
+    }
+
+    func testWeekendBriefingDefaultsToSaturdayMorning() {
+        let now = date(2026, 1, 13, 9, 0) // Tuesday
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.nextWeekend(after: now, hour: 8, minute: 0),
+            date(2026, 1, 17, 8, 0)
+        )
+    }
+
+    func testWeekendBriefingAfterSaturdayTimeMovesToFollowingWeek() {
+        let now = date(2026, 1, 17, 8, 1)
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.nextWeekend(after: now, hour: 8, minute: 0),
+            date(2026, 1, 24, 8, 0)
+        )
+    }
+
+    func testInvalidTimesAndWeekdaysAreRejected() {
+        let now = date(2026, 1, 12, 6, 0)
+        XCTAssertNil(WeatherBriefingSchedulePolicy.nextMorning(after: now, hour: 24, minute: 0))
+        XCTAssertNil(WeatherBriefingSchedulePolicy.nextMorning(after: now, hour: 7, minute: 60))
+        XCTAssertNil(WeatherBriefingSchedulePolicy.nextWeekend(after: now, hour: 8, minute: 0, weekday: 0))
+    }
+
+    func testNotificationComponentsCarrySwedishTimeZoneAndResolvedDate() {
+        let target = date(2026, 3, 29, 8, 0)
+        let components = WeatherBriefingSchedulePolicy.notificationComponents(for: target)
+        XCTAssertEqual(components.year, 2026)
+        XCTAssertEqual(components.month, 3)
+        XCTAssertEqual(components.day, 29)
+        XCTAssertEqual(components.hour, 8)
+        XCTAssertEqual(components.minute, 0)
+        XCTAssertEqual(components.timeZone?.identifier, "Europe/Stockholm")
+    }
+}
