@@ -68,7 +68,7 @@ enum WeatherNotificationScheduler {
         var immediate: Bool = false
     }
 
-    static func refresh(place: String, latitude: Double, longitude: Double, hours: [HourForecast], days: [DayForecast] = [], currentTemperature: Int? = nil) {
+    static func refresh(place: String, latitude: Double, longitude: Double, hours: [HourForecast], days: [DayForecast]? = nil, currentTemperature: Int? = nil) {
         guard let locationKey = storeForecast(place: place, latitude: latitude, longitude: longitude,
                                               hours: hours, days: days, currentTemperature: currentTemperature) else { return }
         // Foreground refreshes can schedule asynchronously; iOS keeps the app active.
@@ -79,7 +79,7 @@ enum WeatherNotificationScheduler {
     /// is still running in an unstructured Task. Await the global reconciliation
     /// so iOS does not suspend the app between forecast fetch and notification add.
     static func refreshAndWait(place: String, latitude: Double, longitude: Double,
-                               hours: [HourForecast], days: [DayForecast] = [], currentTemperature: Int? = nil) async -> Bool {
+                               hours: [HourForecast], days: [DayForecast]? = nil, currentTemperature: Int? = nil) async -> Bool {
         // A revoked background execution must not persist a late response or
         // begin a new reconciliation after its task has been cancelled.
         guard !Task.isCancelled else { return false }
@@ -132,7 +132,7 @@ enum WeatherNotificationScheduler {
 
     @discardableResult
     private static func storeForecast(place: String, latitude: Double, longitude: Double,
-                                      hours: [HourForecast], days: [DayForecast], currentTemperature: Int?) -> String? {
+                                      hours: [HourForecast], days: [DayForecast]?, currentTemperature: Int?) -> String? {
         guard let data = try? JSONEncoder().encode(hours) else { return nil }
         let defaults = UserDefaults.standard
         let locationKey = String(format: "%.4f,%.4f", latitude, longitude)
@@ -142,7 +142,7 @@ enum WeatherNotificationScheduler {
             // Corrupt persisted state must never be treated as an empty registry.
             return nil
         }
-        registry[locationKey] = WeatherNotificationStoredForecast(place: place, locationID: locationKey, hours: hours, days: days, currentTemperature: currentTemperature, savedAt: Date())
+        registry[locationKey] = WeatherNotificationStoredForecast(place: place, locationID: locationKey, hours: hours, days: days ?? registry[locationKey]?.days, currentTemperature: currentTemperature, savedAt: Date())
         guard let registryData = try? JSONEncoder().encode(registry) else { return nil }
 
         // Commit only after the complete registry has been validated and encoded.
@@ -587,8 +587,8 @@ enum WeatherNotificationScheduler {
     }
 
     static func removeAll() {
-        // This scheduler owns only Regnvakt forecast notifications. SMHI cleanup
-        // must remain explicit in SMHIWarningService / the notification settings.
+        // This scheduler owns Regnvakt forecast alerts and its two scheduled briefings.
+        // SMHI cleanup must remain explicit in SMHIWarningService / notification settings.
         // Capture a generation so delayed callbacks cannot erase requests created
         // by a newer refresh after this full cleanup was superseded.
         let defaults = UserDefaults.standard
