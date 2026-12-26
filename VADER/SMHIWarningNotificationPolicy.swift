@@ -1,5 +1,42 @@
 import Foundation
 
+
+/// A validated coordinate used to build one deduplicated SMHI location snapshot.
+struct SMHIWarningCoordinate: Equatable {
+    let latitude: Double
+    let longitude: Double
+
+    init?(latitude: Double, longitude: Double) {
+        guard latitude.isFinite, longitude.isFinite,
+              (-90.0...90.0).contains(latitude),
+              (-180.0...180.0).contains(longitude) else { return nil }
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+enum SMHIWarningLocationSnapshot {
+    /// Includes the selected location first, then monitored places in their
+    /// persisted order. Nearby coordinates share one SMHI lookup.
+    static func uniqueCoordinates(
+        current: SMHIWarningCoordinate?,
+        monitored: [SMHIWarningCoordinate],
+        duplicateThreshold: Double = 0.015
+    ) -> [SMHIWarningCoordinate] {
+        guard duplicateThreshold.isFinite, duplicateThreshold >= 0 else { return [] }
+        var result: [SMHIWarningCoordinate] = []
+        if let current { result.append(current) }
+        for coordinate in monitored {
+            let isDuplicate = result.contains {
+                abs($0.latitude - coordinate.latitude) < duplicateThreshold &&
+                abs($0.longitude - coordinate.longitude) < duplicateThreshold
+            }
+            if !isDuplicate { result.append(coordinate) }
+        }
+        return result
+    }
+}
+
 enum SMHIWarningNotificationPolicy {
     /// Identifies marine warning districts. Vänern is intentionally excluded:
     /// it is an inland lake and must not receive the broad coastal catchment.
