@@ -7,6 +7,30 @@ struct WeatherBriefingPeriod: Identifiable, Equatable {
     let symbol: String
 }
 
+enum WeatherBriefingDetailLevel: String, CaseIterable, Identifiable {
+    case simple
+    case detailed
+    case expert
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .simple: return "Enkelt"
+        case .detailed: return "Detaljerat"
+        case .expert: return "Expert"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .simple: return "Kort sammanfattning med det viktigaste inför dagen."
+        case .detailed: return "Sammanfattning, risker och utveckling under dagen."
+        case .expert: return "Detaljerad analys med fler numeriska prognosvärden."
+        }
+    }
+}
+
 enum WeatherBriefingSource: Equatable {
     case hourly
     case daily
@@ -72,7 +96,8 @@ enum WeatherBriefingEngine {
         hours: [HourForecast],
         days: [DayForecast],
         updatedAt: Date?,
-        now: Date = Date()
+        now: Date = Date(),
+        detailLevel: WeatherBriefingDetailLevel = .detailed
     ) -> WeatherBriefing {
         var swedishCalendar = Calendar(identifier: .gregorian)
         swedishCalendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
@@ -152,11 +177,37 @@ enum WeatherBriefingEngine {
             recommendation = "Följ timprognosen om dina planer är väderkänsliga."
         }
 
-        let periods = makePeriods(from: upcoming)
+        switch detailLevel {
+        case .simple:
+            highlights = [
+                "Temperaturen blir ungefär \(WeatherBriefingTemperatureFormat.range(low: low, high: high)).",
+                firstWet.map { "Risk för \($0.0.condition.isEmpty ? "nederbörd" : $0.0.condition.lowercased()) omkring kl. \($0.1.formatted(date: .omitted, time: .shortened))." }
+                    ?? "Ingen tydlig nederbörd väntas enligt tillgängliga timmar.",
+                windRisk ? "Det kan blåsa rejält – vindbyarna kan bli kraftiga." : "Ingen tydlig vindrisk enligt Vädervakts nivåer."
+            ]
+        case .detailed:
+            break
+        case .expert:
+            let highestChance = forecastHours.map(\.precipitationChance).max() ?? 0
+            let highestHourlyPrecipitation = forecastHours.map(\.precipitation).max() ?? 0
+            let averageWind = forecastHours.isEmpty ? 0 : forecastHours.map(\.wind).reduce(0, +) / Double(forecastHours.count)
+            highlights.append("Högsta nederbördssannolikhet: \(highestChance) %.")
+            highlights.append("Största timvisa nederbördsmängd: \(String(format: "%.1f", highestHourlyPrecipitation)) mm.")
+            highlights.append("Medelvind under tillgängliga timmar: \(String(format: "%.1f", averageWind)) m/s.")
+        }
+
+        let periods = detailLevel == .simple ? [] : makePeriods(from: upcoming)
+        let summary: String
+        switch detailLevel {
+        case .simple:
+            summary = "I \(weather.place) väntas \(WeatherBriefingTemperatureFormat.range(low: low, high: high)). \(firstWet == nil ? "Ingen tydlig nederbörd väntas." : precipitationText)"
+        case .detailed, .expert:
+            summary = "För \(weather.place) visar prognosen temperatur mellan \(WeatherBriefingTemperatureFormat.range(low: low, high: high)). \(precipitationText) Vindbyarna kan nå omkring \(Int(strongestGust.rounded())) m/s."
+        }
         return WeatherBriefing(
             source: .hourly,
             headline: headline,
-            summary: "För \(weather.place) visar prognosen temperatur mellan \(WeatherBriefingTemperatureFormat.range(low: low, high: high)). \(precipitationText) Vindbyarna kan nå omkring \(Int(strongestGust.rounded())) m/s.",
+            summary: summary,
             recommendation: recommendation,
             highlights: highlights,
             periods: periods,
@@ -306,9 +357,20 @@ struct WeatherBriefingDetailView: View {
     @AppStorage("Regnvakt.smhi.level") private var smhiWarningLevel = ""
     @AppStorage("Regnvakt.smhi.summary") private var smhiWarningSummary = ""
     @AppStorage("Regnvakt.smhi.updated") private var smhiWarningUpdated = ""
+    @AppStorage("Regnvakt.briefing.detailLevel") private var storedDetailLevel = WeatherBriefingDetailLevel.detailed.rawValue
+
+    private var detailLevel: WeatherBriefingDetailLevel {
+        WeatherBriefingDetailLevel(rawValue: storedDetailLevel) ?? .detailed
+    }
 
     private var briefing: WeatherBriefing {
-        WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
+        WeatherBriefingEngine.make(
+            weather: weather,
+            hours: hours,
+            days: days,
+            updatedAt: updatedAt,
+            detailLevel: detailLevel
+        )
     }
 
     private var periodExplanation: String {
@@ -348,6 +410,15 @@ struct WeatherBriefingDetailView: View {
                         Text(briefing.summary)
                             .font(.system(size: 15))
                             .foregroundStyle(.white.opacity(0.78))
+                        Picker("Detaljnivå", selection: $storedDetailLevel) {
+                            ForEach(WeatherBriefingDetailLevel.allCases) { level in
+                                Text(level.title).tag(level.rawValue)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        Text(detailLevel.explanation)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.55))
                         if let updatedAt {
                             Text("Prognosunderlag uppdaterat \(updatedAt.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.system(size: 11, weight: .medium))
