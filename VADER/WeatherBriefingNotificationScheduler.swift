@@ -67,8 +67,8 @@ enum WeatherBriefingNotificationScheduler {
                let saturday = days.first(where: { calendar.isDate($0.date, inSameDayAs: fireDate) }) {
                 let sundayDate = calendar.date(byAdding: .day, value: 1, to: fireDate) ?? fireDate
                 let sunday = days.first(where: { calendar.isDate($0.date, inSameDayAs: sundayDate) })
-                let body = [summary(for: saturday)] + (sunday.map { ["Söndag: " + summary(for: $0)] } ?? [])
-                    .joined(separator: "  ")
+                let weekendParts = [summary(for: saturday)] + (sunday.map { ["Söndag: " + summary(for: $0)] } ?? [])
+                let body = weekendParts.joined(separator: "  ")
                 requests.append(makeRequest(
                     identifier: weekendIdentifier,
                     title: "Helgens väder • \(forecast.place)",
