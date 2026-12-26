@@ -319,9 +319,17 @@ struct WeatherBriefingCard: View {
     let days: [DayForecast]
     let updatedAt: Date?
     let openDetail: () -> Void
+    @AppStorage("Regnvakt.briefing.detailLevel") private var storedDetailLevel = WeatherBriefingDetailLevel.detailed.rawValue
 
     private var briefing: WeatherBriefing {
-        WeatherBriefingEngine.make(weather: weather, hours: hours, days: days, updatedAt: updatedAt)
+        let level = WeatherBriefingDetailLevel(rawValue: storedDetailLevel) ?? .detailed
+        return WeatherBriefingEngine.make(
+            weather: weather,
+            hours: hours,
+            days: days,
+            updatedAt: updatedAt,
+            detailLevel: level
+        )
     }
 
     var body: some View {
