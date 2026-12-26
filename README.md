@@ -4,7 +4,7 @@ A clean build repository for a native SwiftUI weather application.
 
 ## Build
 
-The project uses XcodeGen and GitHub Actions on a standard GitHub-hosted macOS runner. Pushes to `main` trigger an unsigned iOS build. The resulting IPA is uploaded as a workflow artifact.
+The project uses XcodeGen and GitHub Actions on a GitHub-hosted macOS runner. Pushes to `main` and `feature/frost-notification-audit` run the iOS simulator test suite and a Release build for generic iOS devices. The current workflow validates source and build integrity; it does not package or distribute an IPA. XCTest result bundles are uploaded for troubleshooting when available.
 
 ## Weather data and privacy
 
@@ -14,7 +14,7 @@ Open-Meteo's free API is intended for non-commercial use and requires attributio
 
 ## Installation
 
-The workflow produces an unsigned IPA. An unsigned IPA cannot be installed directly on a physical iPhone; it must be signed with a valid Apple development/distribution identity and provisioning profile.
+The current CI workflow does not produce an installable iPhone package. Physical-device testing requires a separately signed build with a valid Apple development identity and provisioning profile. A successful simulator test and generic device build do not prove notification delivery or background execution on a physical iPhone.
 
 ## Repository scope
 
