@@ -98,7 +98,7 @@ jobs:
           echo "Swift package resolution failed after 3 attempts"
           exit 1
 
-      - name: Run frost risk unit tests
+      - name: Run full iOS simulator test suite
         timeout-minutes: 15
         run: |
           xcodebuild \
