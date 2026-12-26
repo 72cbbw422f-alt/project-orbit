@@ -59,16 +59,6 @@ enum WeatherNotificationScheduler {
         let currentTemperature: Int?
     }
 
-    private struct StoredForecast: Codable {
-        let place: String
-        let locationID: String
-        let hours: [HourForecast]
-        /// Optional for backward compatibility with forecast registries written before daily data was persisted.
-        let days: [DayForecast]?
-        let currentTemperature: Int?
-        let savedAt: Date
-    }
-
     private struct Event {
         let type: String
         let title: String
@@ -82,7 +72,7 @@ enum WeatherNotificationScheduler {
         guard let locationKey = storeForecast(place: place, latitude: latitude, longitude: longitude,
                                               hours: hours, days: days, currentTemperature: currentTemperature) else { return }
         // Foreground refreshes can schedule asynchronously; iOS keeps the app active.
-        refreshFromStoredForecast(allowImmediateCurrentFrost: true, immediateFrostLocationIDs: [locationKey])
+        refreshFromWeatherNotificationStoredForecast(allowImmediateCurrentFrost: true, immediateFrostLocationIDs: [locationKey])
     }
 
     /// Background refresh must not report completion while notification scheduling
@@ -99,7 +89,7 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        let decodedRegistry: [String: StoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
+        let decodedRegistry: [String: WeatherNotificationStoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
         guard let registry = decodedRegistry,
               !registry.isEmpty else { return false }
         return await reconcileGlobally(
@@ -126,7 +116,7 @@ enum WeatherNotificationScheduler {
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        let decodedRegistry: [String: StoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
+        let decodedRegistry: [String: WeatherNotificationStoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
         guard let registry = decodedRegistry,
               !registry.isEmpty else { return nil }
 
@@ -147,12 +137,12 @@ enum WeatherNotificationScheduler {
         let defaults = UserDefaults.standard
         let locationKey = String(format: "%.4f,%.4f", latitude, longitude)
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
-        let decodedRegistry: [String: StoredForecast]? = WeatherWatchRules.decodeForecastRegistry(existingRegistryData)
+        let decodedRegistry: [String: WeatherNotificationStoredForecast]? = WeatherWatchRules.decodeForecastRegistry(existingRegistryData)
         guard var registry = decodedRegistry else {
             // Corrupt persisted state must never be treated as an empty registry.
             return nil
         }
-        registry[locationKey] = StoredForecast(place: place, locationID: locationKey, hours: hours, days: days, currentTemperature: currentTemperature, savedAt: Date())
+        registry[locationKey] = WeatherNotificationStoredForecast(place: place, locationID: locationKey, hours: hours, days: days, currentTemperature: currentTemperature, savedAt: Date())
         guard let registryData = try? JSONEncoder().encode(registry) else { return nil }
 
         // Commit only after the complete registry has been validated and encoded.
@@ -184,7 +174,7 @@ enum WeatherNotificationScheduler {
 
         let defaults = UserDefaults.standard
         let existingRegistryData = defaults.data(forKey: forecastRegistryKey)
-        let decodedRegistry: [String: StoredForecast]? = WeatherWatchRules.decodeForecastRegistry(existingRegistryData)
+        let decodedRegistry: [String: WeatherNotificationStoredForecast]? = WeatherWatchRules.decodeForecastRegistry(existingRegistryData)
         guard var registry = decodedRegistry else {
             // Fail closed rather than overwriting a malformed multi-place registry.
             return nil
@@ -192,7 +182,7 @@ enum WeatherNotificationScheduler {
         let savedAt = Date()
 
         for (update, _, locationID) in encodedUpdates {
-            registry[locationID] = StoredForecast(
+            registry[locationID] = WeatherNotificationStoredForecast(
                 place: update.place,
                 locationID: locationID,
                 hours: update.hours,
@@ -220,19 +210,19 @@ enum WeatherNotificationScheduler {
         return Set(encodedUpdates.map { $0.2 })
     }
 
-    static func refreshFromStoredForecast() {
-        refreshFromStoredForecast(allowImmediateCurrentFrost: false, immediateFrostLocationIDs: nil)
+    static func refreshFromWeatherNotificationStoredForecast() {
+        refreshFromWeatherNotificationStoredForecast(allowImmediateCurrentFrost: false, immediateFrostLocationIDs: nil)
     }
 
     /// Reconcile persisted forecasts after a background fetch failure.
     /// This lets stale pending alerts expire even when no place produced a new forecast.
-    static func reconcileStoredForecastsAndWait() async -> Bool {
+    static func reconcileWeatherNotificationStoredForecastsAndWait() async -> Bool {
         guard !Task.isCancelled else { return false }
         let defaults = UserDefaults.standard
         let globalToken = UUID().uuidString
         defaults.set(globalToken, forKey: globalScheduleTokenKey)
         let registryData = defaults.data(forKey: forecastRegistryKey)
-        let decodedRegistry: [String: StoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
+        let decodedRegistry: [String: WeatherNotificationStoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
         guard let registry = decodedRegistry,
               !registry.isEmpty else { return false }
         return await reconcileGlobally(
@@ -244,7 +234,7 @@ enum WeatherNotificationScheduler {
         )
     }
 
-    private static func refreshFromStoredForecast(allowImmediateCurrentFrost: Bool, immediateFrostLocationIDs: Set<String>?) {
+    private static func refreshFromWeatherNotificationStoredForecast(allowImmediateCurrentFrost: Bool, immediateFrostLocationIDs: Set<String>?) {
         let defaults = UserDefaults.standard
         // Every new batch invalidates any older batch before it can continue
         // after an asynchronous notification-center operation.
@@ -253,7 +243,7 @@ enum WeatherNotificationScheduler {
         let registryData = defaults.data(forKey: forecastRegistryKey)
         // Missing data means a new/migrating installation; corrupt data must stop
         // before legacy fallback or orphan cleanup can remove valid alerts.
-        let decodedRegistry: [String: StoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
+        let decodedRegistry: [String: WeatherNotificationStoredForecast]? = WeatherWatchRules.decodeForecastRegistry(registryData)
         guard let registry = decodedRegistry else { return }
 
         if !registry.isEmpty {
@@ -324,7 +314,7 @@ enum WeatherNotificationScheduler {
     /// Reconciles every monitored location against one notification-center snapshot.
     /// Only Regnvakt forecast requests are replaced; SMHI and other owners are untouched.
     private static func reconcileGlobally(
-        registry: [String: StoredForecast],
+        registry: [String: WeatherNotificationStoredForecast],
         registrySnapshot: Data?,
         globalToken: String,
         allowImmediateCurrentFrost: Bool,
@@ -513,7 +503,7 @@ enum WeatherNotificationScheduler {
                     case .reconcileCurrentRegistry:
                         // Even a cancelled batch must trigger recovery when a newer
                         // generation may have snapshotted pending requests too early.
-                        refreshFromStoredForecast()
+                        refreshFromWeatherNotificationStoredForecast()
                     }
                     return false
                 }
@@ -595,7 +585,7 @@ enum WeatherNotificationScheduler {
         if let data = defaults.data(forKey: forecastRegistryKey) {
             // Do not continue with destructive cleanup when persisted state is
             // unreadable; the registry is the source of truth for all places.
-            guard var registry = try? JSONDecoder().decode([String: StoredForecast].self, from: data) else { return }
+            guard var registry = try? JSONDecoder().decode([String: WeatherNotificationStoredForecast].self, from: data) else { return }
             registry = WeatherWatchRules.removingForecastLocation(rawLocationID, from: registry)
             guard let updated = try? JSONEncoder().encode(registry) else { return }
             defaults.set(updated, forKey: forecastRegistryKey)
@@ -624,7 +614,7 @@ enum WeatherNotificationScheduler {
             // removal is still safe while this location remains absent from registry.
             let latestRegistryData = defaults.data(forKey: forecastRegistryKey)
             let latestRegistry = latestRegistryData.flatMap {
-                try? JSONDecoder().decode([String: StoredForecast].self, from: $0)
+                try? JSONDecoder().decode([String: WeatherNotificationStoredForecast].self, from: $0)
             } ?? [:]
             guard latestRegistry[rawLocationID] == nil else { return }
             let deliveredIDs = WeatherNotificationBudget.forecastIdentifiers(
@@ -635,7 +625,7 @@ enum WeatherNotificationScheduler {
             center.removeDeliveredNotifications(withIdentifiers: deliveredIDs)
 
             guard defaults.string(forKey: globalScheduleTokenKey) == removalToken else { return }
-            refreshFromStoredForecast()
+            refreshFromWeatherNotificationStoredForecast()
         }
     }
 
@@ -645,11 +635,11 @@ enum WeatherNotificationScheduler {
         guard !defaults.bool(forKey: key) else { return }
 
         let registrySnapshot = defaults.data(forKey: forecastRegistryKey)
-        let registry: [String: StoredForecast]
+        let registry: [String: WeatherNotificationStoredForecast]
         if let registrySnapshot {
             // An unreadable registry cannot safely identify legacy requests.
             // Leave notifications untouched and allow a later healthy launch to retry.
-            guard let decoded = try? JSONDecoder().decode([String: StoredForecast].self, from: registrySnapshot) else { return }
+            guard let decoded = try? JSONDecoder().decode([String: WeatherNotificationStoredForecast].self, from: registrySnapshot) else { return }
             registry = decoded
         } else {
             registry = [:]
@@ -750,7 +740,7 @@ enum WeatherNotificationScheduler {
         // integrated, but candidate ranking now uses the shared pure selector.
         let registryCount: Int
         if let data = defaults.data(forKey: forecastRegistryKey),
-           let registry = try? JSONDecoder().decode([String: StoredForecast].self, from: data) {
+           let registry = try? JSONDecoder().decode([String: WeatherNotificationStoredForecast].self, from: data) {
             registryCount = registry.count
         } else {
             registryCount = 1

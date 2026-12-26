@@ -1117,4 +1117,58 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         XCTAssertNil(decoded, "Corrupt persisted state must be distinguishable from a genuinely missing registry.")
     }
 
+    func testStoredForecastDecodesLegacyRegistryWithoutDailyForecasts() throws {
+        let original = WeatherNotificationStoredForecast(
+            place: "Hudiksvall",
+            locationID: "61.7270,17.1050",
+            hours: [],
+            days: nil,
+            currentTemperature: 2,
+            savedAt: Date(timeIntervalSince1970: 1_798_000_000)
+        )
+        let encoded = try JSONEncoder().encode(original)
+        var legacyObject = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        legacyObject.removeValue(forKey: "days")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
+
+        let decoded = try JSONDecoder().decode(WeatherNotificationStoredForecast.self, from: legacyData)
+
+        XCTAssertEqual(decoded.place, "Hudiksvall")
+        XCTAssertEqual(decoded.hours.count, 0)
+        XCTAssertNil(decoded.days)
+        XCTAssertEqual(decoded.currentTemperature, 2)
+    }
+
+    func testStoredForecastRoundTripsDailyForecasts() throws {
+        let date = Date(timeIntervalSince1970: 1_798_000_000)
+        let day = DayForecast(
+            date: date,
+            day: "Lördag",
+            symbol: "cloud.rain.fill",
+            condition: "Regn",
+            precipitationChance: 70,
+            precipitation: 3.5,
+            low: 1,
+            high: 5,
+            wind: 4,
+            gust: 7,
+            uv: 0
+        )
+        let original = WeatherNotificationStoredForecast(
+            place: "Hudiksvall",
+            locationID: "61.7270,17.1050",
+            hours: [],
+            days: [day],
+            currentTemperature: 2,
+            savedAt: date
+        )
+
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(WeatherNotificationStoredForecast.self, from: data)
+
+        XCTAssertEqual(decoded.days?.count, 1)
+        XCTAssertEqual(decoded.days?.first?.precipitation, 3.5)
+        XCTAssertEqual(decoded.days?.first?.precipitationChance, 70)
+    }
+
 }
