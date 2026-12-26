@@ -52,6 +52,34 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         XCTAssertNil(WeatherBriefingSchedulePolicy.nextWeekend(after: now, hour: 8, minute: 0, weekday: 0))
     }
 
+    func testMorningBriefingMovesToFirstValidMinuteDuringSpringForwardGap() {
+        // 02:30 does not exist when Sweden moves from 01:59:59 to 03:00.
+        let beforeTransition = date(2026, 3, 29, 1, 59)
+
+        let next = WeatherBriefingSchedulePolicy.nextMorning(
+            after: beforeTransition,
+            hour: 2,
+            minute: 30
+        )
+
+        XCTAssertEqual(next, date(2026, 3, 29, 3, 0))
+    }
+
+    func testMorningBriefingUsesFirstOccurrenceDuringAutumnRepeatedHour() {
+        // 02:30 occurs twice when Sweden returns to standard time.
+        let beforeTransition = date(2026, 10, 25, 1, 59)
+
+        let next = WeatherBriefingSchedulePolicy.nextMorning(
+            after: beforeTransition,
+            hour: 2,
+            minute: 30
+        )
+
+        XCTAssertEqual(calendar.component(.hour, from: try XCTUnwrap(next)), 2)
+        XCTAssertEqual(calendar.component(.minute, from: try XCTUnwrap(next)), 30)
+        XCTAssertEqual(TimeZone(identifier: "Europe/Stockholm")?.secondsFromGMT(for: try XCTUnwrap(next)), 7_200)
+    }
+
     func testNotificationComponentsCarrySwedishTimeZoneAndResolvedDate() {
         let target = date(2026, 3, 29, 8, 0)
         let components = WeatherBriefingSchedulePolicy.notificationComponents(for: target)
