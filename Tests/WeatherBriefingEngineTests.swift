@@ -802,6 +802,11 @@ extension SMHIWarningNotificationPolicyTests {
             start: activeStart, end: activeEnd, now: now
         ))
     }
+
+
+}
+
+extension WeatherBriefingEngineTests {
     func testBriefingDetailLevelsChangeInformationDensityWithoutChangingRiskAssessment() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
@@ -849,10 +854,7 @@ extension SMHIWarningNotificationPolicyTests {
     func testBriefingDetailLevelDefaultsToDetailedForUnknownStoredValue() {
         XCTAssertEqual(WeatherBriefingDetailLevel(rawValue: "unsupported") ?? .detailed, .detailed)
     }
-
 }
-
-
 
 extension SMHIWarningNotificationPolicyTests {
     func testUpcomingWarningSchedulesAtOfficialStartWithinFourDayHorizon() {
