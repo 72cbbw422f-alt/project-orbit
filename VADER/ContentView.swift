@@ -1643,6 +1643,10 @@ private struct SevenDayForecastDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedDay: DayForecast?
 
+    private var visibleDays: [DayForecast] {
+        Array(days.sorted { $0.date < $1.date }.prefix(7))
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -1653,10 +1657,10 @@ private struct SevenDayForecastDetail: View {
                             Text(place)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(RTheme.cyan)
-                            Text("7 dagar framåt")
+                            Text("7-dagarsprognos")
                                 .font(.system(size: 23, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text("Svep i sidled för att se hela veckans prognos.")
+                            Text(visibleDays.isEmpty ? "Ingen daglig prognos tillgänglig." : "Idag och kommande dagar • \\(visibleDays.count) dagar")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(RTheme.muted)
                         }
@@ -1669,7 +1673,7 @@ private struct SevenDayForecastDetail: View {
                                 .referencePanel()
                         } else {
                             LazyVStack(spacing: 10) {
-                                ForEach(days) { day in
+                                ForEach(visibleDays) { day in
                                     Button {
                                         selectedDay = day
                                     } label: {
@@ -1684,6 +1688,9 @@ private struct SevenDayForecastDetail: View {
                                                 Text(day.day)
                                                     .font(.system(size: 14, weight: .bold, design: .rounded))
                                                     .foregroundStyle(.white)
+                                                Text(day.date.formatted(.dateTime.day().month(.abbreviated)))
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(RTheme.cyan.opacity(0.9))
                                                 Text(day.condition)
                                                     .font(.system(size: 12, weight: .medium))
                                                     .foregroundStyle(RTheme.muted)
