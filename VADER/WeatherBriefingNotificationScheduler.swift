@@ -84,7 +84,7 @@ enum WeatherBriefingNotificationScheduler {
         guard !requests.isEmpty, isCurrent() else { return 0 }
         let pending = await center.pendingNotificationRequests()
         guard isCurrent() else { return 0 }
-        let capacity = WeatherNotificationBudget.availableForecastCapacity(
+        let capacity = WeatherNotificationBudget.availableBriefingCapacity(
             pendingIdentifiers: pending.map(\.identifier)
         )
         guard capacity > 0 else { return 0 }

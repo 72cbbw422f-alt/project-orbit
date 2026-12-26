@@ -1117,6 +1117,28 @@ final class WeatherNotificationBudgetTests: XCTestCase {
         XCTAssertNil(decoded, "Corrupt persisted state must be distinguishable from a genuinely missing registry.")
     }
 
+    func testBriefingCapacityReservesSpaceAfterWeatherAndOfficialAlerts() {
+        let identifiers =
+            (0..<40).map { "regnvakt.weather.place.rain.\($0)" } +
+            ["smhi.warning.1", "smhi.warning.2", "other.app.1"]
+
+        XCTAssertEqual(
+            WeatherNotificationBudget.availableBriefingCapacity(pendingIdentifiers: identifiers),
+            0
+        )
+    }
+
+    func testBriefingCapacityUsesOnlyGenuinelyRemainingSharedBudget() {
+        let identifiers =
+            (0..<38).map { "regnvakt.weather.place.rain.\($0)" } +
+            ["smhi.warning.1", "other.app.1", "regnvakt.briefing.morning"]
+
+        XCTAssertEqual(
+            WeatherNotificationBudget.availableBriefingCapacity(pendingIdentifiers: identifiers),
+            2
+        )
+    }
+
     func testStoredForecastDecodesLegacyRegistryWithoutDailyForecasts() throws {
         let original = WeatherNotificationStoredForecast(
             place: "Hudiksvall",

@@ -149,6 +149,28 @@ enum WeatherNotificationBudget {
         )
     }
 
+    /// Remaining low-priority briefing slots after higher-priority weather alerts
+    /// have been selected. Existing briefings are replaced and do not consume their
+    /// own allocation; weather, SMHI, unrelated requests and reserved headroom do.
+    static func availableBriefingCapacity(
+        pendingIdentifiers: [String],
+        briefingPrefix: String = "regnvakt.briefing.",
+        forecastPrefix: String = "regnvakt.weather.",
+        smhiPrefix: String = "smhi."
+    ) -> Int {
+        let withoutBriefings = pendingIdentifiers.filter { !$0.hasPrefix(briefingPrefix) }
+        let external = countExternalPendingRequests(
+            identifiers: withoutBriefings,
+            forecastPrefix: forecastPrefix,
+            smhiPrefix: smhiPrefix
+        )
+        let weatherCount = withoutBriefings.filter { $0.hasPrefix(forecastPrefix) }.count
+        return max(
+            0,
+            totalPendingBudget - reservedHeadroom - external.smhi - external.unrelated - weatherCount
+        )
+    }
+
     /// Derives the global forecast allocation from one pending-request snapshot.
     /// Forecast-owned identifiers are excluded because reconciliation replaces them;
     /// SMHI and unrelated pending requests reduce the available capacity.

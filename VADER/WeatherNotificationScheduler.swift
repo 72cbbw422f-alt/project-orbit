@@ -338,6 +338,11 @@ enum WeatherNotificationScheduler {
             authorization.authorizationStatus == .provisional ||
             authorization.authorizationStatus == .ephemeral
 
+        // Briefings are lower priority. Remove their old one-shot requests before
+        // allocating slots so forecast-risk alerts always get first claim.
+        WeatherBriefingNotificationScheduler.clearPending()
+        guard isCurrentBatch() else { return false }
+
         // A single pending and delivered snapshot is shared by all locations.
         let pending = await center.pendingNotificationRequests()
         guard isCurrentBatch() else { return false }
