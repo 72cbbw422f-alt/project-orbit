@@ -264,6 +264,8 @@ enum WeatherNotificationScheduler {
         // those just-created requests would be indistinguishable from legacy orphans
         // and could be removed by the cleanup callback.
         guard !isLegacyCleanupInFlight() else { return }
+        WeatherBriefingNotificationScheduler.clearPending()
+        defaults.set(0, forKey: "Regnvakt.briefing.scheduledCount")
 
         // The migration flag is committed only after iOS returns the pending
         // snapshot and the cleanup request is issued.
@@ -378,6 +380,8 @@ enum WeatherNotificationScheduler {
         guard globallyEnabled, allowed else {
             let staleIDs = pendingIDs.filter { $0.hasPrefix(prefix) }
             center.removePendingNotificationRequests(withIdentifiers: staleIDs)
+            WeatherBriefingNotificationScheduler.clearPending()
+            defaults.set(0, forKey: "Regnvakt.briefing.scheduledCount")
             guard isCurrentBatch() else { return false }
             defaults.set(0, forKey: scheduledCountKey)
             defaults.set(Date().timeIntervalSince1970, forKey: scheduleUpdatedKey)
@@ -536,6 +540,15 @@ enum WeatherNotificationScheduler {
 
         let finalPending = await center.pendingNotificationRequests()
         guard isCurrentBatch() else { return false }
+        let briefingCount = await WeatherBriefingNotificationScheduler.reconcile(
+            forecast: preferredBriefingForecast(from: registry),
+            notificationsEnabled: globallyEnabled,
+            authorizationStatus: authorization.authorizationStatus,
+            now: Date(),
+            isCurrent: { isCurrentBatch() }
+        )
+        guard isCurrentBatch() else { return false }
+        defaults.set(briefingCount, forKey: "Regnvakt.briefing.scheduledCount")
         let finalCount = finalPending.filter { $0.identifier.hasPrefix(prefix) }.count
         defaults.set(finalCount, forKey: scheduledCountKey)
         defaults.set(Date().timeIntervalSince1970, forKey: scheduleUpdatedKey)
@@ -553,6 +566,21 @@ enum WeatherNotificationScheduler {
         return isCurrentBatch()
     }
 
+    private static func preferredBriefingForecast(
+        from registry: [String: WeatherNotificationStoredForecast]
+    ) -> WeatherNotificationStoredForecast? {
+        guard !registry.isEmpty else { return nil }
+        if let placesData = UserDefaults.standard.data(forKey: "Regnvakt.savedPlaces.v1"),
+           let places = try? JSONDecoder().decode([SavedWeatherPlace].self, from: placesData),
+           let favorite = places.first(where: \.isFavorite) {
+            let locationID = String(format: "%.4f,%.4f", favorite.latitude, favorite.longitude)
+            if let forecast = registry[locationID] { return forecast }
+        }
+        return registry.values.sorted {
+            $0.place.localizedStandardCompare($1.place) == .orderedAscending
+        }.first
+    }
+
     static func removeAll() {
         // This scheduler owns only Regnvakt forecast notifications. SMHI cleanup
         // must remain explicit in SMHIWarningService / the notification settings.
@@ -562,6 +590,8 @@ enum WeatherNotificationScheduler {
         let cleanupToken = UUID().uuidString
         defaults.set(cleanupToken, forKey: globalScheduleTokenKey)
         let center = UNUserNotificationCenter.current()
+        WeatherBriefingNotificationScheduler.clearPending()
+        defaults.set(0, forKey: "Regnvakt.briefing.scheduledCount")
         center.getPendingNotificationRequests { requests in
             guard defaults.string(forKey: globalScheduleTokenKey) == cleanupToken else { return }
             let ids = WeatherNotificationBudget.forecastIdentifiers(in: requests.map(\.identifier), forecastPrefix: prefix)
