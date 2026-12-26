@@ -117,6 +117,19 @@ final class WeatherBriefingEngineTests: XCTestCase {
         XCTAssertEqual(state, .none(lastUpdate: "09:15"))
     }
 
+    func testBriefingTimeFormattingAlwaysUsesSwedishClockAndTimezone() {
+        let utc = TimeZone(secondsFromGMT: 0)!
+        var sourceCalendar = Calendar(identifier: .gregorian)
+        sourceCalendar.timeZone = utc
+        let instant = sourceCalendar.date(from: DateComponents(
+            year: 2026, month: 1, day: 12, hour: 8, minute: 15
+        ))!
+
+        XCTAssertEqual(WeatherBriefingDateFormat.time(instant), "09:15")
+        XCTAssertTrue(WeatherBriefingDateFormat.dateTime(instant).contains("09:15"))
+        XCTAssertFalse(WeatherBriefingDateFormat.dateTime(instant).contains("AM"))
+    }
+
     func testTemperatureFormatMakesPositiveAndNegativeValuesUnambiguous() {
         XCTAssertEqual(WeatherBriefingTemperatureFormat.value(1), "+1")
         XCTAssertEqual(WeatherBriefingTemperatureFormat.value(-2), "−2")
