@@ -173,11 +173,18 @@ enum NotificationRouteStore {
     }
 
     static func consume() -> (locationID: String, place: String)? {
-        guard let route = UserDefaults.standard.dictionary(forKey: key),
-              let locationID = route["locationID"] as? String,
-              let place = route["place"] as? String else { return nil }
+        guard let route = UserDefaults.standard.dictionary(forKey: key) else { return nil }
+        let payload = Dictionary(uniqueKeysWithValues: route.map {
+            (AnyHashable($0.key), $0.value)
+        })
+        guard let validated = WeatherWatchRules.notificationRoute(fromUserInfo: payload) else {
+            // Discard malformed or stale persisted payloads rather than leaving
+            // them to be retried on every subsequent cold launch.
+            UserDefaults.standard.removeObject(forKey: key)
+            return nil
+        }
         UserDefaults.standard.removeObject(forKey: key)
-        return (locationID, place)
+        return validated
     }
 
     static func clear() {
