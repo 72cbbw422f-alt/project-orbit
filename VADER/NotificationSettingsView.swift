@@ -12,6 +12,14 @@ struct NotificationSettingsView: View {
     @AppStorage("Regnvakt.notifications.smhi") private var smhiEnabled = true
     @AppStorage("Regnvakt.notifications.leadMinutes") private var leadMinutes = 30
     @AppStorage("Regnvakt.notifications.quietHours") private var quietHours = "22–07"
+    @AppStorage("Regnvakt.briefing.morning.enabled") private var morningBriefingEnabled = false
+    @AppStorage("Regnvakt.briefing.morning.hour") private var morningBriefingHour = 7
+    @AppStorage("Regnvakt.briefing.morning.minute") private var morningBriefingMinute = 0
+    @AppStorage("Regnvakt.briefing.weekend.enabled") private var weekendBriefingEnabled = false
+    @AppStorage("Regnvakt.briefing.weekend.hour") private var weekendBriefingHour = 8
+    @AppStorage("Regnvakt.briefing.weekend.minute") private var weekendBriefingMinute = 0
+    @State private var morningBriefingTime = Date()
+    @State private var weekendBriefingTime = Date()
     @State private var permissionStatus = "Kontrollerar behörighet…"
     @State private var requestingPermission = false
     @State private var testNotificationMessage = ""
@@ -92,6 +100,31 @@ struct NotificationSettingsView: View {
                         Text("23:00–06:00").tag("23–06")
                         Text("Av").tag("none")
                     }.pickerStyle(.menu).tint(cyan)
+                }
+                .padding(14).background(panel, in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(line, lineWidth: 1))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("SCHEMALAGDA VÄDERBRIEFINGAR")
+                        .font(.system(size: 12, weight: .heavy)).tracking(1).foregroundStyle(cyan)
+                    Toggle("Morgonbriefing", isOn: $morningBriefingEnabled).tint(cyan)
+                    if morningBriefingEnabled {
+                        DatePicker("Skicka på morgonen", selection: $morningBriefingTime, displayedComponents: .hourAndMinute)
+                            .font(.system(size: 12, weight: .medium)).tint(cyan)
+                            .environment(\.timeZone, TimeZone(identifier: "Europe/Stockholm") ?? .current)
+                    }
+                    Divider().overlay(line)
+                    Toggle("Helgbriefing", isOn: $weekendBriefingEnabled).tint(cyan)
+                    if weekendBriefingEnabled {
+                        DatePicker("Skicka på lördagen", selection: $weekendBriefingTime, displayedComponents: .hourAndMinute)
+                            .font(.system(size: 12, weight: .medium)).tint(cyan)
+                            .environment(\.timeZone, TimeZone(identifier: "Europe/Stockholm") ?? .current)
+                    }
+                    Text("Briefingarna använder senaste färska prognosen för favoritplatsen, eller första bevakade platsen om favoriten inte bevakas. De schemaläggs bara när prognosen innehåller rätt dag och det finns utrymme efter viktigare väderaviseringar.")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(briefingScheduledCount) briefing(ar) schemalagda i iPhone")
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(cyan)
                 }
                 .padding(14).background(panel, in: RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(line, lineWidth: 1))
@@ -206,6 +239,8 @@ struct NotificationSettingsView: View {
         }
         .background(Color(red: 0.008, green: 0.025, blue: 0.055).ignoresSafeArea())
         .task {
+            morningBriefingTime = briefingTime(hour: morningBriefingHour, minute: morningBriefingMinute)
+            weekendBriefingTime = briefingTime(hour: weekendBriefingHour, minute: weekendBriefingMinute)
             await refreshPermissionStatus()
             await refreshPendingWeatherNotifications()
         }
@@ -246,6 +281,30 @@ struct NotificationSettingsView: View {
         }
         .onChange(of: leadMinutes) { _, _ in WeatherNotificationScheduler.refreshFromStoredForecast() }
         .onChange(of: quietHours) { _, _ in WeatherNotificationScheduler.refreshFromStoredForecast() }
+        .onChange(of: morningBriefingEnabled) { _, _ in WeatherNotificationScheduler.refreshFromStoredForecast() }
+        .onChange(of: weekendBriefingEnabled) { _, _ in WeatherNotificationScheduler.refreshFromStoredForecast() }
+        .onChange(of: morningBriefingTime) { _, value in
+            let components = briefingCalendar.dateComponents([.hour, .minute], from: value)
+            morningBriefingHour = components.hour ?? 7
+            morningBriefingMinute = components.minute ?? 0
+            WeatherNotificationScheduler.refreshFromStoredForecast()
+        }
+        .onChange(of: weekendBriefingTime) { _, value in
+            let components = briefingCalendar.dateComponents([.hour, .minute], from: value)
+            weekendBriefingHour = components.hour ?? 8
+            weekendBriefingMinute = components.minute ?? 0
+            WeatherNotificationScheduler.refreshFromStoredForecast()
+        }
+    }
+
+    private var briefingCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm") ?? .current
+        return calendar
+    }
+
+    private func briefingTime(hour: Int, minute: Int) -> Date {
+        briefingCalendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: hour, minute: minute)) ?? Date()
     }
 
     private func watchToggle(_ title: String, subtitle: String, icon: String, value: Binding<Bool>) -> some View {
