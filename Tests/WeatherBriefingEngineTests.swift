@@ -851,6 +851,42 @@ extension WeatherBriefingEngineTests {
         XCTAssertTrue(expert.highlights.contains { $0.contains("Medelvind") })
     }
 
+    func testSimpleBriefingKeepsFrostRiskVisibleWithoutPrecipitationOrWindRisk() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 1, day: 12, hour: 20))!
+        let weather = WeatherSnapshot(
+            place: "Hudiksvall",
+            condition: "Klart",
+            temperature: 3,
+            feelsLike: 1,
+            wind: 2,
+            windGust: 4,
+            windDirectionDegrees: 180,
+            windDirectionText: "S",
+            humidity: 75,
+            uvIndex: 0,
+            precipitationToday: 0
+        )
+        let hours = [
+            makeHour(date: calendar.date(byAdding: .hour, value: 2, to: now)!,
+                     temperature: 0, precipitation: 0, chance: 0, wind: 2, gust: 4)
+        ]
+
+        let simple = WeatherBriefingEngine.make(
+            weather: weather,
+            hours: hours,
+            days: [],
+            updatedAt: now,
+            now: now,
+            detailLevel: .simple
+        )
+
+        XCTAssertTrue(simple.highlights.contains { $0.localizedCaseInsensitiveContains("frost") })
+        XCTAssertTrue(simple.headline.localizedCaseInsensitiveContains("frost"))
+        XCTAssertTrue(simple.periods.isEmpty)
+    }
+
     func testBriefingDetailLevelDefaultsToDetailedForUnknownStoredValue() {
         XCTAssertEqual(WeatherBriefingDetailLevel(rawValue: "unsupported") ?? .detailed, .detailed)
     }
