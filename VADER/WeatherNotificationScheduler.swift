@@ -648,9 +648,19 @@ enum WeatherNotificationScheduler {
             // A newer batch for another location may supersede this cleanup, but
             // removal is still safe while this location remains absent from registry.
             let latestRegistryData = defaults.data(forKey: forecastRegistryKey)
-            let latestRegistry = latestRegistryData.flatMap {
-                try? JSONDecoder().decode([String: WeatherNotificationStoredForecast].self, from: $0)
-            } ?? [:]
+            let latestRegistry: [String: WeatherNotificationStoredForecast]
+            if let latestRegistryData {
+                // A missing registry is a valid empty/migrating state, but a
+                // malformed registry cannot prove that this location is absent.
+                // Fail closed rather than deleting delivered alerts on bad state.
+                guard let decoded = try? JSONDecoder().decode(
+                    [String: WeatherNotificationStoredForecast].self,
+                    from: latestRegistryData
+                ) else { return }
+                latestRegistry = decoded
+            } else {
+                latestRegistry = [:]
+            }
             guard latestRegistry[rawLocationID] == nil else { return }
             let deliveredIDs = WeatherNotificationBudget.forecastIdentifiers(
                 for: rawLocationID,
