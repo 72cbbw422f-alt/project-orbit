@@ -77,6 +77,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.vader.VADERTests
         PRODUCT_NAME: VADERTests
         GENERATE_INFOPLIST_FILE: YES
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        SDKROOT: iphoneos
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
 
   RegnvaktWatch:
     type: application
