@@ -106,9 +106,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: weatherModel.lastUpdated) { _, _ in
-            if let snapshot = weatherModel.snapshot {
-                RegnvaktWatchBridge.shared.update(snapshot: snapshot, hours: weatherModel.hours)
-            }
+            syncWatchWeather()
         }
         .onChange(of: smhiWarningActive) { _, _ in syncWatchWeather() }
         .onChange(of: smhiWarningLevel) { _, _ in syncWatchWeather() }
