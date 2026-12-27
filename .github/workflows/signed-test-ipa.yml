@@ -2,11 +2,6 @@ name: Create signed Regnvakt test IPA
 
 on:
   workflow_dispatch:
-    inputs:
-      source_sha:
-        description: Exact commit SHA to build (defaults to the current branch commit)
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -24,7 +19,7 @@ jobs:
       - name: Check out approved source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Validate required signing secrets
@@ -73,8 +68,14 @@ jobs:
           PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
           PROFILE_APP=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST")
           PROFILE_GET_TASK=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST")
+          PROFILE_EXPIRATION=$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$PROFILE_PLIST")
+          PROFILE_DEVICE_COUNT=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$PROFILE_PLIST" | grep -c '^[[:space:]]*<string>' || true)
           if [ "$PROFILE_TEAM" != "$TEAM_ID" ] || [ "$PROFILE_APP" != "$TEAM_ID.app.walnut8211.vadra" ] || [ "$PROFILE_GET_TASK" != "true" ]; then
             echo "::error::Provisioning profile must be an Apple Development profile for app.walnut8211.vadra and the configured Team ID"
+            exit 1
+          fi
+          if [ "$PROFILE_DEVICE_COUNT" -lt 1 ] || ! /usr/bin/python3 -c 'import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if d > datetime.datetime.now(datetime.timezone.utc) else 1)' "$PROFILE_EXPIRATION"; then
+            echo "::error::Provisioning profile must be unexpired and include at least one registered device"
             exit 1
           fi
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
@@ -129,8 +130,8 @@ jobs:
           IPA_PATH="$RUNNER_TEMP/Regnvakt-IPA/Regnvakt.ipa"
           test -s "$IPA_PATH"
           unzip -q "$IPA_PATH" -d "$RUNNER_TEMP/ipa-verify"
-          APP_PATH="$RUNNER_TEMP/ipa-verify/Payload/Regnvakt.app"
-          test -d "$APP_PATH"
+          APP_PATH="$(find "$RUNNER_TEMP/ipa-verify/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH" && test -d "$APP_PATH"
           codesign --verify --deep --strict "$APP_PATH"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist" | grep -Fx 'app.walnut8211.vadra'
           echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
