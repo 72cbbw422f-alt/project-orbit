@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.vader
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -76,3 +77,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.vader.VADERTests
         PRODUCT_NAME: VADERTests
         GENERATE_INFOPLIST_FILE: YES
+
+  RegnvaktWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: WatchApp
+      - path: VADER/WatchWeatherPayload.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra.watchkitapp
+        PRODUCT_NAME: Regnvakt Watch
+        MARKETING_VERSION: "1.3"
+        CURRENT_PROJECT_VERSION: "10"
+        SWIFT_VERSION: "5.0"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Regnvakt
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.walnut8211.vadra
+        CODE_SIGN_STYLE: Automatic
