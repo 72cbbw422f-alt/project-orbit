@@ -442,4 +442,25 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         ))
     }
 
+    func testWarningGeometryRejectsMultiPolygonWhenAnyRingIsUnclosed() {
+        let multiPolygonWithInvalidSecondRing: [Any] = [
+            [[
+                [17.0, 61.0], [17.5, 61.0], [17.5, 61.5],
+                [17.0, 61.5], [17.0, 61.0]
+            ]],
+            [[
+                [18.0, 62.0], [18.5, 62.0], [18.5, 62.5],
+                [18.0, 62.5]
+            ]]
+        ]
+
+        // A valid first polygon must not make malformed geometry partially usable.
+        XCTAssertFalse(SMHIWarningGeometry.matches(
+            latitude: 61.25, longitude: 17.25,
+            geometryType: "MultiPolygon",
+            coordinates: multiPolygonWithInvalidSecondRing,
+            maximumDistanceMeters: 100
+        ))
+    }
+
 }
