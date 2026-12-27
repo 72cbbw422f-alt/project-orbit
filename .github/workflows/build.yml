@@ -132,16 +132,12 @@ jobs:
             build
 
       - name: Build Apple Watch companion app
-        run: |
-          xcodebuild \\
-            -project VADER.xcodeproj \\
-            -target RegnvaktWatch \\
-            -configuration Release \\
-            -sdk watchsimulator \\
-            -destination 'generic/platform=watchOS Simulator' \\
-            -derivedDataPath build/WatchDerivedData \\
-            CODE_SIGNING_ALLOWED=NO \\
-            build
+        run: >-
+          xcodebuild -project VADER.xcodeproj -target RegnvaktWatch
+          -configuration Release -sdk watchsimulator
+          -destination 'generic/platform=watchOS Simulator'
+          -derivedDataPath build/WatchDerivedData
+          CODE_SIGNING_ALLOWED=NO build
 
       - name: Upload XCTest results
         if: always()
