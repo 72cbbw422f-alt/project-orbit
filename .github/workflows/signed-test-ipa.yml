@@ -69,12 +69,15 @@ jobs:
           PROFILE_APP=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST")
           PROFILE_GET_TASK=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST")
           PROFILE_EXPIRATION=$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$PROFILE_PLIST")
-          PROFILE_DEVICE_COUNT=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$PROFILE_PLIST" | grep -c '^[[:space:]]*<string>' || true)
+          HAS_REGISTERED_DEVICE=false
+          if /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices:0' "$PROFILE_PLIST" >/dev/null 2>&1; then
+            HAS_REGISTERED_DEVICE=true
+          fi
           if [ "$PROFILE_TEAM" != "$TEAM_ID" ] || [ "$PROFILE_APP" != "$TEAM_ID.app.walnut8211.vadra" ] || [ "$PROFILE_GET_TASK" != "true" ]; then
             echo "::error::Provisioning profile must be an Apple Development profile for app.walnut8211.vadra and the configured Team ID"
             exit 1
           fi
-          if [ "$PROFILE_DEVICE_COUNT" -lt 1 ] || ! /usr/bin/python3 -c 'import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if d > datetime.datetime.now(datetime.timezone.utc) else 1)' "$PROFILE_EXPIRATION"; then
+          if [ "$HAS_REGISTERED_DEVICE" != "true" ] || ! /usr/bin/python3 -c 'import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if d > datetime.datetime.now(datetime.timezone.utc) else 1)' "$PROFILE_EXPIRATION"; then
             echo "::error::Provisioning profile must be unexpired and include at least one registered device"
             exit 1
           fi
