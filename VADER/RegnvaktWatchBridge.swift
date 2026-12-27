@@ -50,4 +50,12 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    func sessionDidDeactivate(_ session: WCSession) {
+        // Re-activate after an Apple Watch pairing change so the new paired
+        // watch can receive the latest forecast without relaunching the app.
+        session.activate()
+    }
 }
