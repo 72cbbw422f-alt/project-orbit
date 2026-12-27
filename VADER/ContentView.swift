@@ -85,9 +85,17 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            if let snapshot = weatherModel.snapshot {
+                RegnvaktWatchBridge.shared.update(snapshot: snapshot, hours: weatherModel.hours)
+            }
             // Recover a tap received before the SwiftUI view subscribed.
             if let route = NotificationRouteStore.consume() {
                 openNotificationPlace(locationID: route.locationID, place: route.place)
+            }
+        }
+        .onChange(of: weatherModel.lastUpdated) { _, _ in
+            if let snapshot = weatherModel.snapshot {
+                RegnvaktWatchBridge.shared.update(snapshot: snapshot, hours: weatherModel.hours)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .regnvaktOpenWeatherPlace)) { notification in
