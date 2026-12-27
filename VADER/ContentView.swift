@@ -22,12 +22,24 @@ struct ContentView: View {
     @State private var showingNationalWarnings = false
     @AppStorage("Regnvakt.notifications.hasUnread") private var hasUnreadNotifications = false
     @AppStorage("Regnvakt.smhi.hasNewNationalWarnings") private var hasNewNationalWarnings = false
+    @AppStorage("Regnvakt.smhi.active") private var smhiWarningActive = false
+    @AppStorage("Regnvakt.smhi.level") private var smhiWarningLevel = ""
     @AppStorage("Regnvakt.notifications.rain") private var rainWatchEnabled = true
     @AppStorage("Regnvakt.notifications.snow") private var snowWatchEnabled = true
     @AppStorage("Regnvakt.notifications.wind") private var windWatchEnabled = true
     @AppStorage("Regnvakt.notifications.thunder") private var thunderWatchEnabled = true
     @AppStorage("Regnvakt.notifications.frost") private var frostWatchEnabled = true
     @StateObject private var weatherModel = WeatherViewModel()
+
+    private func syncWatchWeather() {
+        guard let snapshot = weatherModel.snapshot else { return }
+        RegnvaktWatchBridge.shared.update(
+            snapshot: snapshot,
+            hours: weatherModel.hours,
+            warningTitle: smhiWarningActive ? "SMHI-varning aktiv" : nil,
+            warningLevel: smhiWarningActive ? smhiWarningLevel : nil
+        )
+    }
 
     private func openNotificationPlace(locationID: String, place: String) {
         selectedTab = .weather
@@ -86,7 +98,7 @@ struct ContentView: View {
         }
         .onAppear {
             if let snapshot = weatherModel.snapshot {
-                RegnvaktWatchBridge.shared.update(snapshot: snapshot, hours: weatherModel.hours)
+                syncWatchWeather()
             }
             // Recover a tap received before the SwiftUI view subscribed.
             if let route = NotificationRouteStore.consume() {
@@ -98,6 +110,8 @@ struct ContentView: View {
                 RegnvaktWatchBridge.shared.update(snapshot: snapshot, hours: weatherModel.hours)
             }
         }
+        .onChange(of: smhiWarningActive) { _, _ in syncWatchWeather() }
+        .onChange(of: smhiWarningLevel) { _, _ in syncWatchWeather() }
         .onReceive(NotificationCenter.default.publisher(for: .regnvaktOpenWeatherPlace)) { notification in
             guard let locationID = notification.userInfo?["locationID"] as? String,
                   let place = notification.userInfo?["place"] as? String else { return }
