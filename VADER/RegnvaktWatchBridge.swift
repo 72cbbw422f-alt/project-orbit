@@ -6,6 +6,8 @@ import WatchConnectivity
 final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
     static let shared = RegnvaktWatchBridge()
 
+    private var latestPayloadData: Data?
+
     private override init() {
         super.init()
         guard WCSession.isSupported() else { return }
@@ -37,21 +39,32 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
             }
         )
         guard let data = try? JSONEncoder().encode(payload) else { return }
-        let session = WCSession.default
-        guard session.activationState == .activated else { return }
+        latestPayloadData = data
+        sendLatestPayload(using: WCSession.default)
+    }
+
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        guard activationState == .activated else { return }
+        sendLatestPayload(using: session)
+    }
+
+    func sessionDidBecomeInactive(_ session: WCSession) {
+        // Keep the newest forecast in memory; iOS may deactivate the session
+        // while switching the paired watch.
+    }
+
+    private func sendLatestPayload(using session: WCSession) {
+        guard session.activationState == .activated,
+              let data = latestPayloadData else { return }
         do {
             try session.updateApplicationContext(["weather": data])
         } catch {
-            // The watch retains its previous cached forecast until the next successful sync.
+            // Keep the latest payload; activation or a later refresh can retry.
         }
         if session.isReachable {
             session.sendMessage(["weather": data], replyHandler: nil, errorHandler: nil)
         }
     }
-
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
-
-    func sessionDidBecomeInactive(_ session: WCSession) {}
 
     func sessionDidDeactivate(_ session: WCSession) {
         // Re-activate after an Apple Watch pairing change so the new paired
