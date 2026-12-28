@@ -89,7 +89,7 @@ targets:
         SWIFT_VERSION: "5.0"
 
   RegnvaktWatch:
-    type: application
+    type: application.watchapp2
     platform: watchOS
     sources:
       - path: WatchApp
