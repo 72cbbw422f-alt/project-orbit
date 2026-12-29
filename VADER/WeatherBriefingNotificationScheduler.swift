@@ -68,18 +68,26 @@ enum WeatherBriefingNotificationScheduler {
             return 0
         }
         guard let forecast else {
+            guard isCurrent() else { return 0 }
+            clearPending()
             recordDiagnostics(status: "Ingen sparad väderprognos", added: 0, failures: 0, now: now)
             return 0
         }
         guard let briefingSavedAt = forecast.briefingSavedAt else {
+            guard isCurrent() else { return 0 }
+            clearPending()
             recordDiagnostics(status: "Dagsprognos saknas", added: 0, failures: 0, now: now)
             return 0
         }
         guard WeatherWatchRules.isForecastFresh(savedAt: briefingSavedAt, now: now) else {
+            guard isCurrent() else { return 0 }
+            clearPending()
             recordDiagnostics(status: "Dagsprognosen har blivit för gammal", added: 0, failures: 0, now: now)
             return 0
         }
         guard let days = forecast.days, !days.isEmpty else {
+            guard isCurrent() else { return 0 }
+            clearPending()
             recordDiagnostics(status: "Dagsprognos saknas", added: 0, failures: 0, now: now)
             return 0
         }
