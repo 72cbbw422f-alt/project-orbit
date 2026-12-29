@@ -2,6 +2,7 @@ import SwiftUI
 import Foundation
 import WatchKit
 import WatchConnectivity
+import WidgetKit
 
 @MainActor
 final class WatchWeatherStore: NSObject, ObservableObject, WCSessionDelegate {
@@ -47,6 +48,8 @@ final class WatchWeatherStore: NSObject, ObservableObject, WCSessionDelegate {
         guard let payload = try? JSONDecoder().decode(WatchWeatherPayload.self, from: data) else { return }
         weather = payload
         UserDefaults.standard.set(data, forKey: cacheKey)
+        UserDefaults(suiteName: "group.app.walnut8211.vadra")?.set(data, forKey: cacheKey)
+        WidgetCenter.shared.reloadTimelines(ofKind: "RegnvaktWeatherComplication")
     }
 }
 
