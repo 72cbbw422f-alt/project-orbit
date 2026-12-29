@@ -114,6 +114,43 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         )
     }
 
+    func testObsoleteBriefingIdentifiersExcludeNonBriefingRequests() {
+        let result = WeatherBriefingSchedulePolicy.obsoleteBriefingIdentifiers(
+            pendingIdentifiers: [
+                "regnvakt.briefing.morning",
+                "regnvakt.briefing.weekend",
+                "regnvakt.weather.rain",
+                "other.app.notification"
+            ],
+            attemptedIdentifiers: ["regnvakt.briefing.morning"]
+        )
+
+        XCTAssertEqual(result, ["regnvakt.briefing.weekend"])
+    }
+
+    func testObsoleteBriefingIdentifiersPreserveAttemptedRequestsAfterAddFailure() {
+        let attempted = Set(["regnvakt.briefing.morning"])
+        let result = WeatherBriefingSchedulePolicy.obsoleteBriefingIdentifiers(
+            pendingIdentifiers: [
+                "regnvakt.briefing.morning",
+                "regnvakt.briefing.weekend"
+            ],
+            attemptedIdentifiers: attempted
+        )
+
+        XCTAssertEqual(result, ["regnvakt.briefing.weekend"])
+    }
+
+    func testObsoleteBriefingIdentifiersCanUseExplicitPrefix() {
+        let result = WeatherBriefingSchedulePolicy.obsoleteBriefingIdentifiers(
+            pendingIdentifiers: ["custom.briefing.old", "regnvakt.briefing.old"],
+            attemptedIdentifiers: [],
+            prefix: "custom.briefing."
+        )
+
+        XCTAssertEqual(result, ["custom.briefing.old"])
+    }
+
     func testWeekendForecastRequiresBothSaturdayAndSunday() {
         let saturday = DayForecast(
             date: date(2026, 1, 17, 0),
