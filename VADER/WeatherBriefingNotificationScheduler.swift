@@ -38,7 +38,8 @@ enum WeatherBriefingNotificationScheduler {
             authorizationStatus == .ephemeral
         guard notificationsEnabled, isAuthorized,
               let forecast,
-              WeatherWatchRules.isForecastFresh(savedAt: forecast.savedAt, now: now),
+              let briefingSavedAt = forecast.briefingSavedAt,
+              WeatherWatchRules.isForecastFresh(savedAt: briefingSavedAt, now: now),
               let days = forecast.days, !days.isEmpty else { return 0 }
 
         var requests: [UNNotificationRequest] = []
