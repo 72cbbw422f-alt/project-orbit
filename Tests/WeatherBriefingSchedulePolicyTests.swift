@@ -1,4 +1,28 @@
 import XCTest
+import UserNotifications
+
+private final class FakeWeatherBriefingQueue: WeatherBriefingNotificationQueue {
+    var pending: [UNNotificationRequest]
+    var failingIdentifiers = Set<String>()
+    var removed: [String] = []
+
+    init(pending: [UNNotificationRequest] = []) { self.pending = pending }
+
+    func pendingRequests() async -> [UNNotificationRequest] { pending }
+
+    func addRequest(_ request: UNNotificationRequest) async throws {
+        if failingIdentifiers.contains(request.identifier) {
+            throw NSError(domain: "FakeQueue", code: 1)
+        }
+        pending.removeAll { $0.identifier == request.identifier }
+        pending.append(request)
+    }
+
+    func removePendingRequests(withIdentifiers identifiers: [String]) {
+        removed.append(contentsOf: identifiers)
+        pending.removeAll { identifiers.contains($0.identifier) }
+    }
+}
 
 final class WeatherBriefingSchedulePolicyTests: XCTestCase {
     private var calendar: Calendar {
@@ -149,6 +173,70 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         )
 
         XCTAssertEqual(result, ["custom.briefing.old"])
+    }
+
+
+    private func briefingRequest(_ identifier: String) -> UNNotificationRequest {
+        UNNotificationRequest(identifier: identifier, content: UNMutableNotificationContent(), trigger: nil)
+    }
+
+    func testQueueReconcilerPreservesPreviousRequestWhenReplacementAddFails() async {
+        let oldMorning = briefingRequest("regnvakt.briefing.morning")
+        let oldWeekend = briefingRequest("regnvakt.briefing.weekend")
+        let queue = FakeWeatherBriefingQueue(pending: [oldMorning, oldWeekend])
+        queue.failingIdentifiers.insert("regnvakt.briefing.morning")
+
+        let outcome = await WeatherBriefingNotificationQueueReconciler.apply(
+            requests: [briefingRequest("regnvakt.briefing.morning")],
+            pendingIdentifiers: [oldMorning.identifier, oldWeekend.identifier],
+            queue: queue,
+            isCurrent: { true }
+        )
+
+        XCTAssertEqual(outcome.failureCount, 1)
+        XCTAssertEqual(outcome.addedCount, 0)
+        XCTAssertEqual(outcome.removedIdentifiers, ["regnvakt.briefing.weekend"])
+        XCTAssertTrue(queue.pending.contains { $0.identifier == oldMorning.identifier })
+        XCTAssertFalse(queue.pending.contains { $0.identifier == oldWeekend.identifier })
+    }
+
+    func testQueueReconcilerDoesNotRemoveRequestsWhenGenerationBecomesStale() async {
+        let oldMorning = briefingRequest("regnvakt.briefing.morning")
+        let oldWeekend = briefingRequest("regnvakt.briefing.weekend")
+        let queue = FakeWeatherBriefingQueue(pending: [oldMorning, oldWeekend])
+        var checks = 0
+
+        let outcome = await WeatherBriefingNotificationQueueReconciler.apply(
+            requests: [briefingRequest("regnvakt.briefing.morning")],
+            pendingIdentifiers: [oldMorning.identifier, oldWeekend.identifier],
+            queue: queue,
+            isCurrent: {
+                checks += 1
+                return checks < 3
+            }
+        )
+
+        XCTAssertTrue(outcome.aborted)
+        XCTAssertTrue(queue.removed.isEmpty)
+        XCTAssertTrue(queue.pending.contains { $0.identifier == oldWeekend.identifier })
+    }
+
+    func testQueueReconcilerReplacesStableIdentifierAndRemovesObsoleteBriefing() async {
+        let oldMorning = briefingRequest("regnvakt.briefing.morning")
+        let oldWeekend = briefingRequest("regnvakt.briefing.weekend")
+        let queue = FakeWeatherBriefingQueue(pending: [oldMorning, oldWeekend])
+
+        let outcome = await WeatherBriefingNotificationQueueReconciler.apply(
+            requests: [briefingRequest("regnvakt.briefing.morning")],
+            pendingIdentifiers: [oldMorning.identifier, oldWeekend.identifier],
+            queue: queue,
+            isCurrent: { true }
+        )
+
+        XCTAssertEqual(outcome.addedCount, 1)
+        XCTAssertEqual(outcome.failureCount, 0)
+        XCTAssertEqual(outcome.removedIdentifiers, ["regnvakt.briefing.weekend"])
+        XCTAssertEqual(queue.pending.map(\\.identifier), ["regnvakt.briefing.morning"])
     }
 
     func testWeekendForecastRequiresBothSaturdayAndSunday() {
