@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 import WatchKit
 import WatchConnectivity
 
@@ -23,7 +24,7 @@ final class WatchWeatherStore: NSObject, ObservableObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         Task { @MainActor in
             connectionText = activationState == .activated ? "Ansluten till iPhone" : "Väntar på iPhone"
             if let data = session.receivedApplicationContext["weather"] as? Data {
@@ -32,12 +33,12 @@ final class WatchWeatherStore: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String : Any]) {
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String : Any]) {
         guard let data = applicationContext["weather"] as? Data else { return }
         Task { @MainActor in receive(data) }
     }
 
-    func session(_ session: WCSession, didReceiveMessage message: [String : Any]) {
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String : Any]) {
         guard let data = message["weather"] as? Data else { return }
         Task { @MainActor in receive(data) }
     }
@@ -181,7 +182,7 @@ struct WatchHomeView: View {
         VStack(spacing: 10) {
             Text("VÄDERDETALJER").font(.caption2.weight(.bold)).foregroundStyle(WatchPalette.muted)
             detail("Känns som", value: "\(weather.feelsLike)°", symbol: "thermometer")
-            detail("Vind", value: "\(weather.wind, specifier: "%.1f") m/s", symbol: "wind")
+            detail("Vind", value: String(format: "%.1f m/s", weather.wind), symbol: "wind")
             detail("Luftfuktighet", value: "\(weather.humidity)%", symbol: "humidity")
             Text("Uppdaterad \(weather.updatedAt, style: .time)")
                 .font(.system(size: 9))
