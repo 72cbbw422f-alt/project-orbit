@@ -94,9 +94,13 @@ targets:
     sources:
       - path: WatchApp
       - path: VADER/WatchWeatherPayload.swift
+    dependencies:
+      - target: RegnvaktWatchWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra.watchkitapp
+        CODE_SIGN_ENTITLEMENTS: WatchApp/RegnvaktWatch.entitlements
         PRODUCT_NAME: Regnvakt Watch
         MARKETING_VERSION: "1.3"
         CURRENT_PROJECT_VERSION: "10"
