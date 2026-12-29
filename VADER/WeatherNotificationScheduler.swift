@@ -142,7 +142,19 @@ enum WeatherNotificationScheduler {
             // Corrupt persisted state must never be treated as an empty registry.
             return nil
         }
-        registry[locationKey] = WeatherNotificationStoredForecast(place: place, locationID: locationKey, hours: hours, days: days ?? registry[locationKey]?.days, currentTemperature: currentTemperature, savedAt: Date())
+        let now = Date()
+        let previous = registry[locationKey]
+        let storedDays = days ?? previous?.days
+        let daysSavedAt = days != nil ? now : (previous?.daysSavedAt ?? previous?.savedAt)
+        registry[locationKey] = WeatherNotificationStoredForecast(
+            place: place,
+            locationID: locationKey,
+            hours: hours,
+            days: storedDays,
+            currentTemperature: currentTemperature,
+            savedAt: now,
+            daysSavedAt: daysSavedAt
+        )
         guard let registryData = try? JSONEncoder().encode(registry) else { return nil }
 
         // Commit only after the complete registry has been validated and encoded.
@@ -188,7 +200,8 @@ enum WeatherNotificationScheduler {
                 hours: update.hours,
                 days: update.days,
                 currentTemperature: update.currentTemperature,
-                savedAt: savedAt
+                savedAt: savedAt,
+                daysSavedAt: savedAt
             )
         }
 
