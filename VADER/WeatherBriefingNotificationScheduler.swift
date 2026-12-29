@@ -203,7 +203,6 @@ enum WeatherBriefingNotificationScheduler {
             status: status,
             added: added,
             failures: failures,
-            error: lastError,
             now: now
         )
         return added
