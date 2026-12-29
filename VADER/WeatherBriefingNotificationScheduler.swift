@@ -6,6 +6,31 @@ enum WeatherBriefingNotificationScheduler {
     private static let morningIdentifier = "regnvakt.briefing.morning"
     private static let weekendIdentifier = "regnvakt.briefing.weekend"
     private static let defaults = UserDefaults.standard
+    private static let diagnosticStatusKey = "Regnvakt.briefing.lastScheduleStatus.v1"
+    private static let diagnosticUpdatedKey = "Regnvakt.briefing.lastScheduleUpdated.v1"
+    private static let diagnosticAddedKey = "Regnvakt.briefing.lastAddedCount.v1"
+    private static let diagnosticFailureCountKey = "Regnvakt.briefing.lastFailureCount.v1"
+    private static let diagnosticErrorDomainKey = "Regnvakt.briefing.lastErrorDomain.v1"
+    private static let diagnosticErrorCodeKey = "Regnvakt.briefing.lastErrorCode.v1"
+
+    private static func recordDiagnostics(
+        status: String,
+        added: Int,
+        failures: Int,
+        error: NSError? = nil,
+        now: Date = Date()
+    ) {
+        defaults.set(status, forKey: diagnosticStatusKey)
+        defaults.set(now.timeIntervalSince1970, forKey: diagnosticUpdatedKey)
+        defaults.set(added, forKey: diagnosticAddedKey)
+        defaults.set(failures, forKey: diagnosticFailureCountKey)
+        defaults.set(error?.domain, forKey: diagnosticErrorDomainKey)
+        if let error {
+            defaults.set(error.code, forKey: diagnosticErrorCodeKey)
+        } else {
+            defaults.removeObject(forKey: diagnosticErrorCodeKey)
+        }
+    }
 
     private static var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
@@ -91,6 +116,8 @@ enum WeatherBriefingNotificationScheduler {
         guard capacity > 0 else { return 0 }
 
         var added = 0
+        var failures = 0
+        var lastError: NSError?
         for request in requests.prefix(capacity) {
             guard isCurrent() else { return added }
             do {
@@ -102,8 +129,18 @@ enum WeatherBriefingNotificationScheduler {
                 }
             } catch {
                 // A failed briefing must never affect higher-priority weather alerts.
+                failures += 1
+                lastError = error as NSError
             }
         }
+        let status = failures == 0 ? "scheduled" : (added > 0 ? "partial_failure" : "failed")
+        recordDiagnostics(
+            status: status,
+            added: added,
+            failures: failures,
+            error: lastError,
+            now: now
+        )
         return added
     }
 
