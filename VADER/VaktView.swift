@@ -164,6 +164,8 @@ struct VaktDashboard: View {
                 Text("PROGNOS: OPEN-METEO  •  VARNINGAR: SMHI").font(.system(size: 14, weight: .bold)).tracking(0.7).foregroundStyle(WatchPalette.muted.opacity(0.7)).frame(maxWidth: .infinity).padding(.top, 3).padding(.bottom, 20)
             }
             .padding(.horizontal, 14).padding(.top, 22)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
         .sheet(item: $selectedWatch) { watch in
             WatchDetailSheet(watch: watch, coordinate: coordinate, hours: hours, refreshSMHIWarnings: refreshSMHIWarnings)
