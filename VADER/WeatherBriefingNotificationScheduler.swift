@@ -61,11 +61,30 @@ enum WeatherBriefingNotificationScheduler {
         let isAuthorized = authorizationStatus == .authorized ||
             authorizationStatus == .provisional ||
             authorizationStatus == .ephemeral
-        guard notificationsEnabled, isAuthorized,
-              let forecast,
-              let briefingSavedAt = forecast.briefingSavedAt,
-              WeatherWatchRules.isForecastFresh(savedAt: briefingSavedAt, now: now),
-              let days = forecast.days, !days.isEmpty else { return 0 }
+        guard notificationsEnabled else {
+            recordDiagnostics(status: "Aviseringar är avstängda", added: 0, failures: 0, now: now)
+            return 0
+        }
+        guard isAuthorized else {
+            recordDiagnostics(status: "Notisbehörighet saknas", added: 0, failures: 0, now: now)
+            return 0
+        }
+        guard let forecast else {
+            recordDiagnostics(status: "Ingen sparad väderprognos", added: 0, failures: 0, now: now)
+            return 0
+        }
+        guard let briefingSavedAt = forecast.briefingSavedAt else {
+            recordDiagnostics(status: "Dagsprognos saknas", added: 0, failures: 0, now: now)
+            return 0
+        }
+        guard WeatherWatchRules.isForecastFresh(savedAt: briefingSavedAt, now: now) else {
+            recordDiagnostics(status: "Dagsprognosen har blivit för gammal", added: 0, failures: 0, now: now)
+            return 0
+        }
+        guard let days = forecast.days, !days.isEmpty else {
+            recordDiagnostics(status: "Dagsprognos saknas", added: 0, failures: 0, now: now)
+            return 0
+        }
 
         var requests: [UNNotificationRequest] = []
         let morningEnabled = defaults.object(forKey: "Regnvakt.briefing.morning.enabled") as? Bool ?? false
@@ -107,13 +126,24 @@ enum WeatherBriefingNotificationScheduler {
             }
         }
 
-        guard !requests.isEmpty, isCurrent() else { return 0 }
+        guard isCurrent() else { return 0 }
+        guard !requests.isEmpty else {
+            let anyBriefingEnabled = morningEnabled || weekendEnabled
+            let status = anyBriefingEnabled
+                ? "Ingen matchande prognosdag eller ogiltig briefingstid"
+                : "Morgon- och helgbriefing är avstängda"
+            recordDiagnostics(status: status, added: 0, failures: 0, now: now)
+            return 0
+        }
         let pending = await center.pendingNotificationRequests()
         guard isCurrent() else { return 0 }
         let capacity = WeatherNotificationBudget.availableBriefingCapacity(
             pendingIdentifiers: pending.map(\.identifier)
         )
-        guard capacity > 0 else { return 0 }
+        guard capacity > 0 else {
+            recordDiagnostics(status: "Notiskapaciteten är reserverad för viktigare aviseringar", added: 0, failures: 0, now: now)
+            return 0
+        }
 
         var added = 0
         var failures = 0
