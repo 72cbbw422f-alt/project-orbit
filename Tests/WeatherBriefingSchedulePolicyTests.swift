@@ -91,6 +91,29 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         XCTAssertEqual(components.timeZone?.identifier, "Europe/Stockholm")
     }
 
+    func testBriefingRequestCountRespectsAvailableCapacity() {
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.schedulableBriefingCount(requestCount: 2, capacity: 1),
+            1
+        )
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.schedulableBriefingCount(requestCount: 1, capacity: 2),
+            1
+        )
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.schedulableBriefingCount(requestCount: 2, capacity: 0),
+            0
+        )
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.schedulableBriefingCount(requestCount: -1, capacity: 2),
+            0
+        )
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.schedulableBriefingCount(requestCount: 2, capacity: -1),
+            0
+        )
+    }
+
     func testWeekendForecastRequiresBothSaturdayAndSunday() {
         let saturday = DayForecast(
             date: date(2026, 1, 17, 0),
