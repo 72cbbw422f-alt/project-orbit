@@ -1,6 +1,6 @@
-# Project Orbit
+# Vädervakt
 
-A clean build repository for a native SwiftUI weather application.
+A native SwiftUI weather application for iPhone and Apple Watch.
 
 ## Build
 
