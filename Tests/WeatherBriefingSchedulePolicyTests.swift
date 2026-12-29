@@ -90,4 +90,77 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         XCTAssertEqual(components.minute, 0)
         XCTAssertEqual(components.timeZone?.identifier, "Europe/Stockholm")
     }
+
+    func testBriefingFreshnessUsesDailyForecastTimestampNotNewerHourlyRefresh() {
+        let hourlySavedAt = date(2026, 1, 12, 10, 0)
+        let dailySavedAt = date(2026, 1, 12, 7, 0)
+        let day = DayForecast(
+            date: date(2026, 1, 13, 0),
+            day: "Tisdag",
+            symbol: "cloud.sun",
+            condition: "Växlande molnighet",
+            precipitationChance: 20,
+            precipitation: 0.2,
+            low: 1,
+            high: 5,
+            wind: 4,
+            gust: 7,
+            uv: 1
+        )
+        let stored = WeatherNotificationStoredForecast(
+            place: "Hudiksvall",
+            locationID: "61.7275,17.1058",
+            hours: [],
+            days: [day],
+            currentTemperature: 3,
+            savedAt: hourlySavedAt,
+            daysSavedAt: dailySavedAt
+        )
+
+        XCTAssertEqual(stored.briefingSavedAt, dailySavedAt)
+        XCTAssertFalse(WeatherWatchRules.isForecastFresh(
+            savedAt: try! XCTUnwrap(stored.briefingSavedAt),
+            now: hourlySavedAt
+        ))
+    }
+
+    func testLegacyBriefingRecordFallsBackToSavedAtWhenDaysTimestampIsMissing() {
+        let savedAt = date(2026, 1, 12, 10, 0)
+        let day = DayForecast(
+            date: date(2026, 1, 13, 0),
+            day: "Tisdag",
+            symbol: "cloud.sun",
+            condition: "Växlande molnighet",
+            precipitationChance: 20,
+            precipitation: 0.2,
+            low: 1,
+            high: 5,
+            wind: 4,
+            gust: 7,
+            uv: 1
+        )
+        let stored = WeatherNotificationStoredForecast(
+            place: "Hudiksvall",
+            locationID: "61.7275,17.1058",
+            hours: [],
+            days: [day],
+            currentTemperature: 3,
+            savedAt: savedAt
+        )
+
+        XCTAssertEqual(stored.briefingSavedAt, savedAt)
+    }
+
+    func testBriefingRecordWithoutDailyForecastHasNoBriefingTimestamp() {
+        let stored = WeatherNotificationStoredForecast(
+            place: "Hudiksvall",
+            locationID: "61.7275,17.1058",
+            hours: [],
+            days: nil,
+            currentTemperature: nil,
+            savedAt: date(2026, 1, 12, 10, 0)
+        )
+
+        XCTAssertNil(stored.briefingSavedAt)
+    }
 }
