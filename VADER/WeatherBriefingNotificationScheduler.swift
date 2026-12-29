@@ -87,6 +87,7 @@ enum WeatherBriefingNotificationScheduler {
         }
 
         var requests: [UNNotificationRequest] = []
+        var weekendForecastIncomplete = false
         let morningEnabled = defaults.object(forKey: "Regnvakt.briefing.morning.enabled") as? Bool ?? false
         let weekendEnabled = defaults.object(forKey: "Regnvakt.briefing.weekend.enabled") as? Bool ?? false
 
@@ -129,6 +130,8 @@ enum WeatherBriefingNotificationScheduler {
                         forecast: forecast,
                         kind: "weekend"
                     ))
+                } else {
+                    weekendForecastIncomplete = true
                 }
             }
         }
@@ -136,9 +139,14 @@ enum WeatherBriefingNotificationScheduler {
         guard isCurrent() else { return 0 }
         guard !requests.isEmpty else {
             let anyBriefingEnabled = morningEnabled || weekendEnabled
-            let status = anyBriefingEnabled
-                ? "Ingen matchande prognosdag eller ogiltig briefingstid"
-                : "Morgon- och helgbriefing är avstängda"
+            let status: String
+            if weekendForecastIncomplete {
+                status = "Helgbriefing kunde inte schemaläggas: prognos för både lördag och söndag saknas"
+            } else if anyBriefingEnabled {
+                status = "Ingen matchande prognosdag eller ogiltig briefingstid"
+            } else {
+                status = "Morgon- och helgbriefing är avstängda"
+            }
             recordDiagnostics(status: status, added: 0, failures: 0, now: now)
             return 0
         }
@@ -170,7 +178,14 @@ enum WeatherBriefingNotificationScheduler {
                 lastError = error as NSError
             }
         }
-        let status = failures == 0 ? "scheduled" : (added > 0 ? "partial_failure" : "failed")
+        let status: String
+        if failures > 0 {
+            status = added > 0 ? "partial_failure" : "failed"
+        } else if weekendForecastIncomplete {
+            status = "Morgonbriefing schemalagd; helgbriefing saknar prognos för både lördag och söndag"
+        } else {
+            status = "scheduled"
+        }
         recordDiagnostics(
             status: status,
             added: added,
