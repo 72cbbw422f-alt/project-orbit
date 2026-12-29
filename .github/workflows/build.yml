@@ -99,7 +99,7 @@ jobs:
           print(devices[0]["udid"])
           ')"
           echo "IPAD_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
-          echo "Selected iPad simulator: $DEVICE_ID"
+          echo "Selected simulator: $DEVICE_ID"
 
       - name: Resolve Swift package dependencies (retry transient downloads)
         timeout-minutes: 20
@@ -177,6 +177,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Vädervakt-xctest-results-${{ github.run_number }}
-          path: ${{ runner.temp }}/VädervaktTests.xcresult
+          path: |
+            ${{ runner.temp }}/VädervaktTests.xcresult
+            ${{ runner.temp }}/Vädervakt-iPad-Tests.xcresult
           if-no-files-found: warn
           retention-days: 7
