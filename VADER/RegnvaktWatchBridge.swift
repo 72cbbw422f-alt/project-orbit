@@ -6,6 +6,7 @@ import WatchConnectivity
 final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
     static let shared = RegnvaktWatchBridge()
 
+    private let payloadLock = NSLock()
     private var latestPayloadData: Data?
 
     private override init() {
@@ -39,7 +40,9 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
             }
         )
         guard let data = try? JSONEncoder().encode(payload) else { return }
+        payloadLock.lock()
         latestPayloadData = data
+        payloadLock.unlock()
         sendLatestPayload(using: WCSession.default)
     }
 
@@ -54,8 +57,11 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
     }
 
     private func sendLatestPayload(using session: WCSession) {
-        guard session.activationState == .activated,
-              let data = latestPayloadData else { return }
+        guard session.activationState == .activated else { return }
+        payloadLock.lock()
+        let data = latestPayloadData
+        payloadLock.unlock()
+        guard let data else { return }
         do {
             try session.updateApplicationContext(["weather": data])
         } catch {
