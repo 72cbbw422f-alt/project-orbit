@@ -36,8 +36,6 @@ targets:
     dependencies:
       - package: MapLibre
         product: MapLibre
-      - target: RegnvaktWatch
-        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra
@@ -89,7 +87,7 @@ targets:
         SWIFT_VERSION: "5.0"
 
   RegnvaktWatch:
-    type: application.watchapp2
+    type: application
     platform: watchOS
     sources:
       - path: WatchApp
