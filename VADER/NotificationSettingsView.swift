@@ -19,6 +19,12 @@ struct NotificationSettingsView: View {
     @AppStorage("Regnvakt.briefing.weekend.hour") private var weekendBriefingHour = 8
     @AppStorage("Regnvakt.briefing.weekend.minute") private var weekendBriefingMinute = 0
     @AppStorage("Regnvakt.briefing.scheduledCount") private var briefingScheduledCount = 0
+    @AppStorage("Regnvakt.briefing.lastScheduleStatus.v1") private var briefingScheduleStatus = "Ingen schemaläggning registrerad"
+    @AppStorage("Regnvakt.briefing.lastScheduleUpdated.v1") private var briefingScheduleUpdated = 0.0
+    @AppStorage("Regnvakt.briefing.lastAddedCount.v1") private var briefingAddedCount = 0
+    @AppStorage("Regnvakt.briefing.lastFailureCount.v1") private var briefingFailureCount = 0
+    @AppStorage("Regnvakt.briefing.lastErrorDomain.v1") private var briefingErrorDomain = ""
+    @AppStorage("Regnvakt.briefing.lastErrorCode.v1") private var briefingErrorCode = 0
     @State private var morningBriefingTime = Date()
     @State private var weekendBriefingTime = Date()
     @State private var permissionStatus = "Kontrollerar behörighet…"
@@ -126,6 +132,20 @@ struct NotificationSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(briefingScheduledCount) briefing(ar) schemalagda i iPhone")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(cyan)
+                    Divider().overlay(line)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("SENASTE SCHEMALÄGGNINGSFÖRSÖK")
+                            .font(.system(size: 10, weight: .heavy)).tracking(0.6).foregroundStyle(cyan)
+                        Text(briefingScheduleStatus)
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                        Text("\(briefingAddedCount) tillagda • \(briefingFailureCount) fel" + (briefingScheduleUpdated > 0 ? " • \(Date(timeIntervalSince1970: briefingScheduleUpdated).formatted(date: .omitted, time: .shortened))" : ""))
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(muted)
+                        if !briefingErrorDomain.isEmpty {
+                            Text("Senaste fel: \(briefingErrorDomain) (\(briefingErrorCode))")
+                                .font(.system(size: 10, weight: .medium)).foregroundStyle(muted)
+                                .textSelection(.enabled)
+                        }
+                    }
                 }
                 .padding(14).background(panel, in: RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(line, lineWidth: 1))
