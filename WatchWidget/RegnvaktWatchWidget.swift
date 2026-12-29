@@ -39,13 +39,9 @@ private struct WeatherComplicationView: View {
         Group {
             if let weather = entry.payload {
                 if family == .accessoryInline {
-                    HStack(spacing: 3) {
-                        Image(systemName: weather.condition.complicationSymbol)
-                        Text("\(weather.temperature)°")
-                        if weather.warningTitle != nil {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                        }
-                    }
+                    Text(Image(systemName: weather.condition.complicationSymbol))
+                        + Text(" \(weather.temperature)°")
+                        + (weather.warningTitle == nil ? Text("") : Text(Image(systemName: "exclamationmark.triangle.fill")))
                 } else {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 4) {
