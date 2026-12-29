@@ -39,10 +39,10 @@ enum WeatherBriefingNotificationScheduler {
         return value
     }
 
-    static func clearPending() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(
-            withIdentifiers: [morningIdentifier, weekendIdentifier]
-        )
+    static func clearPending(
+        queue: any WeatherBriefingNotificationQueue = SystemWeatherBriefingNotificationQueue()
+    ) {
+        queue.removePendingRequests(withIdentifiers: [morningIdentifier, weekendIdentifier])
     }
 
     @discardableResult
@@ -51,9 +51,9 @@ enum WeatherBriefingNotificationScheduler {
         notificationsEnabled: Bool,
         authorizationStatus: UNAuthorizationStatus,
         now: Date = Date(),
+        queue: any WeatherBriefingNotificationQueue = SystemWeatherBriefingNotificationQueue(),
         isCurrent: () -> Bool
     ) async -> Int {
-        let center = UNUserNotificationCenter.current()
         guard isCurrent() else { return 0 }
 
         let isAuthorized = authorizationStatus == .authorized ||
@@ -69,7 +69,7 @@ enum WeatherBriefingNotificationScheduler {
         }
         guard let forecast else {
             guard isCurrent() else { return 0 }
-            clearPending()
+            clearPending(queue: queue)
             recordDiagnostics(status: "Ingen sparad väderprognos", added: 0, failures: 0, now: now)
             return 0
         }
@@ -158,7 +158,7 @@ enum WeatherBriefingNotificationScheduler {
             recordDiagnostics(status: status, added: 0, failures: 0, now: now)
             return 0
         }
-        let pending = await center.pendingNotificationRequests()
+        let pending = await queue.pendingRequests()
         guard isCurrent() else { return 0 }
         let capacity = WeatherNotificationBudget.availableBriefingCapacity(
             pendingIdentifiers: pending.map(\.identifier)
@@ -176,28 +176,18 @@ enum WeatherBriefingNotificationScheduler {
         )
         let capacityLimited = schedulableCount < requests.count
 
-        var added = 0
-        var failures = 0
-        var lastError: NSError?
-        var attemptedIdentifiers = Set<String>()
-        for request in requests.prefix(schedulableCount) {
-            guard isCurrent() else { return added }
-            attemptedIdentifiers.insert(request.identifier)
-            do {
-                try await center.add(request)
-                added += 1
-                if !isCurrent() {
-                    WeatherNotificationScheduler.refreshFromStoredForecast()
-                    return added
-                }
-            } catch {
-                // A failed briefing must never affect higher-priority weather alerts.
-                failures += 1
-                lastError = error as NSError
-            }
-        }
+        let outcome = await WeatherBriefingNotificationQueueReconciler.apply(
+            requests: Array(requests.prefix(schedulableCount)),
+            pendingIdentifiers: pending.map(\.identifier),
+            queue: queue,
+            isCurrent: isCurrent
+        )
+        let added = outcome.addedCount
+        let failures = outcome.failureCount
         let status: String
-        if failures > 0 {
+        if outcome.aborted {
+            return added
+        } else if failures > 0 {
             status = added > 0 ? "partial_failure" : "failed"
         } else if capacityLimited {
             status = "Alla briefingar kunde inte schemaläggas: notiskapaciteten räckte inte till"
@@ -205,17 +195,6 @@ enum WeatherBriefingNotificationScheduler {
             status = "Morgonbriefing schemalagd; helgbriefing saknar prognos för både lördag och söndag"
         } else {
             status = "scheduled"
-        }
-        // Requests with stable identifiers replace their previous pending versions
-        // through UNUserNotificationCenter.add. Remove only obsolete briefing IDs,
-        // and only after this generation has remained current through scheduling.
-        guard isCurrent() else { return added }
-        let obsoleteIdentifiers = WeatherBriefingSchedulePolicy.obsoleteBriefingIdentifiers(
-            pendingIdentifiers: pending.map(\.identifier),
-            attemptedIdentifiers: attemptedIdentifiers
-        )
-        if !obsoleteIdentifiers.isEmpty {
-            center.removePendingNotificationRequests(withIdentifiers: obsoleteIdentifiers)
         }
         recordDiagnostics(
             status: status,
