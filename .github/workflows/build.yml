@@ -133,7 +133,7 @@ jobs:
 
       - name: Build Apple Watch companion app
         run: >-
-          xcodebuild -project VADER.xcodeproj -target RegnvaktWatch
+          xcodebuild -project VADER.xcodeproj -scheme RegnvaktWatch
           -configuration Release -sdk watchsimulator
           -destination 'generic/platform=watchOS Simulator'
           -derivedDataPath build/WatchDerivedData
