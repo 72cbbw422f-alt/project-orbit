@@ -30,6 +30,12 @@ enum WeatherBriefingSchedulePolicy {
         return [saturday, sunday]
     }
 
+    /// Limits briefing requests to the remaining shared notification capacity.
+    /// The caller can use the returned count to report when some briefings were omitted.
+    static func schedulableBriefingCount(requestCount: Int, capacity: Int) -> Int {
+        min(max(0, requestCount), max(0, capacity))
+    }
+
     /// Date components for a one-shot UNCalendarNotificationTrigger.
     /// The absolute date is resolved first, so DST transitions are handled by Calendar.
     static func notificationComponents(for date: Date) -> DateComponents {
