@@ -59,7 +59,7 @@ struct ContentView: View {
             Group {
                 switch selectedTab {
                 case .weather:
-                    if weatherModel.snapshot != nil {
+                    if let snapshot = weatherModel.snapshot {
                     ReferenceWeatherHome(
                         weather: snapshot,
                         days: weatherModel.days,
