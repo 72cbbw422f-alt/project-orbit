@@ -210,9 +210,10 @@ enum WeatherBriefingNotificationScheduler {
         // through UNUserNotificationCenter.add. Remove only obsolete briefing IDs,
         // and only after this generation has remained current through scheduling.
         guard isCurrent() else { return added }
-        let obsoleteIdentifiers = pending
-            .map(\.identifier)
-            .filter { $0.hasPrefix("regnvakt.briefing.") && !attemptedIdentifiers.contains($0) }
+        let obsoleteIdentifiers = WeatherBriefingSchedulePolicy.obsoleteBriefingIdentifiers(
+            pendingIdentifiers: pending.map(\.identifier),
+            attemptedIdentifiers: attemptedIdentifiers
+        )
         if !obsoleteIdentifiers.isEmpty {
             center.removePendingNotificationRequests(withIdentifiers: obsoleteIdentifiers)
         }
