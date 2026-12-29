@@ -9,4 +9,11 @@ struct WeatherNotificationStoredForecast: Codable {
     let days: [DayForecast]?
     let currentTemperature: Int?
     let savedAt: Date
+    /// Timestamp for the daily forecast specifically. Older records fall back to savedAt.
+    let daysSavedAt: Date?
+
+    var briefingSavedAt: Date? {
+        guard days != nil else { return nil }
+        return daysSavedAt ?? savedAt
+    }
 }
