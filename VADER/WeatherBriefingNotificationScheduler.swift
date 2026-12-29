@@ -109,20 +109,27 @@ enum WeatherBriefingNotificationScheduler {
         if weekendEnabled {
             let hour = defaults.object(forKey: "Regnvakt.briefing.weekend.hour") as? Int ?? 8
             let minute = defaults.object(forKey: "Regnvakt.briefing.weekend.minute") as? Int ?? 0
-            if let fireDate = WeatherBriefingSchedulePolicy.nextWeekend(after: now, hour: hour, minute: minute),
-               let saturday = days.first(where: { calendar.isDate($0.date, inSameDayAs: fireDate) }) {
+            if let fireDate = WeatherBriefingSchedulePolicy.nextWeekend(after: now, hour: hour, minute: minute) {
                 let sundayDate = calendar.date(byAdding: .day, value: 1, to: fireDate) ?? fireDate
+                let saturday = days.first(where: { calendar.isDate($0.date, inSameDayAs: fireDate) })
                 let sunday = days.first(where: { calendar.isDate($0.date, inSameDayAs: sundayDate) })
-                let weekendParts = [summary(for: saturday)] + (sunday.map { ["Söndag: " + summary(for: $0)] } ?? [])
-                let body = weekendParts.joined(separator: "  ")
-                requests.append(makeRequest(
-                    identifier: weekendIdentifier,
-                    title: "Helgens väder • \(forecast.place)",
-                    body: body,
-                    fireDate: fireDate,
-                    forecast: forecast,
-                    kind: "weekend"
-                ))
+                if let weekendDays = WeatherBriefingSchedulePolicy.completeWeekendDays(
+                    saturday: saturday,
+                    sunday: sunday
+                ) {
+                    let body = [
+                        "Lördag: " + summary(for: weekendDays[0]),
+                        "Söndag: " + summary(for: weekendDays[1])
+                    ].joined(separator: "  ")
+                    requests.append(makeRequest(
+                        identifier: weekendIdentifier,
+                        title: "Helgens väder • \(forecast.place)",
+                        body: body,
+                        fireDate: fireDate,
+                        forecast: forecast,
+                        kind: "weekend"
+                    ))
+                }
             }
         }
 
