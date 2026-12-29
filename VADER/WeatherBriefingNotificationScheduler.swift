@@ -75,19 +75,19 @@ enum WeatherBriefingNotificationScheduler {
         }
         guard let briefingSavedAt = forecast.briefingSavedAt else {
             guard isCurrent() else { return 0 }
-            clearPending()
+            clearPending(queue: queue)
             recordDiagnostics(status: "Dagsprognos saknas", added: 0, failures: 0, now: now)
             return 0
         }
         guard WeatherWatchRules.isForecastFresh(savedAt: briefingSavedAt, now: now) else {
             guard isCurrent() else { return 0 }
-            clearPending()
+            clearPending(queue: queue)
             recordDiagnostics(status: "Dagsprognosen har blivit för gammal", added: 0, failures: 0, now: now)
             return 0
         }
         guard let days = forecast.days, !days.isEmpty else {
             guard isCurrent() else { return 0 }
-            clearPending()
+            clearPending(queue: queue)
             recordDiagnostics(status: "Dagsprognos saknas", added: 0, failures: 0, now: now)
             return 0
         }
@@ -154,7 +154,7 @@ enum WeatherBriefingNotificationScheduler {
                 status = "Morgon- och helgbriefing är avstängda"
             }
             guard isCurrent() else { return 0 }
-            clearPending()
+            clearPending(queue: queue)
             recordDiagnostics(status: status, added: 0, failures: 0, now: now)
             return 0
         }
@@ -186,6 +186,9 @@ enum WeatherBriefingNotificationScheduler {
         let failures = outcome.failureCount
         let status: String
         if outcome.aborted {
+            if added > 0 {
+                WeatherNotificationScheduler.refreshFromStoredForecast()
+            }
             return added
         } else if failures > 0 {
             status = added > 0 ? "partial_failure" : "failed"
