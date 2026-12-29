@@ -55,8 +55,6 @@ enum WeatherBriefingNotificationScheduler {
     ) async -> Int {
         let center = UNUserNotificationCenter.current()
         guard isCurrent() else { return 0 }
-        clearPending()
-        guard isCurrent() else { return 0 }
 
         let isAuthorized = authorizationStatus == .authorized ||
             authorizationStatus == .provisional ||
@@ -147,6 +145,8 @@ enum WeatherBriefingNotificationScheduler {
             } else {
                 status = "Morgon- och helgbriefing är avstängda"
             }
+            guard isCurrent() else { return 0 }
+            clearPending()
             recordDiagnostics(status: status, added: 0, failures: 0, now: now)
             return 0
         }
@@ -156,6 +156,8 @@ enum WeatherBriefingNotificationScheduler {
             pendingIdentifiers: pending.map(\.identifier)
         )
         guard capacity > 0 else {
+            // Keep the previous valid briefings armed when higher-priority alerts
+            // consume all remaining capacity.
             recordDiagnostics(status: "Notiskapaciteten är reserverad för viktigare aviseringar", added: 0, failures: 0, now: now)
             return 0
         }
@@ -193,6 +195,17 @@ enum WeatherBriefingNotificationScheduler {
             status = "Morgonbriefing schemalagd; helgbriefing saknar prognos för både lördag och söndag"
         } else {
             status = "scheduled"
+        }
+        // Requests with stable identifiers replace their previous pending versions
+        // through UNUserNotificationCenter.add. Remove only obsolete briefing IDs,
+        // and only after this generation has remained current through scheduling.
+        guard isCurrent() else { return added }
+        let desiredIdentifiers = Set(requests.map(\.identifier))
+        let obsoleteIdentifiers = pending
+            .map(\.identifier)
+            .filter { $0.hasPrefix("regnvakt.briefing.") && !desiredIdentifiers.contains($0) }
+        if !obsoleteIdentifiers.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: obsoleteIdentifiers)
         }
         recordDiagnostics(
             status: status,
