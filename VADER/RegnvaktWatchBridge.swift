@@ -1,11 +1,13 @@
 import Foundation
 import WatchConnectivity
+import OSLog
 
 /// Sends the current iPhone forecast to the paired Regnvakt watch app.
 /// The watch keeps the last received payload for offline viewing.
 final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
     static let shared = RegnvaktWatchBridge()
 
+    private let logger = Logger(subsystem: "app.walnut8211.vadra", category: "WatchSync")
     private let payloadLock = NSLock()
     private var latestPayloadData: Data?
 
@@ -47,7 +49,17 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        if let error {
+            logger.error("WatchConnectivity activation failed: \(error.localizedDescription, privacy: .public)")
+        }
         guard activationState == .activated else { return }
+        logger.info("WatchConnectivity activated; sending latest forecast when available")
+        sendLatestPayload(using: session)
+    }
+
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        guard session.isReachable else { return }
+        logger.info("Paired Apple Watch became reachable; sending latest forecast")
         sendLatestPayload(using: session)
     }
 
@@ -65,10 +77,17 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
         do {
             try session.updateApplicationContext(["weather": data])
         } catch {
-            // Keep the latest payload; activation or a later refresh can retry.
+            // Keep the latest payload; activation, reachability, or a later refresh can retry.
+            logger.error("Watch application-context update failed: \(error.localizedDescription, privacy: .public)")
         }
         if session.isReachable {
-            session.sendMessage(["weather": data], replyHandler: nil, errorHandler: nil)
+            session.sendMessage(
+                ["weather": data],
+                replyHandler: nil,
+                errorHandler: { [logger] error in
+                    logger.error("Immediate Watch message failed: \(error.localizedDescription, privacy: .public)")
+                }
+            )
         }
     }
 
