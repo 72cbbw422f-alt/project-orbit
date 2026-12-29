@@ -280,14 +280,40 @@ private struct ReferenceWeatherHome: View {
                     homeRiskIndicator
                     WeatherBriefingCard(weather: weather, hours: hours, days: days, updatedAt: lastUpdated, openDetail: showDetailedBriefing)
                     currentConditions
-                    mainCards(width: geo.size.width - 28)
-                    ActiveWatchSummary(weather: weather, days: days, hours: hours)
-                    precipitationCard
-                    todayDetailsButton
-                    moonMetric
-                    daylightStrip
-                    hourlyCard
-                    sevenDayForecast
+
+                    if geo.size.width >= 760 {
+                        let contentWidth = min(geo.size.width, 1180) - 28
+                        let columnWidth = (contentWidth - 14) / 2
+
+                        HStack(alignment: .top, spacing: 14) {
+                            VStack(spacing: 11) {
+                                mainCards(width: columnWidth)
+                                ActiveWatchSummary(weather: weather, days: days, hours: hours)
+                                precipitationCard
+                            }
+                            .frame(width: columnWidth, alignment: .top)
+
+                            VStack(spacing: 11) {
+                                todayDetailsButton
+                                moonMetric
+                                daylightStrip
+                                hourlyCard
+                                sevenDayForecast
+                            }
+                            .frame(width: columnWidth, alignment: .top)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        mainCards(width: geo.size.width - 28)
+                        ActiveWatchSummary(weather: weather, days: days, hours: hours)
+                        precipitationCard
+                        todayDetailsButton
+                        moonMetric
+                        daylightStrip
+                        hourlyCard
+                        sevenDayForecast
+                    }
+
                     Text(isLive ? "VÄDERDATA: OPEN-METEO  •  PLATS: GPS" : "VÄNTAR PÅ GPS OCH LIVEVÄDER")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .tracking(1.1).foregroundStyle(.white.opacity(0.48))
@@ -296,6 +322,7 @@ private struct ReferenceWeatherHome: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 5)
                 .padding(.bottom, 112)
+                .frame(maxWidth: 1208)
             }
             .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             .frame(maxWidth: .infinity)
@@ -513,7 +540,7 @@ private struct ReferenceWeatherHome: View {
     }
 
     private func mainCards(width: CGFloat) -> some View {
-        let windWidth = max(128, width * 0.34)
+        let windWidth = min(190, max(128, width * 0.34))
         return HStack(alignment: .top, spacing: 9) {
             rainAlertCard
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
