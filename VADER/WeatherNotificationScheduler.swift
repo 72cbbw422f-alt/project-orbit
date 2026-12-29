@@ -351,9 +351,9 @@ enum WeatherNotificationScheduler {
             authorization.authorizationStatus == .provisional ||
             authorization.authorizationStatus == .ephemeral
 
-        // Briefings are lower priority. Remove their old one-shot requests before
-        // allocating slots so forecast-risk alerts always get first claim.
-        WeatherBriefingNotificationScheduler.clearPending()
+        // Keep existing briefings pending while allocating capacity. The budget
+        // excludes the briefing namespace, and stable identifiers let the later
+        // briefing pass replace requests only after higher-priority alerts are armed.
         guard isCurrentBatch() else { return false }
 
         // A single pending and delivered snapshot is shared by all locations.
