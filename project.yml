@@ -109,3 +109,26 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Regnvakt
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.walnut8211.vadra
         CODE_SIGN_STYLE: Automatic
+
+  RegnvaktWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: WatchWidget
+      - path: VADER/WatchWeatherPayload.swift
+    info:
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra.watchkitapp.widget
+        PRODUCT_NAME: Regnvakt Watch Widget
+        SWIFT_VERSION: "5.0"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        SDKROOT: watchos
+        SUPPORTED_PLATFORMS: "watchos watchsimulator"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: WatchWidget/RegnvaktWatchWidget.entitlements
+        CODE_SIGN_STYLE: Automatic
