@@ -121,9 +121,7 @@ targets:
       - path: WatchWidget
       - path: VADER/WatchWeatherPayload.swift
     info:
-      properties:
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+      path: WatchWidget/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra.watchkitapp.widget
