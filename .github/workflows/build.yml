@@ -133,15 +133,15 @@ jobs:
       - name: Run full iOS simulator test suite on iPad
         timeout-minutes: 15
         run: |
-          xcodebuild \\
-            -project VADER.xcodeproj \\
-            -scheme VADERTests \\
-            -configuration Debug \\
-            -destination "platform=iOS Simulator,id=${IPAD_SIMULATOR_ID}" \\
-            -parallel-testing-enabled NO \\
-            -maximum-concurrent-test-simulator-destinations 1 \\
-            -resultBundlePath "$RUNNER_TEMP/Vädervakt-iPad-Tests.xcresult" \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project VADER.xcodeproj \
+            -scheme VADERTests \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${IPAD_SIMULATOR_ID}" \
+            -parallel-testing-enabled NO \
+            -maximum-concurrent-test-simulator-destinations 1 \
+            -resultBundlePath "$RUNNER_TEMP/Vädervakt-iPad-Tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
             test
 
       - name: Build for iOS device
