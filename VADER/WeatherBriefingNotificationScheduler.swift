@@ -160,10 +160,16 @@ enum WeatherBriefingNotificationScheduler {
             return 0
         }
 
+        let schedulableCount = WeatherBriefingSchedulePolicy.schedulableBriefingCount(
+            requestCount: requests.count,
+            capacity: capacity
+        )
+        let capacityLimited = schedulableCount < requests.count
+
         var added = 0
         var failures = 0
         var lastError: NSError?
-        for request in requests.prefix(capacity) {
+        for request in requests.prefix(schedulableCount) {
             guard isCurrent() else { return added }
             do {
                 try await center.add(request)
@@ -181,6 +187,8 @@ enum WeatherBriefingNotificationScheduler {
         let status: String
         if failures > 0 {
             status = added > 0 ? "partial_failure" : "failed"
+        } else if capacityLimited {
+            status = "Alla briefingar kunde inte schemaläggas: notiskapaciteten räckte inte till"
         } else if weekendForecastIncomplete {
             status = "Morgonbriefing schemalagd; helgbriefing saknar prognos för både lördag och söndag"
         } else {
