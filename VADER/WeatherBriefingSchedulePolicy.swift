@@ -36,6 +36,18 @@ enum WeatherBriefingSchedulePolicy {
         min(max(0, requestCount), max(0, capacity))
     }
 
+    /// Returns pending briefing identifiers that were not attempted by the current
+    /// scheduling generation. Call only after confirming that generation is current.
+    static func obsoleteBriefingIdentifiers(
+        pendingIdentifiers: [String],
+        attemptedIdentifiers: Set<String>,
+        prefix: String = "regnvakt.briefing."
+    ) -> [String] {
+        pendingIdentifiers.filter {
+            $0.hasPrefix(prefix) && !attemptedIdentifiers.contains($0)
+        }
+    }
+
     /// Date components for a one-shot UNCalendarNotificationTrigger.
     /// The absolute date is resolved first, so DST transitions are handled by Calendar.
     static func notificationComponents(for date: Date) -> DateComponents {
