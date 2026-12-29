@@ -23,6 +23,13 @@ enum WeatherBriefingSchedulePolicy {
         return nextOccurrence(after: now, weekday: weekday, hour: hour, minute: minute)
     }
 
+    /// Returns both weekend days only when the Saturday and Sunday forecasts exist.
+    /// A partial weekend forecast must not be presented as a complete weekend report.
+    static func completeWeekendDays(saturday: DayForecast?, sunday: DayForecast?) -> [DayForecast]? {
+        guard let saturday, let sunday else { return nil }
+        return [saturday, sunday]
+    }
+
     /// Date components for a one-shot UNCalendarNotificationTrigger.
     /// The absolute date is resolved first, so DST transitions are handled by Calendar.
     static func notificationComponents(for date: Date) -> DateComponents {
