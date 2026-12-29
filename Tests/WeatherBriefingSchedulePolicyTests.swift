@@ -91,6 +91,42 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         XCTAssertEqual(components.timeZone?.identifier, "Europe/Stockholm")
     }
 
+    func testWeekendForecastRequiresBothSaturdayAndSunday() {
+        let saturday = DayForecast(
+            date: date(2026, 1, 17, 0),
+            day: "Lördag",
+            symbol: "cloud.sun",
+            condition: "Växlande molnighet",
+            precipitationChance: 20,
+            precipitation: 0.2,
+            low: 1,
+            high: 5,
+            wind: 4,
+            gust: 7,
+            uv: 1
+        )
+        let sunday = DayForecast(
+            date: date(2026, 1, 18, 0),
+            day: "Söndag",
+            symbol: "cloud",
+            condition: "Molnigt",
+            precipitationChance: 10,
+            precipitation: 0,
+            low: 0,
+            high: 4,
+            wind: 3,
+            gust: 5,
+            uv: 1
+        )
+
+        XCTAssertNil(WeatherBriefingSchedulePolicy.completeWeekendDays(saturday: saturday, sunday: nil))
+        XCTAssertNil(WeatherBriefingSchedulePolicy.completeWeekendDays(saturday: nil, sunday: sunday))
+        XCTAssertEqual(
+            WeatherBriefingSchedulePolicy.completeWeekendDays(saturday: saturday, sunday: sunday)?.map(\.day),
+            ["Lördag", "Söndag"]
+        )
+    }
+
     func testBriefingFreshnessUsesDailyForecastTimestampNotNewerHourlyRefresh() {
         let hourlySavedAt = date(2026, 1, 12, 10, 0)
         let dailySavedAt = date(2026, 1, 12, 7, 0)
