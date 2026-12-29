@@ -236,7 +236,7 @@ final class WeatherBriefingSchedulePolicyTests: XCTestCase {
         XCTAssertEqual(outcome.addedCount, 1)
         XCTAssertEqual(outcome.failureCount, 0)
         XCTAssertEqual(outcome.removedIdentifiers, ["regnvakt.briefing.weekend"])
-        XCTAssertEqual(queue.pending.map(\\.identifier), ["regnvakt.briefing.morning"])
+        XCTAssertEqual(queue.pending.map(\.identifier), ["regnvakt.briefing.morning"])
     }
 
     func testWeekendForecastRequiresBothSaturdayAndSunday() {
