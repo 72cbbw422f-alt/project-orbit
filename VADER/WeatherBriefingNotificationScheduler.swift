@@ -171,8 +171,10 @@ enum WeatherBriefingNotificationScheduler {
         var added = 0
         var failures = 0
         var lastError: NSError?
+        var attemptedIdentifiers = Set<String>()
         for request in requests.prefix(schedulableCount) {
             guard isCurrent() else { return added }
+            attemptedIdentifiers.insert(request.identifier)
             do {
                 try await center.add(request)
                 added += 1
@@ -200,10 +202,9 @@ enum WeatherBriefingNotificationScheduler {
         // through UNUserNotificationCenter.add. Remove only obsolete briefing IDs,
         // and only after this generation has remained current through scheduling.
         guard isCurrent() else { return added }
-        let desiredIdentifiers = Set(requests.map(\.identifier))
         let obsoleteIdentifiers = pending
             .map(\.identifier)
-            .filter { $0.hasPrefix("regnvakt.briefing.") && !desiredIdentifiers.contains($0) }
+            .filter { $0.hasPrefix("regnvakt.briefing.") && !attemptedIdentifiers.contains($0) }
         if !obsoleteIdentifiers.isEmpty {
             center.removePendingNotificationRequests(withIdentifiers: obsoleteIdentifiers)
         }
