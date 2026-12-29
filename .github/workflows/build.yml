@@ -83,6 +83,24 @@ jobs:
           echo "SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           echo "Selected simulator: $DEVICE_ID"
 
+      - name: Select available iPad simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          devices = [
+              device
+              for runtime_devices in data.get("devices", {}).values()
+              for device in runtime_devices
+              if device.get("isAvailable") and device.get("name", "").startswith("iPad")
+          ]
+          if not devices:
+              raise SystemExit("No available iPad simulator is installed on this runner")
+          print(devices[0]["udid"])
+          ')"
+          echo "IPAD_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          echo "Selected iPad simulator: $DEVICE_ID"
+
       - name: Resolve Swift package dependencies (retry transient downloads)
         timeout-minutes: 20
         run: |
@@ -110,6 +128,20 @@ jobs:
             -maximum-concurrent-test-simulator-destinations 1 \
             -resultBundlePath "$RUNNER_TEMP/VädervaktTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Run full iOS simulator test suite on iPad
+        timeout-minutes: 15
+        run: |
+          xcodebuild \\
+            -project VADER.xcodeproj \\
+            -scheme VADERTests \\
+            -configuration Debug \\
+            -destination "platform=iOS Simulator,id=${IPAD_SIMULATOR_ID}" \\
+            -parallel-testing-enabled NO \\
+            -maximum-concurrent-test-simulator-destinations 1 \\
+            -resultBundlePath "$RUNNER_TEMP/Vädervakt-iPad-Tests.xcresult" \\
+            CODE_SIGNING_ALLOWED=NO \\
             test
 
       - name: Build for iOS device
