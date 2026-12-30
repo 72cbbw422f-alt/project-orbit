@@ -122,21 +122,39 @@ workflows:
         script: |
           set -euo pipefail
           python3 - <<'PY'
-          import glob, plistlib, zipfile
+          import glob, plistlib, re, zipfile
+
           ipas = glob.glob("build/ios/ipa/*.ipa")
           if len(ipas) != 1:
               raise SystemExit(f"Expected exactly one IPA, found {len(ipas)}")
+
           with zipfile.ZipFile(ipas[0]) as archive:
-              candidates = [n for n in archive.namelist() if n.startswith("Payload/") and n.endswith(".app/Info.plist")]
+              # Match only the top-level application. Embedded Watch apps and extensions
+              # also contain Info.plist files, but are not additional main applications.
+              candidates = [
+                  name for name in archive.namelist()
+                  if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)
+              ]
               if len(candidates) != 1:
-                  raise SystemExit(f"Expected one app Info.plist, found {len(candidates)}")
+                  raise SystemExit(
+                      "Expected exactly one top-level app Info.plist, "
+                      f"found {len(candidates)}: {candidates}"
+                  )
               info = plistlib.loads(archive.read(candidates[0]))
+
           version = info.get("CFBundleShortVersionString")
           build = info.get("CFBundleVersion")
+          bundle_id = info.get("CFBundleIdentifier")
+          print(f"Main app bundle ID: {bundle_id}")
           print(f"IPA version: {version}")
           print(f"IPA build: {build}")
+
           if version != "1.3" or not build or not str(build).isdigit():
               raise SystemExit("IPA is missing valid App Store version metadata")
+          if bundle_id != "app.walnut8211.vadra":
+              raise SystemExit(f"Unexpected main app bundle identifier: {bundle_id}")
+
+          print("Verified top-level IPA app metadata; embedded Watch/extension plists were correctly excluded.")
           PY
     artifacts:
       - build/ios/ipa/*.ipa
