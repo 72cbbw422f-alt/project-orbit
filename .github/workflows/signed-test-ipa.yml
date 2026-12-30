@@ -53,7 +53,10 @@ jobs:
           if not matches:
               raise SystemExit("No successful Vädervakt build.yml run exists for the exact requested commit.")
           run = max(matches, key=lambda item: item.get("run_number", 0))
-          print(f"Verified successful unsigned CI run #{run.get('run_number')} for {sha}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write("CI_RUN_NUMBER={}\n".format(run.get("run_number")))
+              env_file.write("CI_RUN_ATTEMPT={}\n".format(run.get("run_attempt", 1)))
+          print("Verified successful unsigned CI run #{} for {}".format(run.get("run_number"), sha))
           ' "$RUNS"
 
       - name: Validate required signing secrets
@@ -120,6 +123,24 @@ jobs:
           echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
           echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
 
+      - name: Render and verify Vädervakt app icon
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
+          sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1024, 1024) or len(data) < 20000:
+              raise SystemExit("Rendered app icon failed the 1024x1024 validation")
+          print("Verified rendered Vädervakt app icon")
+          PY
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -129,6 +150,9 @@ jobs:
       - name: Archive signed iOS app
         run: |
           set -euo pipefail
+          APP_VERSION="1.0.$CI_RUN_NUMBER"
+          BUILD_VERSION="$CI_RUN_NUMBER.$CI_RUN_ATTEMPT"
+          echo "Archiving Vädervakt version $APP_VERSION ($BUILD_VERSION)"
           xcodebuild archive \
             -project VADER.xcodeproj \
             -scheme VADER \
@@ -140,7 +164,9 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Development" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
-            PRODUCT_BUNDLE_IDENTIFIER="app.walnut8211.vadra"
+            PRODUCT_BUNDLE_IDENTIFIER="app.walnut8211.vadra" \
+            CURRENT_PROJECT_VERSION="$BUILD_VERSION" \
+            MARKETING_VERSION="$APP_VERSION"
 
       - name: Export development IPA
         run: |
@@ -171,12 +197,16 @@ jobs:
           test -n "$APP_PATH" && test -d "$APP_PATH"
           codesign --verify --deep --strict "$APP_PATH"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist" | grep -Fx 'app.walnut8211.vadra'
+          APP_VERSION_ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
+          BUILD_VERSION_ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
+          test "$APP_VERSION_ACTUAL" = "1.0.$CI_RUN_NUMBER"
+          test "$BUILD_VERSION_ACTUAL" = "$CI_RUN_NUMBER.$CI_RUN_ATTEMPT"
           echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
 
       - name: Upload signed test IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Regnvakt-development-IPA-${{ github.run_number }}
+          name: Regnvakt-development-IPA-CI-${{ env.CI_RUN_NUMBER }}
           path: ${{ env.IPA_PATH }}
           if-no-files-found: error
           retention-days: 3
