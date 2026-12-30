@@ -103,7 +103,8 @@ workflows:
           fi
           BUILD_NO="$PROJECT_BUILD_NUMBER"
           echo "Setting Regnvakt version 1.3 build $BUILD_NO"
-          agvtool new-version -all "$BUILD_NO"
+          # XcodeGen projects with GENERATE_INFOPLIST_FILE=YES can make agvtool
+          # interpret the YES build setting as a project path. Set the app metadata directly.
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.3" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.3" VADER/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NO" VADER/Info.plist
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" VADER/Info.plist
