@@ -2,6 +2,11 @@ name: Create signed Regnvakt test IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Exact 40-character commit SHA with a successful Vädervakt CI run"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -19,8 +24,36 @@ jobs:
       - name: Check out approved source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.commit_sha }}
           persist-credentials: false
+
+      - name: Verify exact commit passed unsigned CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Provide the exact 40-character lowercase commit SHA."
+            exit 1
+          fi
+          RUNS="$(gh api "repos/$REPOSITORY/actions/workflows/build.yml/runs?head_sha=$COMMIT_SHA&status=success&per_page=100")"
+          python3 -c '
+          import json, os, sys
+          data = json.loads(sys.argv[1])
+          sha = os.environ["COMMIT_SHA"]
+          matches = [
+              run for run in data.get("workflow_runs", [])
+              if run.get("head_sha") == sha
+              and run.get("conclusion") == "success"
+              and run.get("path", "").split("@", 1)[0] == ".github/workflows/build.yml"
+          ]
+          if not matches:
+              raise SystemExit("No successful Vädervakt build.yml run exists for the exact requested commit.")
+          run = max(matches, key=lambda item: item.get("run_number", 0))
+          print(f"Verified successful unsigned CI run #{run.get('run_number')} for {sha}")
+          ' "$RUNS"
 
       - name: Validate required signing secrets
         env:
