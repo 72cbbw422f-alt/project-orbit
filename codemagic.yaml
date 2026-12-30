@@ -121,9 +121,9 @@ workflows:
           print(f"Corrected PlugIns (13) phase count: {len(corrected)}")
           print(f"Legacy Watch (16) phase count: {len(legacy)}")
           for index, phase in enumerate(named, start=1):
-              phase_id = re.search(r"(?m)^\\s*([A-F0-9]{24}) /\\* ", phase)
-              destination = re.search(r"(?m)^\\s*dstPath = (.*);$", phase)
-              subfolder = re.search(r"(?m)^\\s*dstSubfolderSpec = (\\d+);$", phase)
+              phase_id = re.search(r"(?m)^\s*([A-F0-9]{24}) /\* ", phase)
+              destination = re.search(r"(?m)^\s*dstPath = (.*);$", phase)
+              subfolder = re.search(r"(?m)^\s*dstSubfolderSpec = (\d+);$", phase)
               print(
                   f"Phase {index}: id={phase_id.group(1) if phase_id else 'unknown'}, "
                   f"dstPath={destination.group(1) if destination else 'missing'}, "
