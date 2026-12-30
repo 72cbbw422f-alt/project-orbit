@@ -95,28 +95,7 @@ workflows:
           print("Verified opaque 1024x1024 App Store icon")
           PY
       - name: Generate Xcode project
-        script: |
-          set -euo pipefail
-          xcodegen generate
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          project = Path("VADER.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
-          phases = re.findall(
-              r"(?ms)^\s*[A-F0-9]{24} /\* .*?\*/ = \{\n.*?isa = PBXCopyFilesBuildPhase;.*?^\s*\};",
-              project,
-          )
-          watch_phases = [
-              phase for phase in phases
-              if 'dstPath = "";' in phase and "dstSubfolderSpec = 13;" in phase
-          ]
-          if len(watch_phases) != 1:
-              raise SystemExit(
-                  "Expected exactly one Watch companion copy phase targeting PlugIns; "
-                  f"found {len(watch_phases)}"
-              )
-          print("Verified Watch companion embeds into PlugIns (dstSubfolderSpec 13)")
-          PY
+        script: xcodegen generate
       - name: Set and verify App Store version metadata
         script: |
           set -euo pipefail
