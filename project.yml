@@ -48,7 +48,8 @@ targets:
         INFOPLIST_EXPAND_BUILD_SETTINGS: YES
         EXECUTABLE_NAME: VADRA
         SWIFT_VERSION: "5.0"
-        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_STYLE: Manual
+        PROVISIONING_PROFILE_SPECIFIER: "$(VADRA_IOS_PROFILE_UUID)"
         CODE_SIGNING_ALLOWED: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -112,7 +113,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Vädervakt
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.walnut8211.vadra
-        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_STYLE: Manual
+        PROVISIONING_PROFILE_SPECIFIER: "$(VADRA_WATCH_PROFILE_UUID)"
 
   RegnvaktWatchWidget:
     type: app-extension
@@ -133,4 +135,5 @@ targets:
         SUPPORTED_PLATFORMS: "watchos watchsimulator"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: WatchWidget/RegnvaktWatchWidget.entitlements
-        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_STYLE: Manual
+        PROVISIONING_PROFILE_SPECIFIER: "$(VADRA_WIDGET_PROFILE_UUID)"
