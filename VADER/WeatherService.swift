@@ -394,6 +394,9 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
         savedPlaces[index].isFavorite = makeFavorite
         persistSavedPlaces()
+        // Reconcile scheduled briefings immediately so a favorite-place change
+        // takes effect without waiting for the next forecast refresh.
+        WeatherNotificationScheduler.refreshFromStoredForecast()
     }
 
     func isMonitored(_ place: SavedWeatherPlace) -> Bool {
