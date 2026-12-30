@@ -226,6 +226,43 @@ jobs:
           APP_PATH="$(find "$RUNNER_TEMP/ipa-verify/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP_PATH" && test -d "$APP_PATH"
           codesign --verify --deep --strict "$APP_PATH"
+          python3 - "$APP_PATH" <<'PY'
+          import os
+          import plistlib
+          import subprocess
+          import sys
+
+          root = sys.argv[1]
+          expected = {
+              "app.walnut8211.vadra": os.environ["VADRA_IOS_PROFILE_UUID"],
+              "app.walnut8211.vadra.watchkitapp": os.environ["VADRA_WATCH_PROFILE_UUID"],
+              "app.walnut8211.vadra.watchkitapp.widget": os.environ["VADRA_WIDGET_PROFILE_UUID"],
+          }
+          found = {}
+          for current, dirs, files in os.walk(root):
+              if not (current.endswith(".app") or current.endswith(".appex")):
+                  continue
+              info_path = os.path.join(current, "Info.plist")
+              profile_path = os.path.join(current, "embedded.mobileprovision")
+              if not os.path.isfile(info_path):
+                  continue
+              with open(info_path, "rb") as handle:
+                  info = plistlib.load(handle)
+              bundle_id = info.get("CFBundleIdentifier")
+              if bundle_id not in expected:
+                  continue
+              if not os.path.isfile(profile_path):
+                  raise SystemExit(bundle_id + " is missing embedded.mobileprovision")
+              decoded = subprocess.run(["security", "cms", "-D", "-i", profile_path], check=True, capture_output=True).stdout
+              profile = plistlib.loads(decoded)
+              if profile.get("UUID") != expected[bundle_id]:
+                  raise SystemExit(bundle_id + " was exported with an unexpected provisioning profile")
+              found[bundle_id] = current
+          missing = sorted(set(expected) - set(found))
+          if missing:
+              raise SystemExit("IPA is missing signed bundle(s): " + ", ".join(missing))
+          print("Verified all three signed bundle IDs and their embedded provisioning profile UUIDs")
+          PY
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist" | grep -Fx 'app.walnut8211.vadra'
           APP_VERSION_ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
           BUILD_VERSION_ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
