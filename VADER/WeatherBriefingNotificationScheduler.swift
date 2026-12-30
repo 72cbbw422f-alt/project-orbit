@@ -165,9 +165,13 @@ enum WeatherBriefingNotificationScheduler {
         )
         guard capacity > 0 else {
             // Keep the previous valid briefings armed when higher-priority alerts
-            // consume all remaining capacity.
+            // consume all remaining capacity. Report the requests that remain
+            // pending, not zero merely because this pass could not replace them.
+            let retainedCount = pending.filter {
+                $0.identifier == morningIdentifier || $0.identifier == weekendIdentifier
+            }.count
             recordDiagnostics(status: "Notiskapaciteten är reserverad för viktigare aviseringar", added: 0, failures: 0, now: now)
-            return 0
+            return retainedCount
         }
 
         let schedulableCount = WeatherBriefingSchedulePolicy.schedulableBriefingCount(
@@ -205,7 +209,14 @@ enum WeatherBriefingNotificationScheduler {
             failures: failures,
             now: now
         )
-        return added
+        // The added metric is per pass. The settings UI needs the actual number
+        // of briefing requests still pending, including a previous request
+        // retained after a failed replacement.
+        let finalPending = await queue.pendingRequests()
+        guard isCurrent() else { return added }
+        return finalPending.filter {
+            $0.identifier == morningIdentifier || $0.identifier == weekendIdentifier
+        }.count
     }
 
     private static func makeRequest(
