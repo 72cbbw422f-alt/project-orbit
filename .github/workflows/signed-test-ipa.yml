@@ -61,17 +61,17 @@ jobs:
 
       - name: Validate required signing secrets
         env:
-          CERTIFICATE_BASE64: \${{ secrets.IOS_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: \${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          IOS_PROFILE_BASE64: \${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          WATCH_PROFILE_BASE64: \${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
-          WIDGET_PROFILE_BASE64: \${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
-          TEAM_ID: \${{ secrets.IOS_TEAM_ID }}
+          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: ${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
           for name in CERTIFICATE_BASE64 CERTIFICATE_PASSWORD IOS_PROFILE_BASE64 WATCH_PROFILE_BASE64 WIDGET_PROFILE_BASE64 TEAM_ID; do
-            if [ -z "\${!name}" ]; then
-              echo "::error::Missing required GitHub Actions secret: \${name}"
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: ${name}"
               exit 1
             fi
           done
@@ -82,12 +82,12 @@ jobs:
 
       - name: Install signing certificate and target-specific provisioning profiles
         env:
-          CERTIFICATE_BASE64: \${{ secrets.IOS_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: \${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          IOS_PROFILE_BASE64: \${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          WATCH_PROFILE_BASE64: \${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
-          WIDGET_PROFILE_BASE64: \${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
-          TEAM_ID: \${{ secrets.IOS_TEAM_ID }}
+          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: ${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
           KEYCHAIN_PATH="$RUNNER_TEMP/regnvakt-signing.keychain-db"
