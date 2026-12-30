@@ -49,18 +49,42 @@ final class RegnvaktAppDelegate: NSObject, UIApplicationDelegate {
         scheduleNextWeatherRefresh()
     }
 
-    private func scheduleNextWeatherRefresh() {
-        let request = BGAppRefreshTaskRequest(identifier: Self.weatherRefreshIdentifier)
+    /// Keeps the BGAppRefresh request aligned with the user's active weather watches.
+    /// The persisted UUID intersection is used so stale IDs cannot keep background work alive.
+    static func reconcileWeatherRefreshRequest() {
+        let defaults = UserDefaults.standard
+        let savedPlaces = (try? JSONDecoder().decode(
+            [SavedWeatherPlace].self,
+            from: defaults.data(forKey: "Regnvakt.savedPlaces.v1") ?? Data()
+        )) ?? []
+        let monitoredIDs = Set(
+            (defaults.array(forKey: "Regnvakt.monitoredPlaces.v1") as? [String] ?? [])
+                .compactMap(UUID.init(uuidString:))
+        )
+        let hasActiveWatch = savedPlaces.contains { monitoredIDs.contains($0.id) }
+
+        guard hasActiveWatch else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: weatherRefreshIdentifier)
+            defaults.removeObject(forKey: "Regnvakt.backgroundRefresh.earliestAt")
+            defaults.set("Ingen aktiva vädervakter – bakgrundsuppdatering pausad", forKey: "Regnvakt.backgroundRefresh.status")
+            return
+        }
+
+        let request = BGAppRefreshTaskRequest(identifier: weatherRefreshIdentifier)
         let earliestDate = Date(timeIntervalSinceNow: 30 * 60)
         request.earliestBeginDate = earliestDate
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "Regnvakt.backgroundRefresh.requestedAt")
-        UserDefaults.standard.set(earliestDate.timeIntervalSince1970, forKey: "Regnvakt.backgroundRefresh.earliestAt")
+        defaults.set(Date().timeIntervalSince1970, forKey: "Regnvakt.backgroundRefresh.requestedAt")
+        defaults.set(earliestDate.timeIntervalSince1970, forKey: "Regnvakt.backgroundRefresh.earliestAt")
         do {
             try BGTaskScheduler.shared.submit(request)
-            UserDefaults.standard.set("Begäran registrerad hos iOS", forKey: "Regnvakt.backgroundRefresh.status")
+            defaults.set("Begäran registrerad hos iOS", forKey: "Regnvakt.backgroundRefresh.status")
         } catch {
-            UserDefaults.standard.set("iOS avvisade begäran: \(error.localizedDescription)", forKey: "Regnvakt.backgroundRefresh.status")
+            defaults.set("iOS avvisade begäran: \\(error.localizedDescription)", forKey: "Regnvakt.backgroundRefresh.status")
         }
+    }
+
+    private func scheduleNextWeatherRefresh() {
+        Self.reconcileWeatherRefreshRequest()
     }
 
     private func handle(_ task: BGAppRefreshTask) {
