@@ -63,7 +63,7 @@ workflows:
       xcode: latest
       vars:
         # Codemagic CLI reads this variable for additional xcrun altool arguments.
-        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--platform ios"
+        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--use-old-altool"
       ios_signing:
         provisioning_profiles:
           - Regnvakt_App_Store_Distribution
