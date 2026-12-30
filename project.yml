@@ -1,5 +1,6 @@
 name: VADER
 options:
+  postGenCommand: python3 scripts/fix_watch_app_embedding.py
   bundleIdPrefix: com.vader
   deploymentTarget:
     iOS: "17.0"
