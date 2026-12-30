@@ -79,7 +79,7 @@ final class RegnvaktAppDelegate: NSObject, UIApplicationDelegate {
             try BGTaskScheduler.shared.submit(request)
             defaults.set("Begäran registrerad hos iOS", forKey: "Regnvakt.backgroundRefresh.status")
         } catch {
-            defaults.set("iOS avvisade begäran: \\(error.localizedDescription)", forKey: "Regnvakt.backgroundRefresh.status")
+            defaults.set("iOS avvisade begäran: \(error.localizedDescription)", forKey: "Regnvakt.backgroundRefresh.status")
         }
     }
 
