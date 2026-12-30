@@ -110,15 +110,24 @@ workflows:
           watch = [
               p for p in phases
               if "Embed Watch Content" in p
+              and 'dstPath = "";' in p
+              and "dstSubfolderSpec = 13;" in p
+          ]
+          legacy = [
+              p for p in phases
+              if "Embed Watch Content" in p
+              and ('dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in p
+                   or "dstSubfolderSpec = 16;" in p)
           ]
           if len(watch) != 1:
-              raise SystemExit(f"Expected one Embed Watch Content phase, found {len(watch)}")
-          phase = watch[0]
-          if 'dstPath = "";' not in phase or "dstSubfolderSpec = 13;" not in phase:
-              raise SystemExit("Embed Watch Content is not configured for PlugIns (13)")
-          if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in phase or "dstSubfolderSpec = 16;" in phase:
-              raise SystemExit("Legacy Watch/ embedding remains in generated project")
-          print("Verified Embed Watch Content targets PlugIns (dstSubfolderSpec 13)")
+              raise SystemExit(
+                  f"Expected exactly one corrected Embed Watch Content phase, found {len(watch)}"
+              )
+          if legacy:
+              raise SystemExit(
+                  f"Found {len(legacy)} legacy Watch/ Embed Watch Content phase(s)"
+              )
+          print("Verified exactly one Embed Watch Content phase targets PlugIns (dstSubfolderSpec 13)")
           PY
       - name: Set and verify App Store version metadata
         script: |
