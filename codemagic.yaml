@@ -251,9 +251,6 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # Xcode 27.2 altool no longer reliably detects the IPA platform from Info.plist.
-        # Pass the iOS platform explicitly for package validation/upload.
-        altool_additional_arguments: "--platform ios"
         # Upload to App Store Connect/TestFlight processing.
         # Keep beta review and external distribution manual until explicitly requested.
         submit_to_testflight: false
