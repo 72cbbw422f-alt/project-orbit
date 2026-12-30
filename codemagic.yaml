@@ -62,8 +62,10 @@ workflows:
     environment:
       xcode: latest
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: app.walnut8211.vadra
+        provisioning_profiles:
+          - Regnvakt_App_Store_Distribution
+          - VADRA_WATCH_APP_STORE_PROFILE_NEW
+          - VADRA_WIDGET_APP_STORE_PROFILE_NEW
     scripts:
       - name: Install XcodeGen
         script: |
