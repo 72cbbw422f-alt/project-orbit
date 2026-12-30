@@ -102,38 +102,45 @@ workflows:
           from pathlib import Path
           import re
           project = Path("VADER.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
-          pattern = re.compile(
-              r"(?ms)^\s*[A-F0-9]{24} /\* .*?\*/ = \{\n"
-              r".*?isa = PBXCopyFilesBuildPhase;.*?^\s*\};"
+          object_pattern = re.compile(
+              r"(?ms)^\\s*([A-F0-9]{24}) /\\* (.*?) \\*/ = \\{\\n"
+              r"(.*?)(?=^\\s*[A-F0-9]{24} /\\* .*? \\*/ = \\{|\\Z)"
           )
-          phases = [m.group(0) for m in pattern.finditer(project)]
-          named = [p for p in phases if "Embed Watch Content" in p]
+          objects = list(object_pattern.finditer(project))
+          named = [
+              m for m in objects
+              if "Embed Watch Content" in m.group(2)
+              and "isa = PBXCopyFilesBuildPhase;" in m.group(3)
+          ]
           corrected = [
-              p for p in named
-              if 'dstPath = "";' in p and "dstSubfolderSpec = 13;" in p
+              m for m in named
+              if 'dstPath = "";' in m.group(3)
+              and "dstSubfolderSpec = 13;" in m.group(3)
           ]
           legacy = [
-              p for p in named
-              if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in p
-                 or "dstSubfolderSpec = 16;" in p
+              m for m in named
+              if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in m.group(3)
+              or "dstSubfolderSpec = 16;" in m.group(3)
           ]
-          print(f"Embed Watch Content phase count: {len(named)}")
+          print(f"Embed Watch Content copy phase count: {len(named)}")
           print(f"Corrected PlugIns (13) phase count: {len(corrected)}")
           print(f"Legacy Watch (16) phase count: {len(legacy)}")
-          for index, phase in enumerate(named, start=1):
-              phase_id = re.search(r"(?m)^\s*([A-F0-9]{24}) /\* ", phase)
-              destination = re.search(r"(?m)^\s*dstPath = (.*);$", phase)
-              subfolder = re.search(r"(?m)^\s*dstSubfolderSpec = (\d+);$", phase)
+          for index, match in enumerate(named, start=1):
+              body = match.group(3)
+              destination = re.search(r"(?m)^\\s*dstPath = (.*);$", body)
+              subfolder = re.search(r"(?m)^\\s*dstSubfolderSpec = (\\d+);$", body)
               print(
-                  f"Phase {index}: id={phase_id.group(1) if phase_id else 'unknown'}, "
+                  f"Phase {index}: id={match.group(1)}, "
                   f"dstPath={destination.group(1) if destination else 'missing'}, "
                   f"dstSubfolderSpec={subfolder.group(1) if subfolder else 'missing'}"
               )
-          if not corrected:
-              raise SystemExit("No corrected Embed Watch Content phase targets PlugIns (13)")
+          if len(corrected) != 1:
+              raise SystemExit(
+                  f"Expected exactly one corrected Watch embed copy phase, found {len(corrected)}"
+              )
           if legacy:
-              raise SystemExit(f"Found {len(legacy)} legacy Watch/ Embed Watch Content phase(s)")
-          print("Verified no legacy Watch/ Embed Watch Content phase remains")
+              raise SystemExit(f"Found {len(legacy)} legacy Watch/ embed copy phase(s)")
+          print("Verified exactly one corrected Embed Watch Content copy phase")
           PY
       - name: Set and verify App Store version metadata
         script: |
