@@ -154,7 +154,7 @@ workflows:
           TMP_DIR=$(mktemp -d)
           trap 'rm -rf "$TMP_DIR"' EXIT
           ditto -x -k "$IPA" "$TMP_DIR/ipa"
-          WATCH_APP=$(find "$TMP_DIR/ipa/Payload" -type d -name '*.app' -path '*/Watch/*' -print -quit)
+          WATCH_APP=$(find "$TMP_DIR/ipa/Payload" -type d -name '*.app' \( -path '*/Watch/*' -o -path '*/PlugIns/*' \) -print -quit)
           if [ -z "$WATCH_APP" ]; then
             echo "ERROR: Embedded Watch app not found in exported IPA"
             exit 1
