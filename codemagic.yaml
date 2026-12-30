@@ -95,7 +95,31 @@ workflows:
           print("Verified opaque 1024x1024 App Store icon")
           PY
       - name: Generate Xcode project
-        script: xcodegen generate
+        script: |
+          set -euo pipefail
+          xcodegen generate
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          project = Path("VADER.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+          pattern = re.compile(
+              r"(?ms)^\\s*[A-F0-9]{24} /\\* .*?\\*/ = \\{\\n"
+              r".*?isa = PBXCopyFilesBuildPhase;.*?^\\s*\\};"
+          )
+          phases = [m.group(0) for m in pattern.finditer(project)]
+          watch = [
+              p for p in phases
+              if "Embed Watch Content" in p
+          ]
+          if len(watch) != 1:
+              raise SystemExit(f"Expected one Embed Watch Content phase, found {len(watch)}")
+          phase = watch[0]
+          if 'dstPath = "";' not in phase or "dstSubfolderSpec = 13;" not in phase:
+              raise SystemExit("Embed Watch Content is not configured for PlugIns (13)")
+          if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in phase or "dstSubfolderSpec = 16;" in phase:
+              raise SystemExit("Legacy Watch/ embedding remains in generated project")
+          print("Verified Embed Watch Content targets PlugIns (dstSubfolderSpec 13)")
+          PY
       - name: Set and verify App Store version metadata
         script: |
           set -euo pipefail
