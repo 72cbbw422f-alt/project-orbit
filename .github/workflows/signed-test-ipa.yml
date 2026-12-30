@@ -61,15 +61,17 @@ jobs:
 
       - name: Validate required signing secrets
         env:
-          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          CERTIFICATE_BASE64: \${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: \${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: \${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: \${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: \${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: \${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
-          for name in CERTIFICATE_BASE64 CERTIFICATE_PASSWORD PROFILE_BASE64 TEAM_ID; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Missing required GitHub Actions secret: ${name}"
+          for name in CERTIFICATE_BASE64 CERTIFICATE_PASSWORD IOS_PROFILE_BASE64 WATCH_PROFILE_BASE64 WIDGET_PROFILE_BASE64 TEAM_ID; do
+            if [ -z "\${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: \${name}"
               exit 1
             fi
           done
@@ -78,48 +80,73 @@ jobs:
             exit 1
           fi
 
-      - name: Install signing certificate and provisioning profile
+      - name: Install signing certificate and target-specific provisioning profiles
         env:
-          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          CERTIFICATE_BASE64: \${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: \${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: \${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: \${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: \${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: \${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
           KEYCHAIN_PATH="$RUNNER_TEMP/regnvakt-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
           CERT_PATH="$RUNNER_TEMP/certificate.p12"
-          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
-          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
           echo "$CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
-          echo "$PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          test -s "$CERT_PATH"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$CERT_PATH" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychains -d user -s "$KEYCHAIN_PATH"
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$PROFILE_PLIST")
-          PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
-          PROFILE_APP=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST")
-          PROFILE_GET_TASK=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST")
-          PROFILE_EXPIRATION=$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$PROFILE_PLIST")
-          HAS_REGISTERED_DEVICE=false
-          if /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices:0' "$PROFILE_PLIST" >/dev/null 2>&1; then
-            HAS_REGISTERED_DEVICE=true
-          fi
-          if [ "$PROFILE_TEAM" != "$TEAM_ID" ] || [ "$PROFILE_APP" != "$TEAM_ID.app.walnut8211.vadra" ] || [ "$PROFILE_GET_TASK" != "true" ]; then
-            echo "::error::Provisioning profile must be an Apple Development profile for app.walnut8211.vadra and the configured Team ID"
-            exit 1
-          fi
-          if [ "$HAS_REGISTERED_DEVICE" != "true" ] || ! /usr/bin/python3 -c 'import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if d > datetime.datetime.now(datetime.timezone.utc) else 1)' "$PROFILE_EXPIRATION"; then
-            echo "::error::Provisioning profile must be unexpired and include at least one registered device"
-            exit 1
-          fi
-          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+          mkdir -p "$PROFILE_DIR"
+
+          install_profile() {
+            local secret="$1"
+            local expected_app="$2"
+            local profile_name="$3"
+            local require_group="$4"
+            local profile_path="$RUNNER_TEMP/$profile_name.mobileprovision"
+            local plist_path="$RUNNER_TEMP/$profile_name.plist"
+            printf '%s' "$secret" | base64 --decode > "$profile_path"
+            test -s "$profile_path"
+            security cms -D -i "$profile_path" > "$plist_path"
+            local uuid profile_team profile_app profile_get_task profile_expiration
+            uuid=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$plist_path")
+            profile_team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$plist_path")
+            profile_app=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist_path")
+            profile_get_task=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$plist_path")
+            profile_expiration=$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$plist_path")
+            if [ "$profile_team" != "$TEAM_ID" ] || [ "$profile_app" != "$TEAM_ID.$expected_app" ] || [ "$profile_get_task" != "true" ]; then
+              echo "::error::$profile_name profile has an incorrect Team ID, app identifier, or development entitlement"
+              return 1
+            fi
+            if ! /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices:0' "$plist_path" >/dev/null 2>&1; then
+              echo "::error::$profile_name profile must include at least one registered device"
+              return 1
+            fi
+            if ! /usr/bin/python3 -c 'import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if d > datetime.datetime.now(datetime.timezone.utc) else 1)' "$profile_expiration"; then
+              echo "::error::$profile_name profile has expired"
+              return 1
+            fi
+            if [ "$require_group" = "true" ]; then
+              local groups
+              groups=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist_path")
+              if ! grep -Fq 'group.app.walnut8211.vadra' <<< "$groups"; then
+                echo "::error::$profile_name profile is missing the Vädervakt App Group entitlement"
+                return 1
+              fi
+            fi
+            cp "$profile_path" "$PROFILE_DIR/$uuid.mobileprovision"
+            printf '%s=%s\n' "$profile_name" "$uuid" >> "$GITHUB_ENV"
+          }
+
+          install_profile "$IOS_PROFILE_BASE64" "app.walnut8211.vadra" "VADRA_IOS_PROFILE_UUID" "false"
+          install_profile "$WATCH_PROFILE_BASE64" "app.walnut8211.vadra.watchkitapp" "VADRA_WATCH_PROFILE_UUID" "true"
+          install_profile "$WIDGET_PROFILE_BASE64" "app.walnut8211.vadra.watchkitapp.widget" "VADRA_WIDGET_PROFILE_UUID" "true"
           echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
           echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
 
@@ -163,7 +190,6 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Development" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             PRODUCT_BUNDLE_IDENTIFIER="app.walnut8211.vadra" \
             CURRENT_PROJECT_VERSION="$BUILD_VERSION" \
             MARKETING_VERSION="$APP_VERSION"
@@ -180,7 +206,11 @@ jobs:
             <key>signingStyle</key><string>manual</string>
             <key>teamID</key><string>$TEAM_ID</string>
             <key>provisioningProfiles</key>
-            <dict><key>app.walnut8211.vadra</key><string>$PROFILE_UUID</string></dict>
+            <dict>
+              <key>app.walnut8211.vadra</key><string>$VADRA_IOS_PROFILE_UUID</string>
+              <key>app.walnut8211.vadra.watchkitapp</key><string>$VADRA_WATCH_PROFILE_UUID</string>
+              <key>app.walnut8211.vadra.watchkitapp.widget</key><string>$VADRA_WIDGET_PROFILE_UUID</string>
+            </dict>
             <key>destination</key><string>export</string>
             <key>stripSwiftSymbols</key><true/>
           </dict>
@@ -215,7 +245,12 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/regnvakt-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
-          if [ -n "${PROFILE_UUID:-}" ]; then
-            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-          fi
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          for profile_uuid in "${VADRA_IOS_PROFILE_UUID:-}" "${VADRA_WATCH_PROFILE_UUID:-}" "${VADRA_WIDGET_PROFILE_UUID:-}"; do
+            if [ -n "$profile_uuid" ]; then
+              rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
+            fi
+          done
+          rm -f "$RUNNER_TEMP/VADRA_IOS_PROFILE_UUID.mobileprovision" "$RUNNER_TEMP/VADRA_IOS_PROFILE_UUID.plist"
+          rm -f "$RUNNER_TEMP/VADRA_WATCH_PROFILE_UUID.mobileprovision" "$RUNNER_TEMP/VADRA_WATCH_PROFILE_UUID.plist"
+          rm -f "$RUNNER_TEMP/VADRA_WIDGET_PROFILE_UUID.mobileprovision" "$RUNNER_TEMP/VADRA_WIDGET_PROFILE_UUID.plist"
