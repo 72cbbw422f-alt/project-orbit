@@ -103,8 +103,8 @@ workflows:
           import re
           project = Path("VADER.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
           object_pattern = re.compile(
-              r"(?ms)^\\s*([A-F0-9]{24}) /\\* (.*?) \\*/ = \\{\\n"
-              r"(.*?)(?=^\\s*[A-F0-9]{24} /\\* .*? \\*/ = \\{|\\Z)"
+              r"(?ms)^\s*([A-F0-9]{24}) /\* (.*?) \*/ = \{\n"
+              r"(.*?)(?=^\s*[A-F0-9]{24} /\* .*? \*/ = \{|\Z)"
           )
           objects = list(object_pattern.finditer(project))
           named = [
@@ -127,8 +127,8 @@ workflows:
           print(f"Legacy Watch (16) phase count: {len(legacy)}")
           for index, match in enumerate(named, start=1):
               body = match.group(3)
-              destination = re.search(r"(?m)^\\s*dstPath = (.*);$", body)
-              subfolder = re.search(r"(?m)^\\s*dstSubfolderSpec = (\\d+);$", body)
+              destination = re.search(r"(?m)^\s*dstPath = (.*);$", body)
+              subfolder = re.search(r"(?m)^\s*dstSubfolderSpec = (\d+);$", body)
               print(
                   f"Phase {index}: id={match.group(1)}, "
                   f"dstPath={destination.group(1) if destination else 'missing'}, "
