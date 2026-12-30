@@ -118,6 +118,39 @@ workflows:
           set -o pipefail
           mkdir -p /tmp/xcodebuild_logs
           xcode-project build-ipa --project VADER.xcodeproj --scheme VADER --config Release --verbose --disable-xcpretty 2>&1 | tee /tmp/xcodebuild_logs/build-signed-ipa.log
+      - name: Diagnose exported Watch app signature
+        script: |
+          set -euo pipefail
+          IPA_COUNT=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' -type f | wc -l | tr -d ' ')
+          if [ "$IPA_COUNT" != "1" ]; then
+            echo "Expected exactly one IPA for signature diagnostics, found $IPA_COUNT"
+            exit 1
+          fi
+          IPA=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' -type f -print -quit)
+          TMP_DIR=$(mktemp -d)
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          ditto -x -k "$IPA" "$TMP_DIR/ipa"
+          WATCH_APP=$(find "$TMP_DIR/ipa/Payload" -type d -name '*.app' -path '*/Watch/*' -print -quit)
+          if [ -z "$WATCH_APP" ]; then
+            echo "Embedded Watch app not found in exported IPA"
+            exit 1
+          fi
+          echo "Watch app: $WATCH_APP"
+          if [ ! -f "$WATCH_APP/embedded.mobileprovision" ]; then
+            echo "ERROR: Watch app has no embedded provisioning profile"
+            exit 1
+          fi
+          echo "--- Watch app code-signature verification ---"
+          codesign --verify --deep --strict --verbose=4 "$WATCH_APP"
+          echo "--- Watch app signing details ---"
+          codesign -dv --verbose=4 "$WATCH_APP" 2>&1
+          echo "--- Embedded Watch provisioning profile ---"
+          security cms -D -i "$WATCH_APP/embedded.mobileprovision" > "$TMP_DIR/watch-profile.plist"
+          /usr/libexec/PlistBuddy -c 'Print :Name' "$TMP_DIR/watch-profile.plist"
+          /usr/libexec/PlistBuddy -c 'Print :UUID' "$TMP_DIR/watch-profile.plist"
+          /usr/libexec/PlistBuddy -c 'Print :TeamIdentifier' "$TMP_DIR/watch-profile.plist"
+          /usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$TMP_DIR/watch-profile.plist"
+          echo "--- Watch app signature diagnostic passed ---"
       - name: Verify IPA version metadata
         script: |
           set -euo pipefail
