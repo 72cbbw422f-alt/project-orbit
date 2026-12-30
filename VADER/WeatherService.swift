@@ -412,6 +412,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         if enabled {
             monitoredPlaceIDs.insert(place.id)
             persistMonitoredPlaces()
+            RegnvaktAppDelegate.reconcileWeatherRefreshRequest()
             refreshSMHIWarnings(force: true)
             Task {
                 do {
@@ -441,6 +442,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         } else {
             monitoredPlaceIDs.remove(place.id)
             persistMonitoredPlaces()
+            RegnvaktAppDelegate.reconcileWeatherRefreshRequest()
             WeatherNotificationScheduler.removeNotifications(latitude: place.latitude, longitude: place.longitude)
             refreshSMHIWarnings(force: true)
         }
@@ -462,6 +464,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         persistMonitoringGeneration(removalGeneration, for: place.id)
         monitoredPlaceIDs.remove(place.id)
         persistMonitoredPlaces()
+        RegnvaktAppDelegate.reconcileWeatherRefreshRequest()
         WeatherNotificationScheduler.removeNotifications(latitude: place.latitude, longitude: place.longitude)
         savedPlaces.removeAll { $0.id == place.id }
         if !savedPlaces.contains(where: \.isFavorite), let first = savedPlaces.first,
