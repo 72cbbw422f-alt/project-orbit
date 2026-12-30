@@ -115,7 +115,7 @@ workflows:
         script: |
           set -o pipefail
           mkdir -p /tmp/xcodebuild_logs
-          xcode-project build-ipa --project VADER.xcodeproj --scheme VADER --config Release 2>&1 | tee /tmp/xcodebuild_logs/build-signed-ipa.log
+          xcode-project build-ipa --project VADER.xcodeproj --scheme VADER --config Release --verbose --disable-xcpretty 2>&1 | tee /tmp/xcodebuild_logs/build-signed-ipa.log
       - name: Verify IPA version metadata
         script: |
           set -euo pipefail
