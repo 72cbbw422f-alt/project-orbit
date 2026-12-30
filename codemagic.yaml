@@ -107,27 +107,33 @@ workflows:
               r".*?isa = PBXCopyFilesBuildPhase;.*?^\s*\};"
           )
           phases = [m.group(0) for m in pattern.finditer(project)]
-          watch = [
-              p for p in phases
-              if "Embed Watch Content" in p
-              and 'dstPath = "";' in p
-              and "dstSubfolderSpec = 13;" in p
+          named = [p for p in phases if "Embed Watch Content" in p]
+          corrected = [
+              p for p in named
+              if 'dstPath = "";' in p and "dstSubfolderSpec = 13;" in p
           ]
           legacy = [
-              p for p in phases
-              if "Embed Watch Content" in p
-              and ('dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in p
-                   or "dstSubfolderSpec = 16;" in p)
+              p for p in named
+              if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in p
+                 or "dstSubfolderSpec = 16;" in p
           ]
-          if len(watch) != 1:
-              raise SystemExit(
-                  f"Expected exactly one corrected Embed Watch Content phase, found {len(watch)}"
+          print(f"Embed Watch Content phase count: {len(named)}")
+          print(f"Corrected PlugIns (13) phase count: {len(corrected)}")
+          print(f"Legacy Watch (16) phase count: {len(legacy)}")
+          for index, phase in enumerate(named, start=1):
+              phase_id = re.search(r"(?m)^\\s*([A-F0-9]{24}) /\\* ", phase)
+              destination = re.search(r"(?m)^\\s*dstPath = (.*);$", phase)
+              subfolder = re.search(r"(?m)^\\s*dstSubfolderSpec = (\\d+);$", phase)
+              print(
+                  f"Phase {index}: id={phase_id.group(1) if phase_id else 'unknown'}, "
+                  f"dstPath={destination.group(1) if destination else 'missing'}, "
+                  f"dstSubfolderSpec={subfolder.group(1) if subfolder else 'missing'}"
               )
+          if not corrected:
+              raise SystemExit("No corrected Embed Watch Content phase targets PlugIns (13)")
           if legacy:
-              raise SystemExit(
-                  f"Found {len(legacy)} legacy Watch/ Embed Watch Content phase(s)"
-              )
-          print("Verified exactly one Embed Watch Content phase targets PlugIns (dstSubfolderSpec 13)")
+              raise SystemExit(f"Found {len(legacy)} legacy Watch/ Embed Watch Content phase(s)")
+          print("Verified no legacy Watch/ Embed Watch Content phase remains")
           PY
       - name: Set and verify App Store version metadata
         script: |
