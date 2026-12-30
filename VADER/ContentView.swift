@@ -98,7 +98,7 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            if let snapshot = weatherModel.snapshot {
+            if weatherModel.snapshot != nil {
                 syncWatchWeather()
             }
             // Recover a tap received before the SwiftUI view subscribed.
