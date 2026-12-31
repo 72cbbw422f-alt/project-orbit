@@ -180,6 +180,38 @@ workflows:
           IPA=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' -type f -print -quit)
           TMP_DIR=$(mktemp -d)
           trap 'rm -rf "$TMP_DIR"' EXIT
+          # Compare the signed archive with the exported IPA to isolate export-time changes.
+          ARCHIVE_COUNT=$(find build/ios/xcarchive -maxdepth 1 -name '*.xcarchive' -type d 2>/dev/null | wc -l | tr -d ' ')
+          echo "ARCHIVE_COUNT=$ARCHIVE_COUNT"
+          if [ "$ARCHIVE_COUNT" = "1" ]; then
+            ARCHIVE=$(find build/ios/xcarchive -maxdepth 1 -name '*.xcarchive' -type d -print -quit)
+            ARCHIVE_APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)
+            ARCHIVE_WATCH=$(find "$ARCHIVE_APP" -type d -name '*.app' -path '*/Watch/*' -print -quit)
+            if [ -z "$ARCHIVE_WATCH" ]; then
+              ARCHIVE_WATCH=$(find "$ARCHIVE_APP" -type d -name '*.app' -path '*/PlugIns/*' -print -quit)
+            fi
+            echo "ARCHIVE_WATCH_APP=$ARCHIVE_WATCH"
+            if [ -n "$ARCHIVE_WATCH" ]; then
+              while IFS= read -r BUNDLE; do
+                echo "===== ARCHIVE BUNDLE: $BUNDLE ====="
+                codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
+                echo "ARCHIVE_CODESIGN_VERIFY_EXIT=$?"
+                if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
+                  shasum -a 256 "$BUNDLE/_CodeSignature/CodeResources"
+                else
+                  echo "ARCHIVE_MISSING_CODE_RESOURCES"
+                fi
+                if [ -f "$BUNDLE/embedded.mobileprovision" ]; then
+                  shasum -a 256 "$BUNDLE/embedded.mobileprovision"
+                  security cms -D -i "$BUNDLE/embedded.mobileprovision" 2>/dev/null | plutil -extract UUID raw -o - - 2>/dev/null || true
+                else
+                  echo "ARCHIVE_MISSING_EMBEDDED_PROFILE"
+                fi
+              done < <(find "$ARCHIVE_WATCH" -type d \( -name '*.app' -o -name '*.appex' \) -print)
+            fi
+          else
+            echo "ARCHIVE_NOT_UNIQUE_OR_NOT_FOUND; archive comparison skipped"
+          fi
           ditto -x -k "$IPA" "$TMP_DIR/ipa"
           WATCH_APP=$(find "$TMP_DIR/ipa/Payload" -type d -name '*.app' \( -path '*/Watch/*' -o -path '*/PlugIns/*' \) -print -quit)
           if [ -z "$WATCH_APP" ]; then
