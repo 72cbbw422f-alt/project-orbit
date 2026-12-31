@@ -137,14 +137,6 @@ struct WatchHomeView: View {
                 }
                 .font(.caption2)
                 .foregroundStyle(WatchPalette.muted)
-                if let title = weather.warningTitle {
-                    Label(title, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(warningColor(weather.warningLevel ?? "Gul"))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 3)
-                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -220,12 +212,6 @@ struct WatchHomeView: View {
         }
     }
 
-    private func warningColor(_ level: String) -> Color {
-        let value = level.lowercased()
-        if value.contains("röd") || value.contains("red") { return .red }
-        if value.contains("orange") || value.contains("orange") { return .orange }
-        return .yellow
-    }
 }
 
 private extension String {
