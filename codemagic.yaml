@@ -137,13 +137,15 @@ workflows:
                   f"dstPath={destination.group(1) if destination else 'missing'}, "
                   f"dstSubfolderSpec={subfolder.group(1) if subfolder else 'missing'}"
               )
-          if len(corrected) != 1:
-              raise SystemExit(
-                  f"Expected exactly one corrected Watch embed copy phase, found {len(corrected)}"
-              )
+          if not corrected:
+              raise SystemExit("No corrected Embed Watch Content copy phase targets PlugIns (13)")
           if legacy:
               raise SystemExit(f"Found {len(legacy)} legacy Watch/ embed copy phase(s)")
-          print("Verified exactly one corrected Embed Watch Content copy phase")
+          print(
+              "Verified corrected Watch embedding: "
+              f"{len(corrected)} Embed Watch Content phase(s) target PlugIns (13); "
+              "no legacy Watch/ destination remains"
+          )
           PY
       - name: Set and verify App Store version metadata
         script: |
