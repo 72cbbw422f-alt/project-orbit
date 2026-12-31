@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Compare sealed CodeResources hashes with the files in a signed Apple bundle."""
+"""Compare sealed CodeResources hashes with files in a signed Apple bundle."""
 from __future__ import annotations
 
 import base64
 import hashlib
 import plistlib
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 def decode_hash(value):
@@ -21,6 +21,7 @@ def decode_hash(value):
 
 
 def inspect(bundle: Path) -> int:
+    bundle = bundle.resolve()
     resources = bundle / "_CodeSignature" / "CodeResources"
     print(f"RESOURCE_HASH_AUDIT_BUNDLE={bundle}")
     if not resources.is_file():
@@ -34,42 +35,43 @@ def inspect(bundle: Path) -> int:
         print(f"RESOURCE_HASH_AUDIT_ERROR=Cannot parse CodeResources: {exc}")
         return 2
 
-    checked = 0
-    mismatches = 0
-    missing = 0
-    skipped = 0
-
-    # files2 is the modern resource-seal table. "files" is retained for
-    # compatibility with older seals and may contain the same paths.
     tables = []
-    if isinstance(manifest.get("files2"), dict):
-        tables.append(("files2", manifest["files2"]))
-    if isinstance(manifest.get("files"), dict):
-        tables.append(("files", manifest["files"]))
+    for name in ("files2", "files"):
+        value = manifest.get(name)
+        if isinstance(value, dict):
+            tables.append((name, value))
+    if not tables:
+        print("RESOURCE_HASH_AUDIT_ERROR=No files/files2 resource table found")
+        return 2
 
-    seen = set()
+    checked = mismatches = missing = skipped = unsafe = 0
     for table_name, entries in tables:
+        print(f"RESOURCE_HASH_TABLE={table_name} entries={len(entries)}")
         for relative, metadata in entries.items():
-            key = (relative, table_name)
-            if key in seen:
-                continue
-            seen.add(key)
-            if not isinstance(metadata, dict):
-                expected = decode_hash(metadata)
-                algorithm = "sha1"
-            elif "hash2" in metadata:
-                expected = decode_hash(metadata["hash2"])
-                algorithm = "sha256"
-            elif "hash" in metadata:
-                expected = decode_hash(metadata["hash"])
-                algorithm = "sha1"
-            else:
-                # Nested code seals use cdhash/requirement metadata and must
-                # be validated by codesign, not as ordinary file bytes.
-                skipped += 1
+            relative_path = PurePosixPath(relative)
+            if relative_path.is_absolute() or ".." in relative_path.parts:
+                unsafe += 1
+                print(f"UNSAFE_RESOURCE_PATH [{table_name}] {relative}")
                 continue
 
-            path = bundle / relative
+            if isinstance(metadata, dict):
+                if "hash2" in metadata:
+                    expected, algorithm = decode_hash(metadata["hash2"]), "sha256"
+                elif "hash" in metadata:
+                    expected, algorithm = decode_hash(metadata["hash"]), "sha1"
+                else:
+                    # Nested code is sealed by cdhash/requirements rather than
+                    # the ordinary byte hash checked here.
+                    skipped += 1
+                    continue
+            else:
+                expected, algorithm = decode_hash(metadata), "sha1"
+
+            path = bundle.joinpath(*relative_path.parts)
+            if path.is_symlink():
+                skipped += 1
+                print(f"SKIP_SYMLINK_CODESIGN_SPECIAL_CASE [{table_name}] {relative}")
+                continue
             if not path.is_file():
                 missing += 1
                 print(f"MISSING [{table_name}] {relative}")
@@ -85,15 +87,17 @@ def inspect(bundle: Path) -> int:
                 mismatches += 1
                 print(
                     f"HASH_MISMATCH [{table_name}] {relative} "
-                    f"algorithm={algorithm} expected={base64.b64encode(expected).decode()} "
+                    f"algorithm={algorithm} "
+                    f"expected={base64.b64encode(expected).decode()} "
                     f"actual={base64.b64encode(digest).decode()}"
                 )
 
     print(
         f"RESOURCE_HASH_AUDIT_SUMMARY checked={checked} "
-        f"mismatches={mismatches} missing={missing} skipped={skipped}"
+        f"mismatches={mismatches} missing={missing} "
+        f"skipped={skipped} unsafe_paths={unsafe}"
     )
-    return 1 if mismatches or missing else 0
+    return 1 if mismatches or missing or unsafe else 0
 
 
 if __name__ == "__main__":
