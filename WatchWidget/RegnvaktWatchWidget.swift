@@ -9,138 +9,123 @@ private struct WeatherComplicationEntry: TimelineEntry {
 }
 
 private struct WeatherComplicationProvider: TimelineProvider {
-    func placeholder(in context: Context) -> WeatherComplicationEntry {
-        WeatherComplicationEntry(date: .now, payload: nil)
-    }
-
+    func placeholder(in context: Context) -> WeatherComplicationEntry { .init(date: .now, payload: nil) }
     func getSnapshot(in context: Context, completion: @escaping (WeatherComplicationEntry) -> Void) {
-        completion(WeatherComplicationEntry(date: .now, payload: loadPayload()))
+        completion(.init(date: .now, payload: loadPayload()))
     }
-
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherComplicationEntry>) -> Void) {
-        let entry = WeatherComplicationEntry(date: .now, payload: loadPayload())
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: .now) ?? .now.addingTimeInterval(1800)
-        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+        completion(Timeline(entries: [.init(date: .now, payload: loadPayload())],
+                           policy: .after(Date.now.addingTimeInterval(30 * 60))))
     }
-
     private func loadPayload() -> WatchWeatherPayload? {
-        guard let data = UserDefaults(suiteName: weatherAppGroup)?.data(forKey: "Regnvakt.watch.weather.v1") else {
-            return nil
-        }
+        guard let data = UserDefaults(suiteName: weatherAppGroup)?.data(forKey: "Regnvakt.watch.weather.v1") else { return nil }
         return try? JSONDecoder().decode(WatchWeatherPayload.self, from: data)
     }
 }
 
-private struct WeatherComplicationView: View {
+private struct RiskComplicationView: View {
     @Environment(\.widgetFamily) private var family
     let entry: WeatherComplicationEntry
+    let kind: WatchRiskKind
+
+    private var selected: WatchRisk? { entry.payload?.risk(kind) }
+    private var active: Bool { selected?.isActive == true && selected?.isAvailable == true }
+    private var tint: Color { active ? (kind == .ice || kind == .heat || kind == .storm ? .orange : .cyan) : .secondary }
 
     var body: some View {
         Group {
-            if let weather = entry.payload {
-                if family == .accessoryInline {
-                    Text(Image(systemName: weather.condition.complicationSymbol))
-                        + Text(" \(weather.temperature)°")
-                        + (weather.warningTitle == nil ? Text("") : Text(Image(systemName: "exclamationmark.triangle.fill")))
-                } else {
-                    VStack(spacing: 5) {
-                        HStack(alignment: .center, spacing: 0) {
-                            metric(
-                                symbol: "wind",
-                                value: "\(Int(weather.wind.rounded()))",
-                                unit: "m/s",
-                                tint: .cyan
-                            )
-                            metric(
-                                symbol: weather.condition.complicationSymbol,
-                                value: "\(weather.temperature)°",
-                                unit: "Väder",
-                                tint: .white
-                            )
-                            VStack(spacing: 2) {
-                                ZStack(alignment: .topTrailing) {
-                                    Image(systemName: "umbrella.fill")
-                                        .font(.system(size: 17, weight: .semibold))
-                                        .foregroundStyle(Color.cyan)
-                                    Circle()
-                                        .fill(weather.warningTitle == nil ? Color.green : warningTint(weather.warningLevel))
-                                        .frame(width: 6, height: 6)
-                                        .overlay(Circle().stroke(Color.black.opacity(0.65), lineWidth: 1))
-                                        .offset(x: 3, y: -2)
-                                }
-                                Text(weather.warningTitle == nil ? "Lugn" : "Varning")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(weather.warningTitle == nil ? Color.green : warningTint(weather.warningLevel))
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        Text(weather.place)
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 2)
-                }
+            if kind == .combined {
+                combined
             } else {
-                Label("--°", systemImage: "cloud")
+                individual
             }
         }
-        .widgetURL(URL(string: "regnvakt://weather"))
+        .widgetURL(URL(string: "vadervakt://weather-watches"))
     }
-}
 
-private extension WeatherComplicationView {
-    func metric(symbol: String, value: String, unit: String, tint: Color) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(tint)
-                .frame(height: 19)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            Text(unit)
-                .font(.system(size: 8, weight: .medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+    @ViewBuilder private var individual: some View {
+        switch family {
+        case .accessoryInline:
+            Label(selected?.isAvailable == false ? "\(kind.title): Ej tillgänglig" : (active ? "\(kind.title): Risk" : "\(kind.title): Lugnt"),
+                  systemImage: kind.symbol)
+        case .accessoryCircular:
+            VStack(spacing: 2) {
+                Image(systemName: kind.symbol).font(.system(size: 19, weight: .semibold))
+                Text(selected?.isAvailable == false ? "—" : (active ? "RISK" : "OK"))
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(tint)
+        default:
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Image(systemName: kind.symbol).foregroundStyle(tint)
+                    Text(kind.title.uppercased()).font(.system(size: 10, weight: .bold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Circle().fill(tint).frame(width: 6, height: 6)
+                }
+                Text(selected?.isAvailable == false ? "Datakälla saknas" : (active ? "Risk upptäckt" : "Ingen risk just nu"))
+                    .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(entry.payload?.place ?? "Vädervakt")
+                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .padding(.horizontal, 2)
         }
-        .frame(maxWidth: .infinity)
     }
 
-    func warningTint(_ level: String?) -> Color {
-        let value = (level ?? "").lowercased()
-        if value.contains("röd") || value.contains("red") { return .red }
-        if value.contains("orange") { return .orange }
-        return .yellow
+    @ViewBuilder private var combined: some View {
+        let risks = entry.payload?.activeRisks ?? []
+        switch family {
+        case .accessoryInline:
+            if risks.isEmpty { Label("Vädervakterna: Lugnt", systemImage: "checkmark.circle") }
+            else { Label("\(risks.count) aktiva väderrisker", systemImage: "exclamationmark.triangle.fill") }
+        case .accessoryCircular:
+            VStack(spacing: 1) {
+                Image(systemName: risks.isEmpty ? "checkmark" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 17, weight: .bold))
+                Text("\(risks.count)").font(.system(size: 11, weight: .bold, design: .rounded))
+            }.foregroundStyle(risks.isEmpty ? Color.secondary : Color.orange)
+        default:
+            VStack(alignment: .leading, spacing: 4) {
+                Text("VÄDERVAKTERNA").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                if risks.isEmpty {
+                    Label("Inga aktiva risker", systemImage: "checkmark.circle").font(.system(size: 12, weight: .semibold))
+                } else {
+                    ForEach(Array(risks.prefix(3))) { risk in
+                        Label(risk.kind.title, systemImage: risk.kind.symbol)
+                            .font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                    }
+                    if risks.count > 3 { Text("+\(risks.count - 3) till").font(.system(size: 9)).foregroundStyle(.secondary) }
+                }
+            }.padding(.horizontal, 2)
+        }
     }
 }
 
-private extension String {
-    var complicationSymbol: String {
-        let value = lowercased()
-        if value.contains("åska") || value.contains("thunder") { return "cloud.bolt.rain.fill" }
-        if value.contains("snö") || value.contains("snow") { return "cloud.snow.fill" }
-        if value.contains("regn") || value.contains("rain") || value.contains("skur") { return "cloud.rain.fill" }
-        if value.contains("dimma") || value.contains("fog") { return "cloud.fog.fill" }
-        if value.contains("moln") || value.contains("cloud") { return "cloud.fill" }
-        if value.contains("sol") || value.contains("clear") { return "sun.max.fill" }
-        return "cloud.sun.fill"
+private struct RiskWidget: Widget {
+    let kind: WatchRiskKind
+    var widgetKind: String { "RegnvaktRisk-\(kind.rawValue)" }
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: widgetKind, provider: WeatherComplicationProvider()) { entry in
+            RiskComplicationView(entry: entry, kind: kind)
+        }
+        .configurationDisplayName(kind.title)
+        .description("Vädervakten för \(kind.title.lowercased()).")
+        .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 }
 
 @main
-struct RegnvaktWatchWidget: Widget {
-    let kind = "RegnvaktWeatherComplication"
-
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: WeatherComplicationProvider()) { entry in
-            WeatherComplicationView(entry: entry)
-        }
-        .configurationDisplayName("Väder")
-        .description("Vind, väder och Vädervakts varningsstatus på urtavlan.")
-        .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
+struct RegnvaktWatchWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        RiskWidget(kind: .ice)
+        RiskWidget(kind: .wind)
+        RiskWidget(kind: .thunder)
+        RiskWidget(kind: .snow)
+        RiskWidget(kind: .frost)
+        RiskWidget(kind: .heat)
+        RiskWidget(kind: .heavyRain)
+        RiskWidget(kind: .highWater)
+        RiskWidget(kind: .storm)
+        RiskWidget(kind: .combined)
     }
 }
