@@ -172,6 +172,9 @@ workflows:
       - name: Diagnose exported Watch app signature
         script: |
           set -uo pipefail
+          mkdir -p /tmp/xcodebuild_logs
+          RESOURCE_AUDIT_LOG=/tmp/xcodebuild_logs/watch-resource-audit.log
+          : > "$RESOURCE_AUDIT_LOG"
           IPA_COUNT=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' -type f | wc -l | tr -d ' ')
           if [ "$IPA_COUNT" != "1" ]; then
             echo "Expected exactly one IPA for signature diagnostics, found $IPA_COUNT"
@@ -196,7 +199,7 @@ workflows:
                 echo "===== ARCHIVE BUNDLE: $BUNDLE ====="
                 codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
                 echo "ARCHIVE_CODESIGN_VERIFY_EXIT=$?"
-                python3 scripts/diagnose_codesign_resources.py "$BUNDLE" || true
+                python3 scripts/diagnose_codesign_resources.py "$BUNDLE" 2>&1 | tee -a "$RESOURCE_AUDIT_LOG" || true
                 if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
                   shasum -a 256 "$BUNDLE/_CodeSignature/CodeResources"
                 else
@@ -226,7 +229,7 @@ workflows:
             codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
             VERIFY_STATUS=$?
             echo "CODESIGN_VERIFY_EXIT=$VERIFY_STATUS"
-            python3 scripts/diagnose_codesign_resources.py "$BUNDLE" || true
+            python3 scripts/diagnose_codesign_resources.py "$BUNDLE" 2>&1 | tee -a "$RESOURCE_AUDIT_LOG" || true
             echo "--- CodeResources inventory ---"
             if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
               plutil -lint "$BUNDLE/_CodeSignature/CodeResources" 2>&1 || true
