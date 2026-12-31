@@ -49,7 +49,7 @@ final class WatchWeatherStore: NSObject, ObservableObject, WCSessionDelegate {
         weather = payload
         UserDefaults.standard.set(data, forKey: cacheKey)
         UserDefaults(suiteName: "group.app.walnut8211.vadra")?.set(data, forKey: cacheKey)
-        WatchRiskKind.allCases.forEach { kind in WidgetCenter.shared.reloadTimelines(ofKind: "RegnvaktRisk-\\(kind.rawValue)") }
+        WatchRiskKind.allCases.forEach { kind in WidgetCenter.shared.reloadTimelines(ofKind: "RegnvaktRisk-\(kind.rawValue)") }
     }
 }
 
@@ -82,9 +82,7 @@ struct WatchHomeView: View {
                     currentWeather(weather)
                     hourlyForecast(weather)
                     details(weather)
-                    if let warning = weather.warningTitle {
-                        warningView(warning, level: weather.warningLevel ?? "Gul")
-                    }
+                    riskWatches(weather)
                 }
                 .tabViewStyle(.page)
             } else {
