@@ -97,6 +97,12 @@ targets:
   RegnvaktWatch:
     type: application
     platform: watchOS
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleIconName: AppIcon
+        CFBundleIconFiles:
+          - AppIcon
     sources:
       - path: WatchApp
       - path: VADER/WatchWeatherPayload.swift
