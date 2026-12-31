@@ -152,12 +152,9 @@ workflows:
       - name: Set and verify App Store version metadata
         script: |
           set -euo pipefail
-          if [ -z "${PROJECT_BUILD_NUMBER:-}" ]; then
-            echo "PROJECT_BUILD_NUMBER is missing from Codemagic environment"
-            exit 1
-          fi
-          BUILD_NO="$PROJECT_BUILD_NUMBER"
-          echo "Setting Regnvakt version 1.3 build $BUILD_NO"
+          # This release is explicitly locked to 1.3 (build 10).
+          BUILD_NO="10"
+          echo "Setting Vädervakt version 1.3 build $BUILD_NO"
           # XcodeGen projects with GENERATE_INFOPLIST_FILE=YES can make agvtool
           # interpret the YES build setting as a project path. Set the app metadata directly.
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.3" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.3" VADER/Info.plist
@@ -280,8 +277,10 @@ workflows:
           print(f"IPA version: {version}")
           print(f"IPA build: {build}")
 
-          if version != "1.3" or not build or not str(build).isdigit():
-              raise SystemExit("IPA is missing valid App Store version metadata")
+          if version != "1.3" or str(build) != "10":
+              raise SystemExit(
+                  f"Expected Vädervakt 1.3 (build 10), got {version} (build {build})"
+              )
           if bundle_id != "app.walnut8211.vadra":
               raise SystemExit(f"Unexpected main app bundle identifier: {bundle_id}")
 
