@@ -257,34 +257,49 @@ workflows:
               raise SystemExit(f"Expected exactly one IPA, found {len(ipas)}")
 
           with zipfile.ZipFile(ipas[0]) as archive:
-              # Match only the top-level application. Embedded Watch apps and extensions
-              # also contain Info.plist files, but are not additional main applications.
-              candidates = [
-                  name for name in archive.namelist()
-                  if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)
+              names = archive.namelist()
+              top = [n for n in names if re.fullmatch(r"Payload/[^/]+\\.app/Info\\.plist", n)]
+              watch = [n for n in names if re.fullmatch(r"Payload/[^/]+\\.app/Watch/[^/]+\\.app/Info\\.plist", n)]
+              widget = [n for n in names if re.fullmatch(r"Payload/[^/]+\\.app/Watch/[^/]+\\.app/PlugIns/[^/]+\\.appex/Info\\.plist", n)]
+              for label, matches in (("main app", top), ("Watch app under Watch/", watch), ("Watch widget", widget)):
+                  if len(matches) != 1:
+                      raise SystemExit(f"Expected exactly one {label} Info.plist, found {len(matches)}: {matches}")
+              main_info, watch_info, widget_info = [
+                  plistlib.loads(archive.read(matches[0])) for matches in (top, watch, widget)
               ]
-              if len(candidates) != 1:
-                  raise SystemExit(
-                      "Expected exactly one top-level app Info.plist, "
-                      f"found {len(candidates)}: {candidates}"
-                  )
-              info = plistlib.loads(archive.read(candidates[0]))
 
-          version = info.get("CFBundleShortVersionString")
-          build = info.get("CFBundleVersion")
-          bundle_id = info.get("CFBundleIdentifier")
-          print(f"Main app bundle ID: {bundle_id}")
-          print(f"IPA version: {version}")
-          print(f"IPA build: {build}")
+          expected_ids = (
+              (main_info, "app.walnut8211.vadra", "main app"),
+              (watch_info, "app.walnut8211.vadra.watchkitapp", "Watch app"),
+              (widget_info, "app.walnut8211.vadra.watchkitapp.widget", "Watch widget"),
+          )
+          for info, expected_id, label in expected_ids:
+              actual_id = info.get("CFBundleIdentifier")
+              version = info.get("CFBundleShortVersionString")
+              build = info.get("CFBundleVersion")
+              print(f"{label}: bundle={actual_id}, version={version}, build={build}")
+              if actual_id != expected_id:
+                  raise SystemExit(f"Unexpected {label} bundle identifier: {actual_id}")
+              if version != "1.4" or str(build) != "1":
+                  raise SystemExit(f"Expected {label} 1.4 (build 1), got {version} (build {build})")
 
-          if version != "1.4" or str(build) != "1":
-              raise SystemExit(
-                  f"Expected Vädervakt 1.4 (build 1), got {version} (build {build})"
-              )
-          if bundle_id != "app.walnut8211.vadra":
-              raise SystemExit(f"Unexpected main app bundle identifier: {bundle_id}")
+          required_orientations = {
+              "UIInterfaceOrientationPortrait",
+              "UIInterfaceOrientationPortraitUpsideDown",
+              "UIInterfaceOrientationLandscapeLeft",
+              "UIInterfaceOrientationLandscapeRight",
+          }
+          actual_orientations = set(main_info.get("UISupportedInterfaceOrientations", []))
+          if not required_orientations.issubset(actual_orientations):
+              raise SystemExit(f"Main app is missing iPad orientations: {sorted(required_orientations - actual_orientations)}")
 
-          print("Verified top-level IPA app metadata; embedded Watch/extension plists were correctly excluded.")
+          if watch_info.get("CFBundleIconName") != "AppIcon" or "AppIcon" not in watch_info.get("CFBundleIconFiles", []):
+              raise SystemExit("Watch app icon metadata is incomplete")
+          extension_point = widget_info.get("NSExtension", {}).get("NSExtensionPointIdentifier")
+          if extension_point != "com.apple.widgetkit-extension":
+              raise SystemExit(f"Watch widget extension point is missing or incorrect: {extension_point}")
+
+          print("Verified IPA: version/build, Watch folder layout, Watch icon, widget extension point and iPad orientations.")
           PY
     artifacts:
       - build/ios/ipa/*.ipa
