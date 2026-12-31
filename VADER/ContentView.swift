@@ -22,9 +22,6 @@ struct ContentView: View {
     @State private var showingNationalWarnings = false
     @AppStorage("Regnvakt.notifications.hasUnread") private var hasUnreadNotifications = false
     @AppStorage("Regnvakt.smhi.hasNewNationalWarnings") private var hasNewNationalWarnings = false
-    @AppStorage("Regnvakt.smhi.active") private var smhiWarningActive = false
-    @AppStorage("Regnvakt.smhi.level") private var smhiWarningLevel = ""
-    @AppStorage("Regnvakt.smhi.summary") private var smhiWarningSummary = ""
     @AppStorage("Regnvakt.notifications.rain") private var rainWatchEnabled = true
     @AppStorage("Regnvakt.notifications.snow") private var snowWatchEnabled = true
     @AppStorage("Regnvakt.notifications.wind") private var windWatchEnabled = true
@@ -34,12 +31,7 @@ struct ContentView: View {
 
     private func syncWatchWeather() {
         guard let snapshot = weatherModel.snapshot else { return }
-        RegnvaktWatchBridge.shared.update(
-            snapshot: snapshot,
-            hours: weatherModel.hours,
-            warningTitle: smhiWarningActive ? (smhiWarningSummary.isEmpty ? "SMHI-varning aktiv" : smhiWarningSummary) : nil,
-            warningLevel: smhiWarningActive ? smhiWarningLevel : nil
-        )
+        RegnvaktWatchBridge.shared.update(snapshot: snapshot, hours: weatherModel.hours)
     }
 
     private func openNotificationPlace(locationID: String, place: String) {
