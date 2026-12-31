@@ -196,6 +196,7 @@ workflows:
                 echo "===== ARCHIVE BUNDLE: $BUNDLE ====="
                 codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
                 echo "ARCHIVE_CODESIGN_VERIFY_EXIT=$?"
+                python3 scripts/diagnose_codesign_resources.py "$BUNDLE" || true
                 if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
                   shasum -a 256 "$BUNDLE/_CodeSignature/CodeResources"
                 else
@@ -225,6 +226,7 @@ workflows:
             codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
             VERIFY_STATUS=$?
             echo "CODESIGN_VERIFY_EXIT=$VERIFY_STATUS"
+            python3 scripts/diagnose_codesign_resources.py "$BUNDLE" || true
             echo "--- CodeResources inventory ---"
             if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
               plutil -lint "$BUNDLE/_CodeSignature/CodeResources" 2>&1 || true
