@@ -258,9 +258,9 @@ workflows:
 
           with zipfile.ZipFile(ipas[0]) as archive:
               names = archive.namelist()
-              top = [n for n in names if re.fullmatch(r"Payload/[^/]+\\.app/Info\\.plist", n)]
-              watch = [n for n in names if re.fullmatch(r"Payload/[^/]+\\.app/Watch/[^/]+\\.app/Info\\.plist", n)]
-              widget = [n for n in names if re.fullmatch(r"Payload/[^/]+\\.app/Watch/[^/]+\\.app/PlugIns/[^/]+\\.appex/Info\\.plist", n)]
+              top = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+              watch = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Watch/[^/]+\.app/Info\.plist", n)]
+              widget = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Watch/[^/]+\.app/PlugIns/[^/]+\.appex/Info\.plist", n)]
               for label, matches in (("main app", top), ("Watch app under Watch/", watch), ("Watch widget", widget)):
                   if len(matches) != 1:
                       raise SystemExit(f"Expected exactly one {label} Info.plist, found {len(matches)}: {matches}")
