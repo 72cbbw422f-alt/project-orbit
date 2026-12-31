@@ -57,6 +57,24 @@ struct WatchWeatherPayload: Codable {
 
     func risk(_ kind: WatchRiskKind) -> WatchRisk? { risks.first { $0.kind == kind } }
     var activeRisks: [WatchRisk] { risks.filter { $0.isAvailable && $0.isActive } }
+
+    private enum CodingKeys: String, CodingKey {
+        case place, condition, temperature, feelsLike, wind, windDirection, humidity, updatedAt, risks, hours
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        place = try values.decode(String.self, forKey: .place)
+        condition = try values.decode(String.self, forKey: .condition)
+        temperature = try values.decode(Int.self, forKey: .temperature)
+        feelsLike = try values.decode(Int.self, forKey: .feelsLike)
+        wind = try values.decode(Double.self, forKey: .wind)
+        windDirection = try values.decode(String.self, forKey: .windDirection)
+        humidity = try values.decode(Int.self, forKey: .humidity)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        risks = try values.decodeIfPresent([WatchRisk].self, forKey: .risks) ?? []
+        hours = try values.decode([WatchHour].self, forKey: .hours)
+    }
 }
 
 struct WatchHour: Codable, Identifiable {
