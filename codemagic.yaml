@@ -78,30 +78,30 @@ workflows:
         script: |
           set -euo pipefail
           npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024 -- flatten "#031126"
+          mkdir -p WatchApp/Assets.xcassets/AppIcon.appiconset
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "WatchApp/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024 -- flatten "#031126"
           python3 - <<'PY'
           import struct
           from pathlib import Path
-          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
-          data = icon.read_bytes()
-          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
-              raise SystemExit("App icon is not a valid PNG")
-          width, height = struct.unpack(">II", data[16:24])
-          if (width, height) != (1024, 1024):
-              raise SystemExit(f"Unexpected app icon dimensions: {width}x{height}")
-          import subprocess
-          channels = subprocess.check_output(["sips", "-g", "format", str(icon)], text=True)
-          print(channels)
-          # Decode PNG color type directly: type 6 is RGBA and is not accepted by App Store.
-          color_type = data[25]
-          if color_type not in (2, 0):
-              raise SystemExit(f"App icon PNG still has alpha or unsupported color type: {color_type}")
-          print("Verified opaque 1024x1024 App Store icon")
+          for icon in (
+              Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png"),
+              Path("WatchApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png"),
+          ):
+              data = icon.read_bytes()
+              if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+                  raise SystemExit(f"App icon is not a valid PNG: {icon}")
+              width, height = struct.unpack(">II", data[16:24])
+              if (width, height) != (1024, 1024):
+                  raise SystemExit(f"Unexpected app icon dimensions for {icon}: {width}x{height}")
+              if data[25] not in (2, 0):
+                  raise SystemExit(f"App icon PNG still has alpha or unsupported color type: {icon}")
+              print(f"Verified opaque 1024x1024 icon: {icon}")
           PY
       - name: Generate Xcode project
         script: |
           set -euo pipefail
           xcodegen generate
-          python3 -m py_compile scripts/fix_watch_app_embedding.py scripts/diagnose_codesign_resources.py
+          python3 -m py_compile scripts/diagnose_codesign_resources.py
           echo "Verified Python diagnostics scripts compile"
           python3 - <<'PY'
           from pathlib import Path
@@ -119,17 +119,17 @@ workflows:
           ]
           corrected = [
               m for m in named
-              if 'dstPath = "";' in m.group(3)
-              and "dstSubfolderSpec = 13;" in m.group(3)
+              if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in m.group(3)
+              and "dstSubfolderSpec = 16;" in m.group(3)
           ]
           legacy = [
               m for m in named
-              if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in m.group(3)
-              or "dstSubfolderSpec = 16;" in m.group(3)
+              if 'dstPath = "";' in m.group(3)
+              or "dstSubfolderSpec = 13;" in m.group(3)
           ]
           print(f"Embed Watch Content copy phase count: {len(named)}")
-          print(f"Corrected PlugIns (13) phase count: {len(corrected)}")
-          print(f"Legacy Watch (16) phase count: {len(legacy)}")
+          print(f"Corrected Watch (16) phase count: {len(corrected)}")
+          print(f"Legacy PlugIns (13) phase count: {len(legacy)}")
           for index, match in enumerate(named, start=1):
               body = match.group(3)
               destination = re.search(r"(?m)^\s*dstPath = (.*);$", body)
@@ -140,13 +140,13 @@ workflows:
                   f"dstSubfolderSpec={subfolder.group(1) if subfolder else 'missing'}"
               )
           if not corrected:
-              raise SystemExit("No corrected Embed Watch Content copy phase targets PlugIns (13)")
+              raise SystemExit("No corrected Embed Watch Content copy phase targets Watch (16)")
           if legacy:
-              raise SystemExit(f"Found {len(legacy)} legacy Watch/ embed copy phase(s)")
+              raise SystemExit(f"Found {len(legacy)} legacy PlugIns/ embed copy phase(s)")
           print(
               "Verified corrected Watch embedding: "
               f"{len(corrected)} Embed Watch Content phase(s) target PlugIns (13); "
-              "no legacy Watch/ destination remains"
+              "no legacy PlugIns/ destination remains"
           )
           PY
       - name: Set and verify App Store version metadata
