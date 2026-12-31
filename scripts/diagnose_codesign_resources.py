@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare sealed CodeResources hashes with files in a signed Apple bundle."""
+"""Audit ordinary sealed resources without misclassifying signed executables."""
 from __future__ import annotations
 
 import base64
@@ -31,10 +31,14 @@ def inspect(bundle: Path) -> int:
     try:
         with resources.open("rb") as stream:
             manifest = plistlib.load(stream)
+        with (bundle / "Info.plist").open("rb") as stream:
+            info = plistlib.load(stream)
     except Exception as exc:
-        print(f"RESOURCE_HASH_AUDIT_ERROR=Cannot parse CodeResources: {exc}")
+        print(f"RESOURCE_HASH_AUDIT_ERROR=Cannot parse bundle metadata: {exc}")
         return 2
 
+    executable = info.get("CFBundleExecutable")
+    print(f"RESOURCE_HASH_AUDIT_EXECUTABLE={executable!r}")
     tables = []
     for name in ("files2", "files"):
         value = manifest.get(name)
@@ -54,15 +58,21 @@ def inspect(bundle: Path) -> int:
                 print(f"UNSAFE_RESOURCE_PATH [{table_name}] {relative}")
                 continue
 
+            # Apple's executable seal is a code-signing special case, not a
+            # raw file digest. Let codesign verify it; do not compare bytes.
+            if relative == executable:
+                skipped += 1
+                print(f"SKIP_EXECUTABLE_CODESIGN_SPECIAL_CASE [{table_name}] {relative}")
+                continue
+
             if isinstance(metadata, dict):
                 if "hash2" in metadata:
                     expected, algorithm = decode_hash(metadata["hash2"]), "sha256"
                 elif "hash" in metadata:
                     expected, algorithm = decode_hash(metadata["hash"]), "sha1"
                 else:
-                    # Nested code is sealed by cdhash/requirements rather than
-                    # the ordinary byte hash checked here.
                     skipped += 1
+                    print(f"SKIP_NESTED_CODE_SEAL [{table_name}] {relative}")
                     continue
             else:
                 expected, algorithm = decode_hash(metadata), "sha1"
