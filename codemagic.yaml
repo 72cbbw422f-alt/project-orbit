@@ -145,7 +145,7 @@ workflows:
               raise SystemExit(f"Found {len(legacy)} legacy PlugIns/ embed copy phase(s)")
           print(
               "Verified corrected Watch embedding: "
-              f"{len(corrected)} Embed Watch Content phase(s) target PlugIns (13); "
+              f"{len(corrected)} Embed Watch Content phase(s) target Watch (16); "
               "no legacy PlugIns/ destination remains"
           )
           PY
