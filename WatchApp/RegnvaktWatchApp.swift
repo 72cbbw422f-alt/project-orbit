@@ -49,7 +49,7 @@ final class WatchWeatherStore: NSObject, ObservableObject, WCSessionDelegate {
         weather = payload
         UserDefaults.standard.set(data, forKey: cacheKey)
         UserDefaults(suiteName: "group.app.walnut8211.vadra")?.set(data, forKey: cacheKey)
-        WidgetCenter.shared.reloadTimelines(ofKind: "RegnvaktWeatherComplication")
+        WatchRiskKind.allCases.forEach { kind in WidgetCenter.shared.reloadTimelines(ofKind: "RegnvaktRisk-\\(kind.rawValue)") }
     }
 }
 
@@ -194,16 +194,23 @@ struct WatchHomeView: View {
         .padding(.horizontal, 3)
     }
 
-    private func warningView(_ title: String, level: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 30))
-                .foregroundStyle(warningColor(level))
-            Text("SMHI-VARNING").font(.caption2.weight(.bold)).foregroundStyle(WatchPalette.muted)
-            Text(level.uppercased()).font(.headline).foregroundStyle(warningColor(level))
-            Text(title).font(.footnote).multilineTextAlignment(.center)
+    private func riskWatches(_ weather: WatchWeatherPayload) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("VÄDERVAKTERNA").font(.caption2.weight(.bold)).foregroundStyle(WatchPalette.muted)
+                ForEach(weather.risks.filter { $0.isAvailable && $0.isActive }) { risk in
+                    Label(risk.kind.title, systemImage: risk.kind.symbol)
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                }
+                if weather.activeRisks.isEmpty {
+                    Label("Inga aktiva risker", systemImage: "checkmark.circle")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(WatchPalette.muted)
+                }
+                if let water = weather.risk(.highWater), !water.isAvailable {
+                    Text("Högt vatten: datakälla saknas").font(.caption2).foregroundStyle(WatchPalette.muted)
+                }
+            }.padding(.horizontal, 5).padding(.top, 8)
         }
-        .padding()
     }
 
     private func detail(_ title: String, value: String, symbol: String) -> some View {
