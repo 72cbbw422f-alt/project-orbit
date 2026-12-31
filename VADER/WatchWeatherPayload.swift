@@ -58,6 +58,20 @@ struct WatchWeatherPayload: Codable {
     func risk(_ kind: WatchRiskKind) -> WatchRisk? { risks.first { $0.kind == kind } }
     var activeRisks: [WatchRisk] { risks.filter { $0.isAvailable && $0.isActive } }
 
+    init(place: String, condition: String, temperature: Int, feelsLike: Int, wind: Double,
+         windDirection: String, humidity: Int, updatedAt: Date, risks: [WatchRisk], hours: [WatchHour]) {
+        self.place = place
+        self.condition = condition
+        self.temperature = temperature
+        self.feelsLike = feelsLike
+        self.wind = wind
+        self.windDirection = windDirection
+        self.humidity = humidity
+        self.updatedAt = updatedAt
+        self.risks = risks
+        self.hours = hours
+    }
+
     private enum CodingKeys: String, CodingKey {
         case place, condition, temperature, feelsLike, wind, windDirection, humidity, updatedAt, risks, hours
     }
