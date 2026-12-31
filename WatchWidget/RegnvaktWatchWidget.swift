@@ -43,31 +43,78 @@ private struct WeatherComplicationView: View {
                         + Text(" \(weather.temperature)°")
                         + (weather.warningTitle == nil ? Text("") : Text(Image(systemName: "exclamationmark.triangle.fill")))
                 } else {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 4) {
-                            Image(systemName: weather.condition.complicationSymbol)
-                            Text("\(weather.temperature)°")
-                                .font(.headline)
-                            if weather.warningTitle != nil {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.yellow)
+                    VStack(spacing: 5) {
+                        HStack(alignment: .center, spacing: 0) {
+                            metric(
+                                symbol: "wind",
+                                value: "\(Int(weather.wind.rounded()))",
+                                unit: "m/s",
+                                tint: .cyan
+                            )
+                            metric(
+                                symbol: weather.condition.complicationSymbol,
+                                value: "\(weather.temperature)°",
+                                unit: "Väder",
+                                tint: .white
+                            )
+                            VStack(spacing: 2) {
+                                ZStack(alignment: .topTrailing) {
+                                    Image(systemName: "umbrella.fill")
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(Color.cyan)
+                                    Circle()
+                                        .fill(weather.warningTitle == nil ? Color.green : warningTint(weather.warningLevel))
+                                        .frame(width: 6, height: 6)
+                                        .overlay(Circle().stroke(Color.black.opacity(0.65), lineWidth: 1))
+                                        .offset(x: 3, y: -2)
+                                }
+                                Text(weather.warningTitle == nil ? "Lugn" : "Varning")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(weather.warningTitle == nil ? Color.green : warningTint(weather.warningLevel))
+                                    .lineLimit(1)
                             }
+                            .frame(maxWidth: .infinity)
                         }
                         Text(weather.place)
-                            .font(.caption2)
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
-                        if let warning = weather.warningTitle {
-                            Text(warning)
-                                .font(.caption2)
-                                .lineLimit(1)
-                        }
                     }
+                    .padding(.horizontal, 2)
                 }
             } else {
                 Label("--°", systemImage: "cloud")
             }
         }
         .widgetURL(URL(string: "regnvakt://weather"))
+    }
+}
+
+private extension WeatherComplicationView {
+    func metric(symbol: String, value: String, unit: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(tint)
+                .frame(height: 19)
+            Text(value)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(unit)
+                .font(.system(size: 8, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    func warningTint(_ level: String?) -> Color {
+        let value = (level ?? "").lowercased()
+        if value.contains("röd") || value.contains("red") { return .red }
+        if value.contains("orange") { return .orange }
+        return .yellow
     }
 }
 
@@ -93,7 +140,7 @@ struct RegnvaktWatchWidget: Widget {
             WeatherComplicationView(entry: entry)
         }
         .configurationDisplayName("Väder")
-        .description("Visa väder och SMHI-varning på urtavlan.")
+        .description("Vind, väder och Vädervakts varningsstatus på urtavlan.")
         .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 }
