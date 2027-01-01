@@ -1,7 +1,7 @@
-name: Build Vädervakt iOS
+name: Build Vädervakten iOS
 
 on:
-  # Validate all Vädervakt source changes on the active work branch and main.
+  # Validate all Vädervakten source changes on the active work branch and main.
   # Pull requests targeting main are also validated before merge.
   push:
     branches: [main, feature/frost-notification-audit]
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    name: Build unsigned Vädervakt app
+    name: Build unsigned Vädervakten app
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -39,11 +39,11 @@ jobs:
           sudo install "$XCODEGEN_BIN" /usr/local/bin/xcodegen
           xcodegen --version
 
-      - name: Render original Vädervakt app icon
+      - name: Render original Vädervakten app icon
         run: |
           npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
 
-      - name: Verify rendered Vädervakt app icon
+      - name: Verify rendered Vädervakten app icon
         run: |
           sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           python3 - <<'PY'
@@ -59,7 +59,7 @@ jobs:
               raise SystemExit(f"Unexpected app icon dimensions: {width}x{height}")
           if len(data) < 20000:
               raise SystemExit(f"Rendered app icon looks unexpectedly small: {len(data)} bytes")
-          print(f"Verified rendered 1024x1024 Vädervakt icon ({len(data)} bytes)")
+          print(f"Verified rendered 1024x1024 Vädervakten icon ({len(data)} bytes)")
           PY
 
       - name: Generate Xcode project
@@ -126,7 +126,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${SIMULATOR_ID}" \
             -parallel-testing-enabled NO \
             -maximum-concurrent-test-simulator-destinations 1 \
-            -resultBundlePath "$RUNNER_TEMP/VädervaktTests.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/VädervaktenTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             test
 
@@ -140,7 +140,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${IPAD_SIMULATOR_ID}" \
             -parallel-testing-enabled NO \
             -maximum-concurrent-test-simulator-destinations 1 \
-            -resultBundlePath "$RUNNER_TEMP/Vädervakt-iPad-Tests.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/Vädervakten-iPad-Tests.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             test
 
@@ -150,7 +150,7 @@ jobs:
           BUILD_VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-          echo "Building Vädervakt version $APP_VERSION ($BUILD_VERSION)"
+          echo "Building Vädervakten version $APP_VERSION ($BUILD_VERSION)"
           xcodebuild \
             -project VADER.xcodeproj \
             -scheme VADER \
@@ -176,9 +176,9 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: Vädervakt-xctest-results-${{ github.run_number }}
+          name: Vädervakten-xctest-results-${{ github.run_number }}
           path: |
-            ${{ runner.temp }}/VädervaktTests.xcresult
-            ${{ runner.temp }}/Vädervakt-iPad-Tests.xcresult
+            ${{ runner.temp }}/VädervaktenTests.xcresult
+            ${{ runner.temp }}/Vädervakten-iPad-Tests.xcresult
           if-no-files-found: warn
           retention-days: 7
