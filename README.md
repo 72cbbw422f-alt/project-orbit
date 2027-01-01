@@ -1,4 +1,4 @@
-# Vädervakt
+# Vädervakten
 
 A native SwiftUI weather application for iPhone and Apple Watch.
 
