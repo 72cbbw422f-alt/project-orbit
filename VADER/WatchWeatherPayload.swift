@@ -1,7 +1,7 @@
 import Foundation
 
 enum WatchRiskKind: String, Codable, CaseIterable, Identifiable {
-    case ice, wind, thunder, snow, frost, heat, heavyRain, highWater, storm, combined
+    case ice, wind, thunder, snow, frost, heat, heavyRain, highWater, storm, smhi, combined
     var id: String { rawValue }
 
     var title: String {
@@ -15,6 +15,7 @@ enum WatchRiskKind: String, Codable, CaseIterable, Identifiable {
         case .heavyRain: return "Kraftigt regn"
         case .highWater: return "Högt vatten"
         case .storm: return "Storm"
+        case .smhi: return "SMHI-varning"
         case .combined: return "Vädervakterna"
         }
     }
@@ -30,12 +31,14 @@ enum WatchRiskKind: String, Codable, CaseIterable, Identifiable {
         case .heavyRain: return "cloud.heavyrain.fill"
         case .highWater: return "water.waves"
         case .storm: return "tornado"
-        case .combined: return "exclamationmark.triangle.fill"
+        case .smhi: return "exclamationmark.triangle.fill"
+        case .combined: return "square.grid.2x2.fill"
         }
     }
 
     var priority: Int {
         switch self {
+        case .smhi: return 110
         case .storm: return 100
         case .thunder: return 90
         case .ice: return 80
