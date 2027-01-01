@@ -188,9 +188,33 @@ struct WatchHomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text("VÄDERVAKTERNA").font(.caption2.weight(.bold)).foregroundStyle(WatchPalette.muted)
-                ForEach(weather.risks.filter { $0.isAvailable && $0.isActive }) { risk in
-                    Label(risk.kind.title, systemImage: risk.kind.symbol)
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                if !weather.activeRisks.isEmpty {
+                    Text("\(weather.activeRisks.count) AKTIVA SAMTIDIGT")
+                        .font(.system(size: 9, weight: .heavy)).tracking(0.7)
+                        .foregroundStyle(WatchPalette.cyan)
+                }
+                ForEach(weather.activeRisks) { risk in
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(LinearGradient(
+                                    colors: [WatchPalette.cyan.opacity(0.24), WatchPalette.cyan.opacity(0.05)],
+                                    startPoint: .topLeading, endPoint: .bottomTrailing
+                                ))
+                            Circle().stroke(WatchPalette.cyan.opacity(0.42), lineWidth: 1)
+                            Image(systemName: risk.kind.symbol)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(WatchPalette.cyan, .white.opacity(0.92))
+                                .font(.system(size: 15, weight: .semibold))
+                                .shadow(color: WatchPalette.cyan.opacity(0.45), radius: 4)
+                        }
+                        .frame(width: 31, height: 31)
+                        Text(risk.kind.title)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 2)
                 }
                 if weather.activeRisks.isEmpty {
                     Label("Inga aktiva risker", systemImage: "checkmark.circle")
