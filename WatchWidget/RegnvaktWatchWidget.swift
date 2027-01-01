@@ -116,6 +116,17 @@ private struct RiskComplicationView: View {
 
 private struct RiskWidget: Widget {
     let kind: WatchRiskKind
+
+    // WidgetKit instantiates Widget types through init(). The bundle also
+    // supplies explicit kinds so each complication keeps its own identifier.
+    init() {
+        self.kind = .ice
+    }
+
+    init(kind: WatchRiskKind) {
+        self.kind = kind
+    }
+
     var widgetKind: String { "RegnvaktRisk-\(kind.rawValue)" }
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: widgetKind, provider: WeatherComplicationProvider()) { entry in
