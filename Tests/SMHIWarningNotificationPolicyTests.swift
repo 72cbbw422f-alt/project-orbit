@@ -666,8 +666,8 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
             now: now
         )
 
-        XCTAssertEqual(insideFirstPolygon.map(\\.id), ["multi-geo-1-area-1"])
-        XCTAssertEqual(insideSecondPolygon.map(\\.id), ["multi-geo-1-area-1"])
+        XCTAssertEqual(insideFirstPolygon.map(\.id), ["multi-geo-1-area-1"])
+        XCTAssertEqual(insideSecondPolygon.map(\.id), ["multi-geo-1-area-1"])
         XCTAssertTrue(outsideBothPolygons.isEmpty)
     }
 
