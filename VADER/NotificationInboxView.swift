@@ -823,7 +823,7 @@ struct NotificationInboxView: View {
     private func watchNameFromIdentifier(_ identifier: String) -> String {
         if identifier.hasPrefix("smhi.") { return "SMHI" }
         let parts = identifier.split(separator: ".")
-        guard parts.count > 2 else { return "VÄDERVAKT" }
+        guard parts.count > 2 else { return "VÄDERVAKTEN" }
         return watchName(from: String(parts[2]))
     }
 
