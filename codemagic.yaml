@@ -1,6 +1,6 @@
 workflows:
   ios-validation:
-    name: Regnvakt – iOS validation
+    name: Vädervakten – iOS validation
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
@@ -54,7 +54,7 @@ workflows:
       - $HOME/Library/Developer/Xcode/DerivedData/**/Logs/Test/*.xcresult
 
   ios-signed-ipa:
-    name: Regnvakt – signed IPA (manual distribution)
+    name: Vädervakten – signed IPA (manual distribution)
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
@@ -154,7 +154,7 @@ workflows:
           set -euo pipefail
           # This release is explicitly locked to 1.4 (build 1).
           BUILD_NO="1"
-          echo "Setting Vädervakt version 1.4 build $BUILD_NO"
+          echo "Setting Vädervakten version 1.4 build $BUILD_NO"
           # XcodeGen projects with GENERATE_INFOPLIST_FILE=YES can make agvtool
           # interpret the YES build setting as a project path. Set the app metadata directly.
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.4" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.4" VADER/Info.plist
