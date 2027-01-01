@@ -52,6 +52,7 @@ struct NotificationSettingsView: View {
     @AppStorage("Regnvakt.smhi.diagnostics.fetchErrorDomain") private var smhiFetchErrorDomain = ""
     @AppStorage("Regnvakt.smhi.diagnostics.fetchErrorCode") private var smhiFetchErrorCode = 0
     @AppStorage("Regnvakt.smhi.diagnostics.lastAcceptedAt") private var smhiLastAcceptedAt = 0.0
+    @AppStorage("Regnvakt.smhi.diagnostics.lastObservedDeliveryAt") private var smhiLastObservedDeliveryAt = 0.0
     @AppStorage("Regnvakt.smhi.diagnostics.acceptedCount") private var smhiAcceptedCount = 0
     @AppStorage("Regnvakt.smhi.diagnostics.lastScheduleFailureAt") private var smhiScheduleFailureAt = 0.0
     @AppStorage("Regnvakt.smhi.diagnostics.failureCount") private var smhiFailureCount = 0
@@ -282,7 +283,11 @@ struct NotificationSettingsView: View {
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(muted)
                             .textSelection(.enabled)
                     }
-                    Text("Accepterad schemaläggning är inte samma sak som bekräftad leverans.")
+                    Text(smhiLastObservedDeliveryAt > 0
+                         ? "Senast observerad i iOS levererade lista: \(Date(timeIntervalSince1970: smhiLastObservedDeliveryAt).formatted(date: .abbreviated, time: .shortened))"
+                         : "Ingen SMHI-notis har ännu observerats i iOS levererade lista.")
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(muted)
+                    Text("Accepterad schemaläggning är inte samma sak som bekräftad leverans eller att användaren sett notisen.")
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(muted.opacity(0.85))
                 }
                 .padding(14).background(panel, in: RoundedRectangle(cornerRadius: 18))
@@ -402,6 +407,7 @@ struct NotificationSettingsView: View {
 
     @MainActor
     private func refreshPendingWeatherNotifications() async {
+        SMHIWarningService.refreshDeliveredNotificationDiagnostics()
         let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
         let weatherRequests = requests.filter { $0.identifier.hasPrefix("regnvakt.weather.") }
         let upcomingWeatherRequests = weatherRequests.compactMap { request -> (Date, String)? in
