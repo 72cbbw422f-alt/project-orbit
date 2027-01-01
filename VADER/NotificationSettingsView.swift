@@ -499,7 +499,7 @@ struct NotificationSettingsView: View {
                 if granted {
                     // Permission may be granted immediately after an initial check;
                     // bypass the automatic 45-second cooldown for this explicit retry.
-                    refreshSMHIWarnings(force: true)
+                    refreshSMHIWarnings()
                 }
                 requestingPermission = false
             }
