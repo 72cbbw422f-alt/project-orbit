@@ -27,7 +27,9 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
         let heavyRain = upcoming.contains { $0.precipitation >= 5.0 && $0.precipitationChance >= 50 }
         let heat = snapshot.temperature >= 30 || upcoming.contains { $0.temperature >= 30 }
         let maxGust = max(snapshot.windGust, upcoming.map(\.gust).max() ?? 0)
-        let storm = maxGust >= 20 || assessment.thunder
+        // Thunder has its own watch; reserve "storm" for severe gusts so
+        // one thunderstorm is not presented as two separate active events.
+        let storm = maxGust >= 20 && !assessment.thunder
         let risks: [WatchRisk] = [
             WatchRisk(kind: .ice, isActive: wetNearFreeze, detail: "Fukt och temperatur nära nollan kan ge halka."),
             WatchRisk(kind: .wind, isActive: assessment.wind, detail: "Vind eller vindbyar når bevakningsgränsen."),
