@@ -621,7 +621,15 @@ enum SMHIWarningService {
                         signature, token: claimToken, epoch: notificationEpoch, accepted: true
                     )
                     queuedUpcomingWarnings += 1
+                    defaults.set(Date().timeIntervalSince1970, forKey: "Regnvakt.smhi.diagnostics.lastAcceptedAt")
+                    defaults.set((defaults.integer(forKey: "Regnvakt.smhi.diagnostics.acceptedCount") + 1),
+                                 forKey: "Regnvakt.smhi.diagnostics.acceptedCount")
                 } catch {
+                    defaults.set(Date().timeIntervalSince1970, forKey: "Regnvakt.smhi.diagnostics.lastScheduleFailureAt")
+                    defaults.set((error as NSError).domain, forKey: "Regnvakt.smhi.diagnostics.scheduleErrorDomain")
+                    defaults.set((error as NSError).code, forKey: "Regnvakt.smhi.diagnostics.scheduleErrorCode")
+                    defaults.set((defaults.integer(forKey: "Regnvakt.smhi.diagnostics.failureCount") + 1),
+                                 forKey: "Regnvakt.smhi.diagnostics.failureCount")
                     _ = await SMHIWarningNotificationGate.shared.finish(
                         signature, token: claimToken, epoch: notificationEpoch, accepted: false
                     )
