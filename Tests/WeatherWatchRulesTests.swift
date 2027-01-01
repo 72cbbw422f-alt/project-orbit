@@ -6,6 +6,7 @@ final class WeatherWatchResponseValidationTests: XCTestCase {
             WatchRisk(kind: .wind, isActive: true, detail: "Vind"),
             WatchRisk(kind: .frost, isActive: true, detail: "Frost"),
             WatchRisk(kind: .thunder, isActive: true, detail: "Åska"),
+            WatchRisk(kind: .smhi, isActive: true, detail: "SMHI orange"),
             WatchRisk(kind: .snow, isActive: false, detail: "Snö")
         ]
         let payload = WatchWeatherPayload(
@@ -16,9 +17,9 @@ final class WeatherWatchResponseValidationTests: XCTestCase {
 
         XCTAssertEqual(
             payload.activeRisks.map(\.kind),
-            [.thunder, .wind, .frost]
+            [.smhi, .thunder, .wind, .frost]
         )
-        XCTAssertEqual(payload.activeRisks.count, 3)
+        XCTAssertEqual(payload.activeRisks.count, 4)
     }
 
     func testMonitoredResponseRequiresSamePlaceIdentity() {
