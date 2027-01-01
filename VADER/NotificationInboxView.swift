@@ -215,7 +215,11 @@ enum SMHIWarningService {
                 // A supplied end timestamp must also be valid. Otherwise a
                 // malformed end could leave an expired warning active forever.
                 if !end.isEmpty {
-                    guard let endDate = SMHIWarningNotificationPolicy.parseDate(end), endDate >= now else { continue }
+                    // A supplied end must be valid, still current, and later than the warning start.
+                    // Keep parser validation aligned with upcomingWarningFireDate so malformed
+                    // intervals cannot appear in the inbox but fail notification scheduling.
+                    guard let endDate = SMHIWarningNotificationPolicy.parseDate(end),
+                          endDate >= now, endDate > startDate else { continue }
                 }
                 if includeUpcoming {
                     if startDate > now.addingTimeInterval(4 * 24 * 3600) { continue }
