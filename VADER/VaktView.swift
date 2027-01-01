@@ -713,7 +713,7 @@ private struct WatchDetailSheet: View {
 
     private func sendTestNotification() {
         let content = UNMutableNotificationContent()
-        content.title = "Regnvakt – test av \(watch.title.lowercased())"
+        content.title = "Vädervakten – test av \(watch.title.lowercased())"
         content.body = "Testavisering. iPhones lokala notiskanal fungerar."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
