@@ -1,6 +1,95 @@
 import XCTest
 
 final class SMHIWarningNotificationPolicyTests: XCTestCase {
+
+    func testSMHIPayloadParserReadsOfficialTestTwoShapeAndIgnoresMessageAreas() throws {
+        // Trimmed fixture based on SMHI's published test_2.json example.
+        let payload = #"""
+        [{
+          "id": 1,
+          "event": {"sv": "Vind", "en": "Wind", "code": "WIND"},
+          "warningAreas": [
+            {
+              "id": 1,
+              "approximateStart": "2021-09-16T08:00:00.000Z",
+              "approximateEnd": "2021-09-20T08:00:00.000Z",
+              "areaName": {"sv": "TEST Västra Götalands län"},
+              "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+              "eventDescription": {"sv": "Vind"},
+              "affectedAreas": [{"id": 14, "sv": "Västra Götalands län"}],
+              "descriptions": [
+                {"title": {"code": "WHERE"}, "text": {"sv": "TEST Västra Götalands län"}},
+                {"title": {"code": "INCIDENT"}, "text": {"sv": "Testbeskrivning"}},
+                {"title": {"code": "AFFECT"}, "text": {"sv": "Testpåverkan"}}
+              ],
+              "area": {
+                "type": "Feature",
+                "geometry": {
+                  "type": "Polygon",
+                  "coordinates": [[[12.44751,57.762799],[13.161621,57.809651],[12.744141,58.019737],[12.44751,57.762799]]]
+                }
+              }
+            },
+            {
+              "id": 2,
+              "approximateStart": "2021-09-16T08:00:00.000Z",
+              "approximateEnd": "2021-09-20T08:00:00.000Z",
+              "areaName": {"sv": "TEST Stockholms län"},
+              "warningLevel": {"sv": "Meddelande", "code": "MESSAGE"},
+              "area": {
+                "type": "Feature",
+                "geometry": {"type": "Polygon", "coordinates": [[[17,59],[18,59],[18,60],[17,59]]]}
+              }
+            }
+          ]
+        }]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2021-09-17T08:00:00Z")!
+        let warnings = try SMHIWarningPayloadParser.parse(payload, now: now)
+
+        XCTAssertEqual(warnings.count, 1)
+        XCTAssertEqual(warnings.first?.id, "1-1")
+        XCTAssertEqual(warnings.first?.level, "Gul")
+        XCTAssertEqual(warnings.first?.area, "TEST Västra Götalands län")
+        XCTAssertEqual(warnings.first?.description, "Testbeskrivning")
+        XCTAssertEqual(warnings.first?.advice, "Testpåverkan")
+        XCTAssertEqual(warnings.first?.geometryType, "Polygon")
+    }
+
+    func testSMHIPayloadParserRejectsMalformedAndInvertedValidityIntervals() throws {
+        let payload = #"""
+        [{
+          "id": "invalid",
+          "event": {"sv": "Vind"},
+          "warningAreas": [
+            {
+              "id": 1,
+              "approximateStart": "bad",
+              "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+              "area": {"geometry": {"type": "Polygon", "coordinates": []}}
+            },
+            {
+              "id": 2,
+              "approximateStart": "2027-01-01T12:00:00Z",
+              "approximateEnd": "2027-01-01T11:00:00Z",
+              "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+              "area": {"geometry": {"type": "Polygon", "coordinates": []}}
+            }
+          ]
+        }]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T10:00:00Z")!
+        XCTAssertTrue(try SMHIWarningPayloadParser.parse(payload, now: now).isEmpty)
+    }
+
+    func testSMHIPayloadParserRejectsNonArrayRoot() {
+        let payload = Data(#"{"id":1}"#.utf8)
+        XCTAssertThrowsError(try SMHIWarningPayloadParser.parse(payload))
+    }
+
+
     func testSMHIInboxFingerprintUsesWarningIdentityAndStartNotMutableCopy() {
         let first = SMHIWarningNotificationPolicy.smhiEventFingerprint(
             warningID: "warning-42-area-7", start: "2026-11-22T08:00:00Z"
