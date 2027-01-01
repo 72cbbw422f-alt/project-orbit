@@ -319,6 +319,13 @@ enum SMHIWarningService {
             let current = try await warnings(at: coordinates)
             guard isCurrentCheck(generation) else { return false }
             let now = Date()
+            defaults.set(now.timeIntervalSince1970, forKey: "Regnvakt.smhi.diagnostics.lastFetchAt")
+            defaults.set(current.filter { (SMHIWarningNotificationPolicy.parseDate($0.start) ?? .distantFuture) <= now }.count,
+                         forKey: "Regnvakt.smhi.diagnostics.activeCount")
+            defaults.set(current.filter { (SMHIWarningNotificationPolicy.parseDate($0.start) ?? .distantPast) > now }.count,
+                         forKey: "Regnvakt.smhi.diagnostics.upcomingCount")
+            defaults.removeObject(forKey: "Regnvakt.smhi.diagnostics.fetchErrorDomain")
+            defaults.removeObject(forKey: "Regnvakt.smhi.diagnostics.fetchErrorCode")
             // SMHI may publish a warning several hours before it starts.
             // Keep upcoming items visible in the warning feed, but never mark
             // them active or fire an immediate "active warning" notification.
@@ -526,8 +533,16 @@ enum SMHIWarningService {
                     _ = await SMHIWarningNotificationGate.shared.finish(signature, token: claimToken, epoch: notificationEpoch, accepted: true)
                     await SMHIWarningNotificationGate.shared.recordBaselineSignature(signature, epoch: notificationEpoch, generation: generation)
                     queuedSMHIWarnings += 1
+                    defaults.set(Date().timeIntervalSince1970, forKey: "Regnvakt.smhi.diagnostics.lastAcceptedAt")
+                    defaults.set((defaults.integer(forKey: "Regnvakt.smhi.diagnostics.acceptedCount") + 1),
+                                 forKey: "Regnvakt.smhi.diagnostics.acceptedCount")
                     defaults.set(true, forKey: "Regnvakt.notifications.hasUnread")
                 } catch {
+                    defaults.set(Date().timeIntervalSince1970, forKey: "Regnvakt.smhi.diagnostics.lastScheduleFailureAt")
+                    defaults.set((error as NSError).domain, forKey: "Regnvakt.smhi.diagnostics.scheduleErrorDomain")
+                    defaults.set((error as NSError).code, forKey: "Regnvakt.smhi.diagnostics.scheduleErrorCode")
+                    defaults.set((defaults.integer(forKey: "Regnvakt.smhi.diagnostics.failureCount") + 1),
+                                 forKey: "Regnvakt.smhi.diagnostics.failureCount")
                     _ = await SMHIWarningNotificationGate.shared.finish(signature, token: claimToken, epoch: notificationEpoch, accepted: false)
                     // Leave the signature uncommitted so the next check retries.
                 }
@@ -620,6 +635,9 @@ enum SMHIWarningService {
             guard isCurrentCheck(generation) else { return false }
             defaults.set("Kunde inte uppdatera SMHI – senast kända status visas",
                          forKey: "Regnvakt.smhi.summary")
+            defaults.set(Date().timeIntervalSince1970, forKey: "Regnvakt.smhi.diagnostics.lastFetchFailureAt")
+            defaults.set((error as NSError).domain, forKey: "Regnvakt.smhi.diagnostics.fetchErrorDomain")
+            defaults.set((error as NSError).code, forKey: "Regnvakt.smhi.diagnostics.fetchErrorCode")
             // Preserve previous active state and signatures on fetch failure.
             return false
         }
