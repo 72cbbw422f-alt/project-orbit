@@ -1,6 +1,26 @@
 import XCTest
 
 final class WeatherWatchResponseValidationTests: XCTestCase {
+    func testMultipleActiveWatchRisksAreRetainedAndOrderedBySeverity() {
+        let risks = [
+            WatchRisk(kind: .wind, isActive: true, detail: "Vind"),
+            WatchRisk(kind: .frost, isActive: true, detail: "Frost"),
+            WatchRisk(kind: .thunder, isActive: true, detail: "Åska"),
+            WatchRisk(kind: .snow, isActive: false, detail: "Snö")
+        ]
+        let payload = WatchWeatherPayload(
+            place: "Hudiksvall", condition: "Molnigt", temperature: 2,
+            feelsLike: -1, wind: 4, windDirection: "NÖ", humidity: 80,
+            updatedAt: Date(), risks: risks, hours: []
+        )
+
+        XCTAssertEqual(
+            payload.activeRisks.map(\.kind),
+            [.thunder, .wind, .frost]
+        )
+        XCTAssertEqual(payload.activeRisks.count, 3)
+    }
+
     func testMonitoredResponseRequiresSamePlaceIdentity() {
         let placeID = UUID()
         XCTAssertTrue(WeatherWatchRules.isCurrentMonitoredPlaceResponse(
