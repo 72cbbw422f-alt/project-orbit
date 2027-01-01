@@ -700,7 +700,7 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T09:00:00Z")!
         let warnings = try SMHIWarningPayloadParser.parse(payload, now: now)
 
-        XCTAssertEqual(warnings.map(\\.id), ["severity-code-1-red", "severity-code-1-yellow"])
+        XCTAssertEqual(warnings.map(\.id), ["severity-code-1-red", "severity-code-1-yellow"])
         XCTAssertEqual(warnings.first?.severityRank, 3)
         XCTAssertEqual(warnings.first?.level, "Meddelande")
     }
