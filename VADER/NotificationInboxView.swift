@@ -298,6 +298,22 @@ enum SMHIWarningService {
         }
     }
 
+    /// Records delivery only when iOS exposes an SMHI notification in its delivered list.
+    /// This is an observation timestamp, not a claim that the user saw or heard it.
+    static func refreshDeliveredNotificationDiagnostics() {
+        UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+            let latest = notifications
+                .filter { ($0.request.content.userInfo["watch"] as? String) == "smhi" }
+                .map(\.date)
+                .max()
+            guard let latest else { return }
+            UserDefaults.standard.set(
+                latest.timeIntervalSince1970,
+                forKey: "Regnvakt.smhi.diagnostics.lastObservedDeliveryAt"
+            )
+        }
+    }
+
     static func checkAndNotify(at coordinate: CLLocationCoordinate2D) async {
         let generation = beginCheck()
         _ = await checkAndNotify(at: [coordinate], generation: generation)
