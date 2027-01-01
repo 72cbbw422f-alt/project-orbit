@@ -94,7 +94,45 @@ struct VaktDashboard: View {
     }
 
     private var activeWatches: [WatchItem] { watches.filter(\.active) }
+    private var prioritizedActiveWatches: [WatchItem] {
+        activeWatches.sorted { priority(for: $0) > priority(for: $1) }
+    }
     private var riskWatches: [WatchItem] { watches.filter(\.riskDetected) }
+
+    private func priority(for watch: WatchItem) -> Int {
+        switch watch.id {
+        case "official":
+            if watch.level.localizedCaseInsensitiveContains("röd") { return 100 }
+            if watch.level.localizedCaseInsensitiveContains("orange") { return 90 }
+            return 80
+        case "thunder": return 70
+        case "wind": return 60
+        case "frost": return 50
+        case "precipitation": return 40
+        default: return 0
+        }
+    }
+
+    private func shortTitle(for watch: WatchItem) -> String {
+        switch watch.id {
+        case "official": return "SMHI"
+        case "precipitation": return "Regn/snö"
+        case "thunder": return "Åska"
+        case "wind": return "Vind"
+        case "frost": return "Frost"
+        default: return watch.title
+        }
+    }
+
+    private func weatherGuardIcon(_ watch: WatchItem, size: CGFloat) -> some View {
+        Image(systemName: watch.symbol)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(watch.tint, .white.opacity(0.88))
+            .font(.system(size: size, weight: .semibold))
+            .shadow(color: watch.tint.opacity(0.42), radius: 5)
+            .frame(width: size + 5, height: size + 5)
+            .accessibilityHidden(true)
+    }
 
     private var smhiSeverityTint: Color {
         let level = smhiLevel.lowercased()
@@ -141,6 +179,31 @@ struct VaktDashboard: View {
                 .padding(.horizontal, 14).padding(.vertical, 13)
                 .background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(WatchPalette.line, lineWidth: 1))
+
+                if !activeWatches.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("AKTIVA VÄDERHÄNDELSER")
+                            .font(.system(size: 10, weight: .heavy)).tracking(0.9)
+                            .foregroundStyle(WatchPalette.muted)
+                        HStack(spacing: 9) {
+                            ForEach(prioritizedActiveWatches) { watch in
+                                HStack(spacing: 6) {
+                                    weatherGuardIcon(watch, size: 23)
+                                    Text(shortTitle(for: watch))
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 9).padding(.vertical, 7)
+                                .background(WatchPalette.cyan.opacity(0.09), in: Capsule())
+                                .overlay(Capsule().stroke(watch.tint.opacity(0.42), lineWidth: 1))
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(WatchPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+                    .overlay(RoundedRectangle(cornerRadius: 15).stroke(WatchPalette.line, lineWidth: 1))
+                }
 
                 ForEach(watches) { watch in
                     watchCard(watch)
@@ -220,11 +283,9 @@ struct VaktDashboard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("SMHI:s officiella vädervarningar")
                 } else {
-                    Image(systemName: watch.symbol)
-                        .font(.system(size: 34, weight: .medium))
-                        .symbolRenderingMode(.hierarchical)
+                    weatherGuardIcon(watch, size: 35)
                         .foregroundStyle(iconTint)
-                        .shadow(color: iconTint.opacity(watch.isEnabled ? 0.20 : 0.08), radius: watch.isEnabled ? 5 : 2)
+                        .opacity(watch.isEnabled ? 1 : 0.58)
                 }
             }
             .frame(width: 76, height: 82)
