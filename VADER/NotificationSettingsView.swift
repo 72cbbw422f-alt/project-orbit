@@ -2,6 +2,7 @@ import SwiftUI
 import UserNotifications
 
 struct NotificationSettingsView: View {
+    @Environment(\.scenePhase) private var scenePhase
     var refreshSMHIWarnings: () -> Void = {}
     @AppStorage("Regnvakt.notifications.enabled") private var notificationsEnabled = true
     @AppStorage("Regnvakt.notifications.rain") private var rainEnabled = true
@@ -314,6 +315,13 @@ struct NotificationSettingsView: View {
             weekendBriefingTime = briefingTime(hour: weekendBriefingHour, minute: weekendBriefingMinute)
             await refreshPermissionStatus()
             await refreshPendingWeatherNotifications()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { @MainActor in
+                await refreshPermissionStatus()
+                await refreshPendingWeatherNotifications()
+            }
         }
         .onChange(of: notificationsEnabled) { _, enabled in
             if !enabled {
