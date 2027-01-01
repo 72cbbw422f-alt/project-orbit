@@ -30,7 +30,20 @@ private struct RiskComplicationView: View {
 
     private var selected: WatchRisk? { entry.payload?.risk(kind) }
     private var active: Bool { selected?.isActive == true && selected?.isAvailable == true }
-    private var tint: Color { active ? (kind == .ice || kind == .heat || kind == .storm ? .orange : .cyan) : .secondary }
+    private var tint: Color {
+        guard active else { return .secondary }
+        if kind == .smhi {
+            let value = selected?.detail.lowercased() ?? ""
+            if value.contains("röd") || value.contains("red") {
+                return Color(red: 0.96, green: 0.29, blue: 0.27)
+            }
+            if value.contains("orange") {
+                return Color(red: 0.98, green: 0.56, blue: 0.20)
+            }
+            return Color(red: 0.96, green: 0.78, blue: 0.25)
+        }
+        return kind == .ice || kind == .heat || kind == .storm ? .orange : .cyan
+    }
 
     var body: some View {
         Group {
