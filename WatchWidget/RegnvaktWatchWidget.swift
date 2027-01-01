@@ -78,7 +78,7 @@ private struct RiskComplicationView: View {
                 }
                 Text(selected?.isAvailable == false ? "Datakälla saknas" : (active ? "Risk upptäckt" : "Ingen risk just nu"))
                     .font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                Text(entry.payload?.place ?? "Vädervakt")
+                Text(entry.payload?.place ?? "Vädervakten")
                     .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(.horizontal, 2)
