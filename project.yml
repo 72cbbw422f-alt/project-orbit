@@ -73,6 +73,7 @@ targets:
       - path: Tests
       - path: VADER/FrostRiskRules.swift
       - path: VADER/WeatherWatchRules.swift
+      - path: VADER/WatchWeatherPayload.swift
       - path: VADER/WeatherNotificationBudget.swift
       - path: VADER/WeatherNotificationStoredForecast.swift
       - path: VADER/SMHIWarningNotificationPolicy.swift
