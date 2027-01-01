@@ -342,7 +342,7 @@ private struct ReferenceWeatherHome: View {
                 }
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Regnvakt")
+                Text("Vädervakten")
                     .font(.system(size: 22, weight: .black, design: .rounded))
                     .italic().tracking(-0.7)
                     .foregroundStyle(.white)
