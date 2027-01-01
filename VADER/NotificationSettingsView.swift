@@ -28,6 +28,7 @@ struct NotificationSettingsView: View {
     @State private var morningBriefingTime = Date()
     @State private var weekendBriefingTime = Date()
     @State private var permissionStatus = "Kontrollerar behörighet…"
+    @State private var smhiAuthorizationDiagnostic = "Kontrollerar iOS-behörighet…"
     @State private var requestingPermission = false
     @State private var testNotificationMessage = ""
     @State private var pendingWeatherSummary = ""
@@ -263,6 +264,9 @@ struct NotificationSettingsView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("SMHI-DIAGNOSTIK")
                         .font(.system(size: 11, weight: .heavy)).tracking(0.8).foregroundStyle(cyan)
+                    Text(smhiAuthorizationDiagnostic)
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(smhiLastFetchAt > 0
                          ? "Senaste lyckade hämtning: \(Date(timeIntervalSince1970: smhiLastFetchAt).formatted(date: .abbreviated, time: .shortened))"
                          : "Ingen lyckad SMHI-hämtning registrerad ännu.")
@@ -448,11 +452,27 @@ struct NotificationSettingsView: View {
     @MainActor
     private func refreshPermissionStatus() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
+        let alert = settings.alertSetting == .enabled ? "notisvisning på" : "notisvisning av"
+        let sound = settings.soundSetting == .enabled ? "ljud på" : "ljud av"
         switch settings.authorizationStatus {
-        case .authorized, .provisional, .ephemeral: permissionStatus = "Aviseringar är tillåtna i iPhone."
-        case .denied: permissionStatus = "Aviseringar är blockerade. Ändra behörigheten i iPhone-inställningarna."
-        case .notDetermined: permissionStatus = "iPhone har ännu inte fått frågan om aviseringar."
-        @unknown default: permissionStatus = "Kunde inte läsa aviseringsbehörigheten."
+        case .authorized:
+            permissionStatus = "Aviseringar är tillåtna i iPhone."
+            smhiAuthorizationDiagnostic = "iOS-behörighet: Tillåten • \(alert) • \(sound)"
+        case .provisional:
+            permissionStatus = "Aviseringar är tillåtna i iPhone."
+            smhiAuthorizationDiagnostic = "iOS-behörighet: Provisorisk • aviseringar kan levereras tyst • \(alert) • \(sound)"
+        case .ephemeral:
+            permissionStatus = "Aviseringar är tillåtna i iPhone."
+            smhiAuthorizationDiagnostic = "iOS-behörighet: Tillfällig • \(alert) • \(sound)"
+        case .denied:
+            permissionStatus = "Aviseringar är blockerade. Ändra behörigheten i iPhone-inställningarna."
+            smhiAuthorizationDiagnostic = "iOS-behörighet: Nekad • SMHI-data kan hämtas, men iOS tillåter inte att notiser schemaläggs."
+        case .notDetermined:
+            permissionStatus = "iPhone har ännu inte fått frågan om aviseringar."
+            smhiAuthorizationDiagnostic = "iOS-behörighet: Inte efterfrågad ännu • SMHI-notiser kan inte schemaläggas förrän behörighet har hanterats."
+        @unknown default:
+            permissionStatus = "Kunde inte läsa aviseringsbehörigheten."
+            smhiAuthorizationDiagnostic = "iOS-behörighet: Okänd status"
         }
     }
 
