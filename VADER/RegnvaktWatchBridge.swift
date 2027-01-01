@@ -16,9 +16,9 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    func update(snapshot: WeatherSnapshot, hours: [HourForecast]) {
+    func update(snapshot: WeatherSnapshot, hours: [HourForecast], smhiActive: Bool = false, smhiLevel: String = "") {
         guard WCSession.isSupported() else { return }
-        let assessment = WeatherRiskAssessment.evaluate(weather: snapshot, hours: hours, smhiActive: false, smhiLevel: "")
+        let assessment = WeatherRiskAssessment.evaluate(weather: snapshot, hours: hours, smhiActive: smhiActive, smhiLevel: smhiLevel)
         let upcoming = hours.filter { hour in
             guard let date = hour.date else { return false }
             return date >= Date() && date <= WeatherWatchRules.forecastHorizon(from: Date())
@@ -37,7 +37,10 @@ final class RegnvaktWatchBridge: NSObject, WCSessionDelegate {
             WatchRisk(kind: .heat, isActive: heat, detail: "Temperaturen når 30 grader."),
             WatchRisk(kind: .heavyRain, isActive: heavyRain, detail: "Timprognosen visar minst 5 mm nederbörd."),
             WatchRisk(kind: .highWater, isActive: false, isAvailable: false, detail: "Ingen vattennivådatakälla är ansluten ännu."),
-            WatchRisk(kind: .storm, isActive: storm, detail: "Kraftiga vindbyar eller åska finns i prognosen.")
+            WatchRisk(kind: .storm, isActive: storm, detail: "Kraftiga vindbyar eller åska finns i prognosen."),
+            WatchRisk(kind: .smhi, isActive: smhiActive,
+                      detail: smhiActive ? (smhiLevel.isEmpty ? "Aktiv officiell SMHI-varning." : "Aktiv officiell SMHI-varning: \(smhiLevel).")
+                                         : "Ingen aktiv officiell SMHI-varning.")
         ]
         let payload = WatchWeatherPayload(
             place: snapshot.place, condition: snapshot.condition, temperature: snapshot.temperature,
