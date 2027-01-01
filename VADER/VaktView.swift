@@ -270,11 +270,14 @@ struct VaktDashboard: View {
         HStack(spacing: 13) {
             ZStack {
                 RoundedRectangle(cornerRadius: 15)
-                    .fill(WatchPalette.cyan.opacity(0.10))
+                    .fill(LinearGradient(
+                        colors: [watch.tint.opacity(0.18), WatchPalette.cyan.opacity(0.045)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ))
+                    .overlay(RoundedRectangle(cornerRadius: 15).stroke(watch.tint.opacity(0.25), lineWidth: 1))
                 if watch.id == "official" {
                     VStack(spacing: 1) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 31, weight: .semibold))
+                        weatherGuardIcon(watch, size: 31)
                             .foregroundStyle(watch.riskDetected ? watch.tint : WatchPalette.cyan)
                         Text("SMHI")
                             .font(.system(size: 11, weight: .black, design: .rounded))
@@ -285,7 +288,6 @@ struct VaktDashboard: View {
                     .accessibilityLabel("SMHI:s officiella vädervarningar")
                 } else {
                     weatherGuardIcon(watch, size: 35)
-                        .foregroundStyle(iconTint)
                         .opacity(watch.isEnabled ? 1 : 0.58)
                 }
             }
