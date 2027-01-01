@@ -185,7 +185,7 @@ struct VaktDashboard: View {
                         Text("AKTIVA VÄDERHÄNDELSER")
                             .font(.system(size: 10, weight: .heavy)).tracking(0.9)
                             .foregroundStyle(WatchPalette.muted)
-                        HStack(spacing: 9) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 7)], alignment: .leading, spacing: 7) {
                             ForEach(prioritizedActiveWatches) { watch in
                                 HStack(spacing: 6) {
                                     weatherGuardIcon(watch, size: 23)
@@ -193,6 +193,7 @@ struct VaktDashboard: View {
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundStyle(.white)
                                         .lineLimit(1)
+                                    Spacer(minLength: 0)
                                 }
                                 .padding(.horizontal, 9).padding(.vertical, 7)
                                 .background(WatchPalette.cyan.opacity(0.09), in: Capsule())
