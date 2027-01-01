@@ -126,6 +126,7 @@ struct RegnvaktWatchWidgetBundle: WidgetBundle {
         RiskWidget(kind: .heavyRain)
         RiskWidget(kind: .highWater)
         RiskWidget(kind: .storm)
+        RiskWidget(kind: .smhi)
         RiskWidget(kind: .combined)
     }
 }
