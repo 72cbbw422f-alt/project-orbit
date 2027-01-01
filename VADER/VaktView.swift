@@ -264,7 +264,6 @@ struct VaktDashboard: View {
         let disabledGray = WatchPalette.muted.opacity(0.55)
         let hasActiveSMHIWarning = watch.id == "official" && watch.riskDetected
         let isRedSMHIWarning = hasActiveSMHIWarning && (smhiLevel.localizedCaseInsensitiveContains("röd") || smhiLevel.localizedCaseInsensitiveContains("red"))
-        let iconTint = hasActiveSMHIWarning ? watch.tint : WatchPalette.cyan
         let riskTint = isRedSMHIWarning ? Color(red: 0.96, green: 0.29, blue: 0.27) : (hasActiveSMHIWarning ? watch.tint : riskOrange)
 
         HStack(spacing: 13) {
