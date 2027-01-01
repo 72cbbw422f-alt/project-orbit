@@ -7,6 +7,7 @@ struct SMHIWarningPayload: Identifiable {
     let id: String
     let title: String
     let level: String
+    let severityRank: Int
     let area: String
     let start: String
     let end: String
@@ -93,6 +94,7 @@ enum SMHIWarningPayloadParser {
                     id: warningID + "-" + areaID,
                     title: eventDescription.isEmpty ? eventName : eventDescription,
                     level: level,
+                    severityRank: rank(levelCode: levelCode, level: level),
                     area: displayArea,
                     start: start,
                     end: end,
@@ -106,19 +108,25 @@ enum SMHIWarningPayloadParser {
 
         let unique = Dictionary(result.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return unique.values.sorted {
-            let left = rank($0.level), right = rank($1.level)
+            let left = $0.severityRank, right = $1.severityRank
             if left != right { return left > right }
             if $0.start != $1.start { return $0.start < $1.start }
             return $0.id < $1.id
         }
     }
 
-    private static func rank(_ level: String) -> Int {
-        switch level.lowercased() {
-        case let value where value.contains("röd") || value == "red": return 3
-        case let value where value.contains("orange"): return 2
-        case let value where value.contains("gul") || value == "yellow": return 1
-        default: return 0
+    private static func rank(levelCode: String, level: String) -> Int {
+        switch levelCode {
+        case "RED": return 3
+        case "ORANGE": return 2
+        case "YELLOW": return 1
+        default:
+            switch level.lowercased() {
+            case let value where value.contains("röd") || value == "red": return 3
+            case let value where value.contains("orange"): return 2
+            case let value where value.contains("gul") || value == "yellow": return 1
+            default: return 0
+            }
         }
     }
 }
