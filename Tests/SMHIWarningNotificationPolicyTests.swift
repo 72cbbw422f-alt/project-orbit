@@ -672,6 +672,39 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
     }
 
 
+
+    func testSMHIPayloadParserSortsBySeverityCodeWhenSwedishLabelIsMissing() throws {
+        let payload = #"""
+        [{
+          "id": "severity-code-1",
+          "event": {"sv": "Vind"},
+          "warningAreas": [
+            {
+              "id": "yellow",
+              "approximateStart": "2027-01-01T08:00:00Z",
+              "areaName": {"sv": "Gult område"},
+              "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+              "area": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]}}
+            },
+            {
+              "id": "red",
+              "approximateStart": "2027-01-01T08:00:00Z",
+              "areaName": {"sv": "Rött område"},
+              "warningLevel": {"code": "RED"},
+              "area": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]}}
+            }
+          ]
+        }]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T09:00:00Z")!
+        let warnings = try SMHIWarningPayloadParser.parse(payload, now: now)
+
+        XCTAssertEqual(warnings.map(\\.id), ["severity-code-1-red", "severity-code-1-yellow"])
+        XCTAssertEqual(warnings.first?.severityRank, 3)
+        XCTAssertEqual(warnings.first?.level, "Meddelande")
+    }
+
     func testSMHIPayloadParserDeduplicatesAreasAndSortsBySeverity() throws {
         let payload = #"""
         [
