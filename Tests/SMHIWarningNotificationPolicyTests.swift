@@ -671,4 +671,54 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         XCTAssertTrue(outsideBothPolygons.isEmpty)
     }
 
+
+    func testSMHIPayloadParserDeduplicatesAreasAndSortsBySeverity() throws {
+        let payload = #"""
+        [
+          {
+            "id": "warning-1",
+            "event": {"sv": "Vind"},
+            "warningAreas": [
+              {
+                "id": "area-1",
+                "approximateStart": "2027-01-01T08:00:00Z",
+                "areaName": {"sv": "Gult område"},
+                "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+                "area": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]}}
+              },
+              {
+                "id": "area-1",
+                "approximateStart": "2027-01-01T08:00:00Z",
+                "areaName": {"sv": "Dublett"},
+                "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+                "area": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]}}
+              },
+              {
+                "id": "area-2",
+                "approximateStart": "2027-01-01T08:00:00Z",
+                "areaName": {"sv": "Orange område"},
+                "warningLevel": {"sv": "Orange", "code": "ORANGE"},
+                "area": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]}}
+              },
+              {
+                "id": "area-3",
+                "approximateStart": "2027-01-01T08:00:00Z",
+                "areaName": {"sv": "Rött område"},
+                "warningLevel": {"sv": "Röd", "code": "RED"},
+                "area": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]}}
+              }
+            ]
+          }
+        ]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T09:00:00Z")!
+        let warnings = try SMHIWarningPayloadParser.parse(payload, now: now)
+
+        XCTAssertEqual(warnings.map(\.id), ["warning-1-area-3", "warning-1-area-2", "warning-1-area-1"])
+        XCTAssertEqual(warnings.map(\.level), ["Röd", "Orange", "Gul"])
+        XCTAssertEqual(warnings.filter { $0.id == "warning-1-area-1" }.count, 1)
+        XCTAssertEqual(warnings.last?.area, "Gult område")
+    }
+
 }
