@@ -184,6 +184,18 @@ struct WatchHomeView: View {
         .padding(.horizontal, 3)
     }
 
+    private func riskTint(_ risk: WatchRisk) -> Color {
+        guard risk.kind == .smhi else { return WatchPalette.cyan }
+        let value = risk.detail.lowercased()
+        if value.contains("röd") || value.contains("red") {
+            return Color(red: 0.96, green: 0.29, blue: 0.27)
+        }
+        if value.contains("orange") {
+            return Color(red: 0.98, green: 0.56, blue: 0.20)
+        }
+        return Color(red: 0.96, green: 0.78, blue: 0.25)
+    }
+
     private func riskWatches(_ weather: WatchWeatherPayload) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -204,7 +216,8 @@ struct WatchHomeView: View {
                             Circle().stroke(WatchPalette.cyan.opacity(0.42), lineWidth: 1)
                             Image(systemName: risk.kind.symbol)
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(WatchPalette.cyan, .white.opacity(0.92))
+                                .foregroundStyle(riskTint(risk), .white.opacity(0.92))
+                                .shadow(color: riskTint(risk).opacity(0.42), radius: 4)
                                 .font(.system(size: 15, weight: .semibold))
                                 .shadow(color: WatchPalette.cyan.opacity(0.45), radius: 4)
                         }
