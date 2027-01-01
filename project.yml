@@ -117,7 +117,7 @@ targets:
         # Keep bundle/executable filenames ASCII; retain the Swedish display name.
         PRODUCT_NAME: VadervaktWatch
         EXECUTABLE_NAME: VadervaktWatch
-        INFOPLIST_KEY_CFBundleName: VadervaktWatch
+        INFOPLIST_KEY_CFBundleName: Vädervakten
         MARKETING_VERSION: "1.4"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
@@ -150,7 +150,7 @@ targets:
         # Keep the executable and bundle metadata filename ASCII for stable signing.
         PRODUCT_NAME: VadervaktWatchWidget
         EXECUTABLE_NAME: VadervaktWatchWidget
-        INFOPLIST_KEY_CFBundleName: VadervaktWatchWidget
+        INFOPLIST_KEY_CFBundleName: Vädervakten Widget
         INFOPLIST_KEY_CFBundleDisplayName: Vädervakten Widget
         MARKETING_VERSION: "1.4"
         CURRENT_PROJECT_VERSION: "1"
