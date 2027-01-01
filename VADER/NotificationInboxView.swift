@@ -155,94 +155,26 @@ enum SMHIWarningService {
         request.cachePolicy = .reloadRevalidatingCacheData
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        guard let items = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
-        var result: [SMHIWarning] = []
-        for item in items {
-            let event = item["event"] as? [String: Any] ?? [:]
-            let eventName = (event["sv"] as? String) ?? "Vädervarning"
-            let warningID = String(describing: item["id"] ?? eventName)
-            let areas = item["warningAreas"] as? [[String: Any]] ?? []
-            for area in areas {
-                // SMHI warning-area "area" is a GeoJSON Feature; the polygon
-                // geometry and coordinates are nested inside that feature.
-                guard let feature = area["area"] as? [String: Any],
-                      let geometry = feature["geometry"] as? [String: Any],
-                      let type = geometry["type"] as? String,
-                      let coordinates = geometry["coordinates"] else { continue }
-                let featureProperties = feature["properties"] as? [String: Any] ?? [:]
-                let areaName = (area["areaName"] as? [String: Any])?["sv"] as? String ?? "Berört område"
-                let areaCode = featureProperties["code"] as? String ?? ""
-                // The GeoJSON area code is the authoritative geographic type.
-                // Affected-area IDs are not a safe way to classify all Swedish
-                // sea districts (for example, Skagerrak has a different ID range).
-                let isMarineArea = SMHIWarningNotificationPolicy.isMarineWarningArea(
-                    areaCode: areaCode,
-                    areaName: areaName
-                )
-                if let filterCoordinates, !filterCoordinates.contains(where: { coordinate in
-                    SMHIWarningGeometry.matches(
-                        latitude: coordinate.latitude,
-                        longitude: coordinate.longitude,
-                        geometryType: type,
-                        coordinates: coordinates,
-                        maximumDistanceMeters: isMarineArea ? 75_000 : 5_000
-                    )
-                }) {
-                    continue
-                }
-                let levelObject = area["warningLevel"] as? [String: Any] ?? [:]
-                let level = levelObject["sv"] as? String ?? "Meddelande"
-                let levelCode = (levelObject["code"] as? String ?? "").uppercased()
-                // SMHI also publishes information messages. They are not yellow,
-                // orange or red weather warnings and must not be presented as such.
-                guard ["YELLOW", "ORANGE", "RED"].contains(levelCode) ||
-                      ["gul", "orange", "röd", "rod"].contains(level.lowercased()) else { continue }
-                let eventDescription = (area["eventDescription"] as? [String: Any])?["sv"] as? String ?? eventName
-                let details = area["descriptions"] as? [[String: Any]] ?? (item["descriptions"] as? [[String: Any]] ?? [])
-                func text(for code: String) -> String {
-                    guard let entry = details.first(where: { (($0["title"] as? [String: Any])?["code"] as? String) == code }) else { return "" }
-                    return (entry["text"] as? [String: Any])?["sv"] as? String ?? ""
-                }
-                // SMHI's pushNotice controls SMHI's own push channel only.
-                // Regnvakt must still display and notify for valid warnings when it is false.
-                let start = area["approximateStart"] as? String ?? ""
-                let end = area["approximateEnd"] as? String ?? ""
-                // Never promote a warning with an absent or malformed start
-                // timestamp to an active warning via a distantPast fallback.
-                guard let startDate = SMHIWarningNotificationPolicy.parseDate(start) else { continue }
-                let now = Date()
-                // A supplied end timestamp must also be valid. Otherwise a
-                // malformed end could leave an expired warning active forever.
-                if !end.isEmpty {
-                    // A supplied end must be valid, still current, and later than the warning start.
-                    // Keep parser validation aligned with upcomingWarningFireDate so malformed
-                    // intervals cannot appear in the inbox but fail notification scheduling.
-                    guard let endDate = SMHIWarningNotificationPolicy.parseDate(end),
-                          endDate >= now, endDate > startDate else { continue }
-                }
-                if includeUpcoming {
-                    if startDate > now.addingTimeInterval(4 * 24 * 3600) { continue }
-                } else if startDate > now {
-                    // Active-only callers omit warnings that have not started yet.
-                    continue
-                }
-                let whereText = text(for: "WHERE").trimmingCharacters(in: .whitespacesAndNewlines)
-                let displayArea = whereText.isEmpty ? areaName : whereText
-                let areaID = String(describing: area["id"] ?? "\(displayArea)-\(start)")
-                result.append(SMHIWarning(id: warningID + "-" + areaID,
-                    title: eventDescription.isEmpty ? eventName : eventDescription, level: level, area: displayArea,
-                    start: start, end: end, description: text(for: "INCIDENT"), advice: text(for: "AFFECT")))
-            }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
         }
-        // A malformed or repeated payload area must not create duplicate
-        // rows for the same SMHI warning-area identity.
-        let uniqueByID = Dictionary(result.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return uniqueByID.values.sorted {
-            let leftRank = rank($0.level), rightRank = rank($1.level)
-            if leftRank != rightRank { return leftRank > rightRank }
-            if $0.start != $1.start { return $0.start < $1.start }
-            return $0.id < $1.id
+
+        let parsed = try SMHIWarningPayloadParser.parse(
+            data,
+            filterCoordinates: filterCoordinates,
+            includeUpcoming: includeUpcoming
+        )
+        return parsed.map {
+            SMHIWarning(
+                id: $0.id,
+                title: $0.title,
+                level: $0.level,
+                area: $0.area,
+                start: $0.start,
+                end: $0.end,
+                description: $0.description,
+                advice: $0.advice
+            )
         }
     }
 
