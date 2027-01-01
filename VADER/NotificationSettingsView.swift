@@ -450,7 +450,9 @@ struct NotificationSettingsView: View {
                 // The first SMHI check may have completed before iOS permission
                 // was granted. Run it again now that local alerts are allowed.
                 if granted {
-                    refreshSMHIWarnings()
+                    // Permission may be granted immediately after an initial check;
+                    // bypass the automatic 45-second cooldown for this explicit retry.
+                    refreshSMHIWarnings(force: true)
                 }
                 requestingPermission = false
             }
