@@ -69,7 +69,7 @@ struct NotificationSettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("AVISERINGAR").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(.white)
-                    Text("Styr när Regnvakt ska uppmärksamma dig på väderförändringar.")
+                    Text("Styr när Vädervakten ska uppmärksamma dig på väderförändringar.")
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
                 }
 
@@ -467,7 +467,7 @@ struct NotificationSettingsView: View {
                 return
             }
             let content = UNMutableNotificationContent()
-            content.title = "Regnvakt fungerar"
+            content.title = "Vädervakten fungerar"
             content.body = "Det här är en testavisering. Om du ser den fungerar iPhones lokala notiskanal."
             content.sound = .default
             // The test must be visible even while Regnvakt is foregrounded.
