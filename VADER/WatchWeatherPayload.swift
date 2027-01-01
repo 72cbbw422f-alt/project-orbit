@@ -24,13 +24,28 @@ enum WatchRiskKind: String, Codable, CaseIterable, Identifiable {
         case .ice: return "car.side.fill"
         case .wind: return "wind"
         case .thunder: return "cloud.bolt.rain.fill"
-        case .snow: return "snowflake"
+        case .snow: return "cloud.snow.fill"
         case .frost: return "thermometer.snowflake"
         case .heat: return "thermometer.sun.fill"
         case .heavyRain: return "cloud.heavyrain.fill"
         case .highWater: return "water.waves"
         case .storm: return "tornado"
         case .combined: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    var priority: Int {
+        switch self {
+        case .storm: return 100
+        case .thunder: return 90
+        case .ice: return 80
+        case .wind: return 70
+        case .frost: return 60
+        case .heavyRain: return 50
+        case .snow: return 40
+        case .heat: return 30
+        case .highWater: return 20
+        case .combined: return 0
         }
     }
 }
@@ -56,7 +71,10 @@ struct WatchWeatherPayload: Codable {
     var hours: [WatchHour]
 
     func risk(_ kind: WatchRiskKind) -> WatchRisk? { risks.first { $0.kind == kind } }
-    var activeRisks: [WatchRisk] { risks.filter { $0.isAvailable && $0.isActive } }
+    var activeRisks: [WatchRisk] {
+        risks.filter { $0.isAvailable && $0.isActive }
+            .sorted { $0.kind.priority > $1.kind.priority }
+    }
 
     init(place: String, condition: String, temperature: Int, feelsLike: Int, wind: Double,
          windDirection: String, humidity: Int, updatedAt: Date, risks: [WatchRisk], hours: [WatchHour]) {
