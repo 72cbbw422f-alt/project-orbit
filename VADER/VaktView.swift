@@ -93,7 +93,9 @@ struct VaktDashboard: View {
         ]
     }
 
-    private var activeWatches: [WatchItem] { watches.filter(\.active) }
+    // Show detected weather events even when their notification toggle is off.
+    // Notification preference controls delivery, not whether the user can see the risk.
+    private var activeWatches: [WatchItem] { watches.filter(\.riskDetected) }
     private var prioritizedActiveWatches: [WatchItem] {
         activeWatches.sorted { priority(for: $0) > priority(for: $1) }
     }
