@@ -624,4 +624,51 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         XCTAssertTrue(activeOnly.isEmpty)
     }
 
+
+    func testSMHIPayloadParserAppliesCoordinateFilterToMultiPolygon() throws {
+        let payload = #"""
+        [{
+          "id": "multi-geo-1",
+          "event": {"sv": "Snöfall"},
+          "warningAreas": [{
+            "id": "area-1",
+            "approximateStart": "2027-01-01T08:00:00Z",
+            "areaName": {"sv": "Flera områden"},
+            "warningLevel": {"sv": "Orange", "code": "ORANGE"},
+            "area": {
+              "type": "Feature",
+              "geometry": {
+                "type": "MultiPolygon",
+                "coordinates": [
+                  [[[17,61],[18,61],[18,62],[17,62],[17,61]]],
+                  [[[19,63],[20,63],[20,64],[19,64],[19,63]]]
+                ]
+              }
+            }
+          }]
+        }]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T09:00:00Z")!
+        let insideFirstPolygon = try SMHIWarningPayloadParser.parse(
+            payload,
+            filterCoordinates: [CLLocationCoordinate2D(latitude: 61.5, longitude: 17.5)],
+            now: now
+        )
+        let insideSecondPolygon = try SMHIWarningPayloadParser.parse(
+            payload,
+            filterCoordinates: [CLLocationCoordinate2D(latitude: 63.5, longitude: 19.5)],
+            now: now
+        )
+        let outsideBothPolygons = try SMHIWarningPayloadParser.parse(
+            payload,
+            filterCoordinates: [CLLocationCoordinate2D(latitude: 59.3, longitude: 18.0)],
+            now: now
+        )
+
+        XCTAssertEqual(insideFirstPolygon.map(\\.id), ["multi-geo-1-area-1"])
+        XCTAssertEqual(insideSecondPolygon.map(\\.id), ["multi-geo-1-area-1"])
+        XCTAssertTrue(outsideBothPolygons.isEmpty)
+    }
+
 }
