@@ -269,6 +269,9 @@ enum SMHIWarningService {
         let epoch = UUID().uuidString
         UserDefaults.standard.set(epoch, forKey: notificationEpochKey)
         UserDefaults.standard.removeObject(forKey: warningSignaturesKey)
+        // A re-enabled channel must treat currently active warnings as new
+        // observations; their old pending requests were removed while disabled.
+        UserDefaults.standard.removeObject(forKey: "Regnvakt.smhi.activeWarningBaseline.v1")
         // Reset in-memory deduplication too. If an old request is still pending,
         // the next refresh will recognize it by identifier instead of duplicating it.
         Task {
@@ -281,6 +284,9 @@ enum SMHIWarningService {
         let epoch = UUID().uuidString
         defaults.set(epoch, forKey: notificationEpochKey)
         defaults.removeObject(forKey: warningSignaturesKey)
+        // Disabling SMHI alerts removes pending requests. Clear the active
+        // baseline as well so a later opt-in can notify about an ongoing warning.
+        defaults.removeObject(forKey: "Regnvakt.smhi.activeWarningBaseline.v1")
 
         let center = UNUserNotificationCenter.current()
         Task {
