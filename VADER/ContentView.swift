@@ -24,6 +24,7 @@ struct ContentView: View {
     @AppStorage("Regnvakt.smhi.hasNewNationalWarnings") private var hasNewNationalWarnings = false
     @AppStorage("Regnvakt.smhi.active") private var smhiWatchActive = false
     @AppStorage("Regnvakt.smhi.level") private var smhiWatchLevel = ""
+    @AppStorage("Regnvakt.smhi.summary") private var smhiWatchSummary = ""
     @AppStorage("Regnvakt.notifications.rain") private var rainWatchEnabled = true
     @AppStorage("Regnvakt.notifications.snow") private var snowWatchEnabled = true
     @AppStorage("Regnvakt.notifications.wind") private var windWatchEnabled = true
@@ -106,9 +107,9 @@ struct ContentView: View {
         .onChange(of: weatherModel.lastUpdated) { _, _ in
             syncWatchWeather()
         }
-        .onChange(of: smhiWarningActive) { _, _ in syncWatchWeather() }
-        .onChange(of: smhiWarningLevel) { _, _ in syncWatchWeather() }
-        .onChange(of: smhiWarningSummary) { _, _ in syncWatchWeather() }
+        .onChange(of: smhiWatchActive) { _, _ in syncWatchWeather() }
+        .onChange(of: smhiWatchLevel) { _, _ in syncWatchWeather() }
+        .onChange(of: smhiWatchSummary) { _, _ in syncWatchWeather() }
         .onReceive(NotificationCenter.default.publisher(for: .regnvaktOpenWeatherPlace)) { notification in
             guard let locationID = notification.userInfo?["locationID"] as? String,
                   let place = notification.userInfo?["place"] as? String else { return }
