@@ -1,4 +1,4 @@
-name: Create signed Vädervaktenen test IPA
+name: Create signed Vädervakten test IPA
 
 on:
   workflow_dispatch:
