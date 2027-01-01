@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 
 final class SMHIWarningNotificationPolicyTests: XCTestCase {
 
@@ -550,6 +551,77 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
             coordinates: multiPolygonWithInvalidSecondRing,
             maximumDistanceMeters: 100
         ))
+    }
+
+
+    func testSMHIPayloadParserAppliesCoordinateFilterToPolygon() throws {
+        let payload = #"""
+        [{
+          "id": "geo-1",
+          "event": {"sv": "Skyfall"},
+          "warningAreas": [{
+            "id": "area-1",
+            "approximateStart": "2027-01-01T08:00:00Z",
+            "areaName": {"sv": "Testområde"},
+            "warningLevel": {"sv": "Gul", "code": "YELLOW"},
+            "area": {
+              "type": "Feature",
+              "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]
+              }
+            }
+          }]
+        }]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T09:00:00Z")!
+        let inside = try SMHIWarningPayloadParser.parse(
+            payload,
+            filterCoordinates: [CLLocationCoordinate2D(latitude: 61.5, longitude: 17.5)],
+            now: now
+        )
+        let outside = try SMHIWarningPayloadParser.parse(
+            payload,
+            filterCoordinates: [CLLocationCoordinate2D(latitude: 59.3, longitude: 18.0)],
+            now: now
+        )
+
+        XCTAssertEqual(inside.map(\.id), ["geo-1-area-1"])
+        XCTAssertTrue(outside.isEmpty)
+    }
+
+    func testSMHIPayloadParserExcludesFutureWarningsWhenUpcomingIsDisabled() throws {
+        let payload = #"""
+        [{
+          "id": "future-1",
+          "event": {"sv": "Snöfall"},
+          "warningAreas": [{
+            "id": "area-1",
+            "approximateStart": "2027-01-02T08:00:00Z",
+            "areaName": {"sv": "Testområde"},
+            "warningLevel": {"sv": "Orange", "code": "ORANGE"},
+            "area": {
+              "type": "Feature",
+              "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[17,61],[18,61],[18,62],[17,62],[17,61]]]
+              }
+            }
+          }]
+        }]
+        """#.data(using: .utf8)!
+
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-01T09:00:00Z")!
+        let withUpcoming = try SMHIWarningPayloadParser.parse(
+            payload, includeUpcoming: true, now: now
+        )
+        let activeOnly = try SMHIWarningPayloadParser.parse(
+            payload, includeUpcoming: false, now: now
+        )
+
+        XCTAssertEqual(withUpcoming.count, 1)
+        XCTAssertTrue(activeOnly.isEmpty)
     }
 
 }
