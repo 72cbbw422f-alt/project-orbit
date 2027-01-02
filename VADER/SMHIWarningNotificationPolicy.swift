@@ -38,6 +38,16 @@ enum SMHIWarningLocationSnapshot {
 }
 
 enum SMHIWarningNotificationPolicy {
+    /// Preserves a recognized Swedish label; falls back to canonical SMHI severity.
+    static func displayLevel(_ level: String, severityRank: Int) -> String {
+        switch severityRank {
+        case 3 where !level.localizedCaseInsensitiveContains("röd") && !level.localizedCaseInsensitiveContains("rod"): return "Röd"
+        case 2 where !level.localizedCaseInsensitiveContains("orange"): return "Orange"
+        case 1 where !level.localizedCaseInsensitiveContains("gul"): return "Gul"
+        default: return level
+        }
+    }
+
     /// Identifies marine warning districts. Vänern is intentionally excluded:
     /// it is an inland lake and must not receive the broad coastal catchment.
     static func isMarineWarningArea(areaCode: String, areaName: String) -> Bool {
