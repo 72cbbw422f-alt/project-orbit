@@ -6,16 +6,17 @@ struct SMHIWarning: Identifiable {
     let id: String
     let title: String
     let level: String
+    let severityRank: Int
     let area: String
     let start: String
     let end: String
     let description: String
     let advice: String
     var color: Color {
-        switch level.lowercased() {
-        case let value where value.contains("röd"): return .red
-        case let value where value.contains("orange"): return .orange
-        case let value where value.contains("gul"): return .yellow
+        switch severityRank {
+        case 3: return .red
+        case 2: return .orange
+        case 1: return .yellow
         default: return .cyan
         }
     }
@@ -169,6 +170,7 @@ enum SMHIWarningService {
                 id: $0.id,
                 title: $0.title,
                 level: $0.level,
+                severityRank: $0.severityRank,
                 area: $0.area,
                 start: $0.start,
                 end: $0.end,
@@ -408,7 +410,7 @@ enum SMHIWarningService {
             // lower-priority active warnings remain visible and can be notified
             // on a later refresh as higher-priority requests clear.
             let prioritizedActive = newlyActive.sorted {
-                let left = rank($0.level), right = rank($1.level)
+                let left = $0.severityRank, right = $1.severityRank
                 if left != right { return left > right }
                 let leftStart = SMHIWarningNotificationPolicy.parseDate($0.start) ?? .distantPast
                 let rightStart = SMHIWarningNotificationPolicy.parseDate($1.start) ?? .distantPast
@@ -505,11 +507,12 @@ enum SMHIWarningService {
             // a second immediate notification for an already queued episode.
             let prioritizedUpcoming = upcoming.compactMap { warning -> (SMHIWarning, Date)? in
                 guard let fireDate = SMHIWarningNotificationPolicy.upcomingWarningFireDate(
-                    level: warning.level, start: warning.start, end: warning.end, now: now
+                    level: warning.level, severityRank: warning.severityRank,
+                    start: warning.start, end: warning.end, now: now
                 ) else { return nil }
                 return (warning, fireDate)
             }.sorted {
-                let leftRank = rank($0.0.level), rightRank = rank($1.0.level)
+                let leftRank = $0.0.severityRank, rightRank = $1.0.severityRank
                 if leftRank != rightRank { return leftRank > rightRank }
                 return $0.1 < $1.1
             }
@@ -613,11 +616,6 @@ enum SMHIWarningService {
         let paddedHash = String(repeating: "0", count: max(0, 16 - hex.count)) + hex
         let safeEpoch = epoch.isEmpty ? "initial" : epoch
         return "smhi.\(paddedHash).\(safeEpoch)"
-    }
-
-    private static func rank(_ level: String) -> Int {
-        let value = level.lowercased()
-        if value.contains("röd") { return 3 }; if value.contains("orange") { return 2 }; if value.contains("gul") { return 1 }; return 0
     }
 
 
