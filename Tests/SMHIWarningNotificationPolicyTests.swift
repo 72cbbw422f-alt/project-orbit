@@ -296,6 +296,18 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         XCTAssertFalse(SMHIWarningNotificationPolicy.isCurrentCheck("current", storedGeneration: nil))
     }
 
+    func testUpcomingWarningPolicyAcceptsCanonicalSeverityWithoutLocalizedLabel() {
+        let now = SMHIWarningNotificationPolicy.parseDate("2027-01-02T08:00:00Z")!
+        let fireDate = SMHIWarningNotificationPolicy.upcomingWarningFireDate(
+            level: "Meddelande",
+            severityRank: 3,
+            start: "2027-01-02T10:00:00Z",
+            end: "2027-01-02T12:00:00Z",
+            now: now
+        )
+        XCTAssertEqual(fireDate, SMHIWarningNotificationPolicy.parseDate("2027-01-02T10:00:00Z"))
+    }
+
     func testForegroundPolicyAcceptsFreshActiveSwedishLocalWarning() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertTrue(SMHIWarningNotificationPolicy.shouldPresentInForeground(
