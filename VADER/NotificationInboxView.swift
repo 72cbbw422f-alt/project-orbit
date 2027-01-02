@@ -12,6 +12,17 @@ struct SMHIWarning: Identifiable {
     let end: String
     let description: String
     let advice: String
+    /// Keeps SMHI's original level text when recognized; uses the canonical
+    /// code only as a presentation fallback when the localized label is unknown.
+    var displayLevel: String {
+        switch severityRank {
+        case 3 where !level.localizedCaseInsensitiveContains("röd") && !level.localizedCaseInsensitiveContains("rod"): return "Röd"
+        case 2 where !level.localizedCaseInsensitiveContains("orange"): return "Orange"
+        case 1 where !level.localizedCaseInsensitiveContains("gul"): return "Gul"
+        default: return level
+        }
+    }
+
     var color: Color {
         switch severityRank {
         case 3: return .red
@@ -311,7 +322,7 @@ enum SMHIWarningService {
             let summary = (activeSummary + upcomingSummary).joined(separator: " • ")
             defaults.set(summary.isEmpty ? "Inga aktiva eller kommande SMHI-varningar nära din plats" : summary,
                          forKey: "Regnvakt.smhi.summary")
-            defaults.set(active.first?.level.uppercased() ?? upcoming.first?.level.uppercased() ?? "",
+            defaults.set(active.first?.displayLevel.uppercased() ?? upcoming.first?.displayLevel.uppercased() ?? "",
                          forKey: "Regnvakt.smhi.level")
 
             let updateFormatter = DateFormatter()
@@ -460,7 +471,7 @@ enum SMHIWarningService {
                 guard let claimToken = await SMHIWarningNotificationGate.shared.claim(signature, epoch: notificationEpoch) else { continue }
 
                 let content = UNMutableNotificationContent()
-                content.title = "SMHI: \(warning.level)"
+                content.title = "SMHI: \(warning.displayLevel)"
                 content.body = "\(warning.title) – \(warning.area)"
                 content.sound = .default
                 content.userInfo = ["watch": "smhi", "warningID": warning.id, "area": warning.area, "level": warning.level, "severityRank": warning.severityRank, "start": warning.start, "end": warning.end, "scheduledAt": Date().timeIntervalSince1970]
@@ -650,7 +661,7 @@ struct NotificationInboxView: View {
                     }
                     ForEach(warnings) { warning in
                         VStack(alignment: .leading, spacing: 9) {
-                            HStack { Text(warning.level.uppercased()).font(.system(size: 15, weight: .black)).tracking(0.8).foregroundStyle(warning.color); Spacer(); Text("SMHI").font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.6)) }
+                            HStack { Text(warning.displayLevel.uppercased()).font(.system(size: 15, weight: .black)).tracking(0.8).foregroundStyle(warning.color); Spacer(); Text("SMHI").font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.6)) }
                             if let startDate = SMHIWarningNotificationPolicy.parseDate(warning.start) {
                                 Text(startDate > Date() ? "KOMMANDE VARNING" : "AKTIV VARNING")
                                     .font(.system(size: 12, weight: .heavy)).tracking(0.7)
