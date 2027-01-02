@@ -12,15 +12,8 @@ struct SMHIWarning: Identifiable {
     let end: String
     let description: String
     let advice: String
-    /// Keeps SMHI's original level text when recognized; uses the canonical
-    /// code only as a presentation fallback when the localized label is unknown.
     var displayLevel: String {
-        switch severityRank {
-        case 3 where !level.localizedCaseInsensitiveContains("röd") && !level.localizedCaseInsensitiveContains("rod"): return "Röd"
-        case 2 where !level.localizedCaseInsensitiveContains("orange"): return "Orange"
-        case 1 where !level.localizedCaseInsensitiveContains("gul"): return "Gul"
-        default: return level
-        }
+        SMHIWarningNotificationPolicy.displayLevel(level, severityRank: severityRank)
     }
 
     var color: Color {
