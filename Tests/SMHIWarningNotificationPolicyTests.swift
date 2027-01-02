@@ -296,6 +296,34 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         XCTAssertFalse(SMHIWarningNotificationPolicy.isCurrentCheck("current", storedGeneration: nil))
     }
 
+    func testSMHIWarningDisplayLevelUsesCanonicalSeverityAsFallback() {
+        let red = SMHIWarning(
+            id: "red-1", title: "Vind", level: "Meddelande", severityRank: 3,
+            area: "Testområde", start: "2027-01-02T10:00:00Z", end: "2027-01-02T12:00:00Z",
+            description: "", advice: ""
+        )
+        let orange = SMHIWarning(
+            id: "orange-1", title: "Vind", level: "Meddelande", severityRank: 2,
+            area: "Testområde", start: "2027-01-02T10:00:00Z", end: "2027-01-02T12:00:00Z",
+            description: "", advice: ""
+        )
+        let yellow = SMHIWarning(
+            id: "yellow-1", title: "Vind", level: "Meddelande", severityRank: 1,
+            area: "Testområde", start: "2027-01-02T10:00:00Z", end: "2027-01-02T12:00:00Z",
+            description: "", advice: ""
+        )
+        let localized = SMHIWarning(
+            id: "localized-1", title: "Vind", level: "Gul", severityRank: 1,
+            area: "Testområde", start: "2027-01-02T10:00:00Z", end: "2027-01-02T12:00:00Z",
+            description: "", advice: ""
+        )
+
+        XCTAssertEqual(red.displayLevel, "Röd")
+        XCTAssertEqual(orange.displayLevel, "Orange")
+        XCTAssertEqual(yellow.displayLevel, "Gul")
+        XCTAssertEqual(localized.displayLevel, "Gul")
+    }
+
     func testUpcomingWarningPolicyAcceptsCanonicalSeverityWithoutLocalizedLabel() {
         let now = SMHIWarningNotificationPolicy.parseDate("2027-01-02T08:00:00Z")!
         let fireDate = SMHIWarningNotificationPolicy.upcomingWarningFireDate(
