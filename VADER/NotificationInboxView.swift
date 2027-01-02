@@ -463,7 +463,7 @@ enum SMHIWarningService {
                 content.title = "SMHI: \(warning.level)"
                 content.body = "\(warning.title) – \(warning.area)"
                 content.sound = .default
-                content.userInfo = ["watch": "smhi", "warningID": warning.id, "area": warning.area, "level": warning.level, "start": warning.start, "end": warning.end, "scheduledAt": Date().timeIntervalSince1970]
+                content.userInfo = ["watch": "smhi", "warningID": warning.id, "area": warning.area, "level": warning.level, "severityRank": warning.severityRank, "start": warning.start, "end": warning.end, "scheduledAt": Date().timeIntervalSince1970]
                 let request = UNNotificationRequest(
                     identifier: identifier,
                     content: content,
@@ -539,7 +539,7 @@ enum SMHIWarningService {
                 content.sound = .default
                 content.userInfo = [
                     "watch": "smhi", "warningID": warning.id, "area": warning.area,
-                    "level": warning.level, "start": warning.start, "end": warning.end,
+                    "level": warning.level, "severityRank": warning.severityRank, "start": warning.start, "end": warning.end,
                     "scheduledAt": Date().timeIntervalSince1970, "deliveryMode": "scheduledStart"
                 ]
                 var calendar = Calendar(identifier: .gregorian)
