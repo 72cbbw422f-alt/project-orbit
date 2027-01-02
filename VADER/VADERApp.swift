@@ -152,6 +152,7 @@ final class RegnvaktNotificationDelegate: NSObject, UNUserNotificationCenterDele
         if watch == "smhi" {
             let shouldPresent = SMHIWarningNotificationPolicy.shouldPresentInForeground(
                 level: userInfo["level"] as? String ?? "",
+                severityRank: userInfo["severityRank"] as? Int ?? 0,
                 scheduledAt: userInfo["scheduledAt"] as? TimeInterval ?? 0,
                 start: userInfo["start"] as? String ?? "",
                 end: userInfo["end"] as? String ?? "",
