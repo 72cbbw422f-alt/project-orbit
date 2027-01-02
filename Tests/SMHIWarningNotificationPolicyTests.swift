@@ -316,6 +316,15 @@ final class SMHIWarningNotificationPolicyTests: XCTestCase {
         ))
     }
 
+    func testForegroundPolicyAcceptsCanonicalSeverityWithoutLocalizedLabel() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(SMHIWarningNotificationPolicy.shouldPresentInForeground(
+            level: "Meddelande", severityRank: 3,
+            scheduledAt: now.timeIntervalSince1970 - 30,
+            start: "2026-01-01T10:00:00", end: "", now: now
+        ))
+    }
+
     func testForegroundPolicyRejectsUnknownLevel() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertFalse(SMHIWarningNotificationPolicy.shouldPresentInForeground(
