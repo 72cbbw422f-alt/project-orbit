@@ -131,13 +131,14 @@ enum SMHIWarningNotificationPolicy {
     /// occupying the device's limited pending-notification capacity.
     static func upcomingWarningFireDate(
         level: String,
+        severityRank: Int = 0,
         start: String,
         end: String,
         now: Date,
         maximumHorizon: TimeInterval = 4 * 24 * 60 * 60
     ) -> Date? {
         let normalizedLevel = level.lowercased()
-        let recognizedLevel = normalizedLevel.contains("gul") || normalizedLevel.contains("orange")
+        let recognizedLevel = severityRank > 0 || normalizedLevel.contains("gul") || normalizedLevel.contains("orange")
             || normalizedLevel.contains("röd") || normalizedLevel.contains("rod")
         guard recognizedLevel, maximumHorizon.isFinite, maximumHorizon > 0,
               let startDate = parseDate(start),
