@@ -1,0 +1,315 @@
+workflows:
+  ios-validation:
+    name: Vädervakten – iOS validation
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Render and verify app icon
+        script: |
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
+          sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          if struct.unpack(">II", data[16:24]) != (1024, 1024):
+              raise SystemExit("App icon must be 1024x1024")
+          if len(data) < 20000:
+              raise SystemExit("Rendered app icon is unexpectedly small")
+          print("Verified 1024x1024 app icon")
+          PY
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Run unit tests
+        script: |
+          DEVICE_ID="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          devices = [d for group in data.get("devices", {}).values() for d in group
+                     if d.get("isAvailable") and d.get("name", "").startswith("iPhone")]
+          if not devices:
+              raise SystemExit("No available iPhone simulator")
+          print(devices[0]["udid"])
+          ')"
+          xcodebuild -project VADER.xcodeproj -scheme VADERTests -configuration Debug \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Build unsigned iOS app
+        script: |
+          xcodebuild -project VADER.xcodeproj -scheme VADER -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+    artifacts:
+      - build/DerivedData/Build/Products/Release-iphoneos/*.app
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Logs/Test/*.xcresult
+
+  ios-signed-ipa:
+    name: Vädervakten – signed IPA (manual distribution)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      xcode: latest
+      vars:
+        # Codemagic CLI reads this variable for additional xcrun altool arguments.
+        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--use-old-altool"
+      ios_signing:
+        provisioning_profiles:
+          - Regnvakt_App_Store_Distribution
+          - VADRA_WATCH_APP_STORE_PROFILE_NEW
+          - VADRA_WIDGET_APP_STORE_PROFILE_NEW
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Render opaque App Store app icon
+        script: |
+          set -euo pipefail
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024 -- flatten "#031126"
+          mkdir -p WatchApp/Assets.xcassets/AppIcon.appiconset
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "WatchApp/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024 -- flatten "#031126"
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          for icon in (
+              Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png"),
+              Path("WatchApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png"),
+          ):
+              data = icon.read_bytes()
+              if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+                  raise SystemExit(f"App icon is not a valid PNG: {icon}")
+              width, height = struct.unpack(">II", data[16:24])
+              if (width, height) != (1024, 1024):
+                  raise SystemExit(f"Unexpected app icon dimensions for {icon}: {width}x{height}")
+              if data[25] not in (2, 0):
+                  raise SystemExit(f"App icon PNG still has alpha or unsupported color type: {icon}")
+              print(f"Verified opaque 1024x1024 icon: {icon}")
+          PY
+      - name: Generate Xcode project
+        script: |
+          set -euo pipefail
+          xcodegen generate
+          python3 -m py_compile scripts/diagnose_codesign_resources.py
+          echo "Verified Python diagnostics scripts compile"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          project = Path("VADER.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+          object_pattern = re.compile(
+              r"(?ms)^\s*([A-F0-9]{24}) /\* (.*?) \*/ = \{\n"
+              r"(.*?)(?=^\s*[A-F0-9]{24} /\* .*? \*/ = \{|\Z)"
+          )
+          objects = list(object_pattern.finditer(project))
+          named = [
+              m for m in objects
+              if "Embed Watch Content" in m.group(2)
+              and "isa = PBXCopyFilesBuildPhase;" in m.group(3)
+          ]
+          corrected = [
+              m for m in named
+              if 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in m.group(3)
+              and "dstSubfolderSpec = 16;" in m.group(3)
+          ]
+          legacy = [
+              m for m in named
+              if 'dstPath = "";' in m.group(3)
+              or "dstSubfolderSpec = 13;" in m.group(3)
+          ]
+          print(f"Embed Watch Content copy phase count: {len(named)}")
+          print(f"Corrected Watch (16) phase count: {len(corrected)}")
+          print(f"Legacy PlugIns (13) phase count: {len(legacy)}")
+          for index, match in enumerate(named, start=1):
+              body = match.group(3)
+              destination = re.search(r"(?m)^\s*dstPath = (.*);$", body)
+              subfolder = re.search(r"(?m)^\s*dstSubfolderSpec = (\d+);$", body)
+              print(
+                  f"Phase {index}: id={match.group(1)}, "
+                  f"dstPath={destination.group(1) if destination else 'missing'}, "
+                  f"dstSubfolderSpec={subfolder.group(1) if subfolder else 'missing'}"
+              )
+          if not corrected:
+              raise SystemExit("No corrected Embed Watch Content copy phase targets Watch (16)")
+          if legacy:
+              raise SystemExit(f"Found {len(legacy)} legacy PlugIns/ embed copy phase(s)")
+          print(
+              "Verified corrected Watch embedding: "
+              f"{len(corrected)} Embed Watch Content phase(s) target Watch (16); "
+              "no legacy PlugIns/ destination remains"
+          )
+          PY
+      - name: Set and verify App Store version metadata
+        script: |
+          set -euo pipefail
+          # This release is explicitly locked to 1.4 (build 1).
+          BUILD_NO="1"
+          echo "Setting Vädervakten version 1.4 build $BUILD_NO"
+          # XcodeGen projects with GENERATE_INFOPLIST_FILE=YES can make agvtool
+          # interpret the YES build setting as a project path. Set the app metadata directly.
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.4" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.4" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NO" VADER/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NO" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" VADER/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" VADER/Info.plist
+      - name: Apply Apple provisioning profile
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          set -o pipefail
+          mkdir -p /tmp/xcodebuild_logs
+          xcode-project build-ipa --project VADER.xcodeproj --scheme VADER --config Release --verbose --disable-xcpretty 2>&1 | tee /tmp/xcodebuild_logs/build-signed-ipa.log
+      - name: Diagnose exported Watch app signature
+        script: |
+          set -uo pipefail
+          mkdir -p /tmp/xcodebuild_logs
+          RESOURCE_AUDIT_LOG=/tmp/xcodebuild_logs/watch-resource-audit.log
+          : > "$RESOURCE_AUDIT_LOG"
+          IPA_COUNT=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' -type f | wc -l | tr -d ' ')
+          if [ "$IPA_COUNT" != "1" ]; then
+            echo "Expected exactly one IPA for signature diagnostics, found $IPA_COUNT"
+            exit 1
+          fi
+          IPA=$(find build/ios/ipa -maxdepth 1 -name '*.ipa' -type f -print -quit)
+          TMP_DIR=$(mktemp -d)
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          # Compare the signed archive with the exported IPA to isolate export-time changes.
+          ARCHIVE_COUNT=$(find build/ios/xcarchive -maxdepth 1 -name '*.xcarchive' -type d 2>/dev/null | wc -l | tr -d ' ')
+          echo "ARCHIVE_COUNT=$ARCHIVE_COUNT"
+          if [ "$ARCHIVE_COUNT" = "1" ]; then
+            ARCHIVE=$(find build/ios/xcarchive -maxdepth 1 -name '*.xcarchive' -type d -print -quit)
+            ARCHIVE_APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)
+            ARCHIVE_WATCH=$(find "$ARCHIVE_APP" -type d -name '*.app' -path '*/Watch/*' -print -quit)
+            if [ -z "$ARCHIVE_WATCH" ]; then
+              ARCHIVE_WATCH=$(find "$ARCHIVE_APP" -type d -name '*.app' -path '*/PlugIns/*' -print -quit)
+            fi
+            echo "ARCHIVE_WATCH_APP=$ARCHIVE_WATCH"
+            if [ -n "$ARCHIVE_WATCH" ]; then
+              while IFS= read -r BUNDLE; do
+                echo "===== ARCHIVE BUNDLE: $BUNDLE ====="
+                codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
+                echo "ARCHIVE_CODESIGN_VERIFY_EXIT=$?"
+                python3 scripts/diagnose_codesign_resources.py "$BUNDLE" 2>&1 | tee -a "$RESOURCE_AUDIT_LOG" || true
+                if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
+                  shasum -a 256 "$BUNDLE/_CodeSignature/CodeResources"
+                else
+                  echo "ARCHIVE_MISSING_CODE_RESOURCES"
+                fi
+                if [ -f "$BUNDLE/embedded.mobileprovision" ]; then
+                  shasum -a 256 "$BUNDLE/embedded.mobileprovision"
+                  security cms -D -i "$BUNDLE/embedded.mobileprovision" 2>/dev/null | plutil -extract UUID raw -o - - 2>/dev/null || true
+                else
+                  echo "ARCHIVE_MISSING_EMBEDDED_PROFILE"
+                fi
+              done < <(find "$ARCHIVE_WATCH" -type d \( -name '*.app' -o -name '*.appex' \) -print)
+            fi
+          else
+            echo "ARCHIVE_NOT_UNIQUE_OR_NOT_FOUND; archive comparison skipped"
+          fi
+          ditto -x -k "$IPA" "$TMP_DIR/ipa"
+          WATCH_APP=$(find "$TMP_DIR/ipa/Payload" -type d -name '*.app' \( -path '*/Watch/*' -o -path '*/PlugIns/*' \) -print -quit)
+          if [ -z "$WATCH_APP" ]; then
+            echo "ERROR: Embedded Watch app not found in exported IPA"
+            exit 1
+          fi
+          echo "Watch app: $WATCH_APP"
+          echo "--- Detailed signature verification (verbose level 6) ---"
+          find "$WATCH_APP" -type d \( -name '*.app' -o -name '*.appex' \) -print | while IFS= read -r BUNDLE; do
+            echo "===== BUNDLE START: $BUNDLE ====="
+            codesign --verify --strict --verbose=6 "$BUNDLE" 2>&1
+            VERIFY_STATUS=$?
+            echo "CODESIGN_VERIFY_EXIT=$VERIFY_STATUS"
+            python3 scripts/diagnose_codesign_resources.py "$BUNDLE" 2>&1 | tee -a "$RESOURCE_AUDIT_LOG" || true
+            echo "--- CodeResources inventory ---"
+            if [ -f "$BUNDLE/_CodeSignature/CodeResources" ]; then
+              plutil -lint "$BUNDLE/_CodeSignature/CodeResources" 2>&1 || true
+              plutil -p "$BUNDLE/_CodeSignature/CodeResources" 2>&1 | head -200 || true
+            else
+              echo "MISSING_CODE_RESOURCES"
+            fi
+            echo "--- Bundle file inventory ---"
+            find "$BUNDLE" -type f -maxdepth 5 -print | sed "s#^$BUNDLE/##" | sort | head -250
+            echo "--- Signature identity ---"
+            codesign -dv --verbose=4 "$BUNDLE" 2>&1 || true
+            echo "===== BUNDLE END ====="
+          done
+          echo "--- Check outer Watch app after nested bundle checks ---"
+          codesign --verify --strict --verbose=6 "$WATCH_APP" 2>&1
+          echo "OUTER_WATCH_VERIFY_EXIT=$?"
+          echo "--- Diagnostic completed; failures are reported above ---"
+      - name: Verify IPA version metadata
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, plistlib, re, zipfile
+
+          ipas = glob.glob("build/ios/ipa/*.ipa")
+          if len(ipas) != 1:
+              raise SystemExit(f"Expected exactly one IPA, found {len(ipas)}")
+
+          with zipfile.ZipFile(ipas[0]) as archive:
+              names = archive.namelist()
+              top = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]
+              watch = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Watch/[^/]+\.app/Info\.plist", n)]
+              widget = [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Watch/[^/]+\.app/PlugIns/[^/]+\.appex/Info\.plist", n)]
+              for label, matches in (("main app", top), ("Watch app under Watch/", watch), ("Watch widget", widget)):
+                  if len(matches) != 1:
+                      raise SystemExit(f"Expected exactly one {label} Info.plist, found {len(matches)}: {matches}")
+              main_info, watch_info, widget_info = [
+                  plistlib.loads(archive.read(matches[0])) for matches in (top, watch, widget)
+              ]
+
+          expected_ids = (
+              (main_info, "app.walnut8211.vadra", "main app"),
+              (watch_info, "app.walnut8211.vadra.watchkitapp", "Watch app"),
+              (widget_info, "app.walnut8211.vadra.watchkitapp.widget", "Watch widget"),
+          )
+          for info, expected_id, label in expected_ids:
+              actual_id = info.get("CFBundleIdentifier")
+              version = info.get("CFBundleShortVersionString")
+              build = info.get("CFBundleVersion")
+              print(f"{label}: bundle={actual_id}, version={version}, build={build}")
+              if actual_id != expected_id:
+                  raise SystemExit(f"Unexpected {label} bundle identifier: {actual_id}")
+              if version != "1.4" or str(build) != "1":
+                  raise SystemExit(f"Expected {label} 1.4 (build 1), got {version} (build {build})")
+
+          required_orientations = {
+              "UIInterfaceOrientationPortrait",
+              "UIInterfaceOrientationPortraitUpsideDown",
+              "UIInterfaceOrientationLandscapeLeft",
+              "UIInterfaceOrientationLandscapeRight",
+          }
+          actual_orientations = set(main_info.get("UISupportedInterfaceOrientations", []))
+          if not required_orientations.issubset(actual_orientations):
+              raise SystemExit(f"Main app is missing iPad orientations: {sorted(required_orientations - actual_orientations)}")
+
+          if watch_info.get("CFBundleIconName") != "AppIcon" or "AppIcon" not in watch_info.get("CFBundleIconFiles", []):
+              raise SystemExit("Watch app icon metadata is incomplete")
+          extension_point = widget_info.get("NSExtension", {}).get("NSExtensionPointIdentifier")
+          if extension_point != "com.apple.widgetkit-extension":
+              raise SystemExit(f"Watch widget extension point is missing or incorrect: {extension_point}")
+
+          print("Verified IPA: version/build, Watch folder layout, Watch icon, widget extension point and iPad orientations.")
+          PY
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM.zip
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Upload to App Store Connect/TestFlight processing.
+        # Keep beta review and external distribution manual until explicitly requested.
+        submit_to_testflight: false
+        submit_to_app_store: false

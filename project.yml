@@ -3,13 +3,16 @@ options:
   bundleIdPrefix: com.vader
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    TARGETED_DEVICE_FAMILY: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    ALWAYS_SEARCH_USER_PATHS: NO
     GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_CFBundleDisplayName: Regnvakt
+    INFOPLIST_KEY_CFBundleDisplayName: Vädervakten
+    INFOPLIST_KEY_CFBundleName: Vädervakten
     INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
     INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.weather
     INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: VÄDER använder din position för att visa lokalt väder.
@@ -21,21 +24,145 @@ targets:
   VADER:
     type: application
     platform: iOS
+    info:
+      path: VADER/Info.plist
+      properties:
+        CFBundleShortVersionString: "1.4"
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.walnut8211.vadra.weather-refresh
+        UIBackgroundModes:
+          - fetch
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     sources:
       - path: VADER
     dependencies:
       - package: MapLibre
         product: MapLibre
+      - target: RegnvaktWatch
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra
-        PRODUCT_NAME: Regnvakt
+        PRODUCT_NAME: Vädervakten
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "1"
+        VERSIONING_SYSTEM: apple-generic
+        INFOPLIST_EXPAND_BUILD_SETTINGS: YES
         EXECUTABLE_NAME: VADRA
         SWIFT_VERSION: "5.0"
         CODE_SIGN_STYLE: Manual
-        CODE_SIGNING_ALLOWED: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(VADRA_IOS_PROFILE_UUID)"
+        CODE_SIGNING_ALLOWED: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SDKROOT: iphoneos
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        SUPPORTS_MACCATALYST: NO
         INFOPLIST_KEY_UIStatusBarHidden: YES
         INFOPLIST_KEY_CFBundleIconName: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @loader_path/Frameworks"
+
+  VADERTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+      - path: VADER/FrostRiskRules.swift
+      - path: VADER/WeatherWatchRules.swift
+      - path: VADER/WatchWeatherPayload.swift
+      - path: VADER/WeatherNotificationBudget.swift
+      - path: VADER/WeatherNotificationStoredForecast.swift
+      - path: VADER/SMHIWarningNotificationPolicy.swift
+      - path: VADER/SMHIWarningPayloadParser.swift
+      - path: VADER/WeatherModels.swift
+      - path: VADER/WeatherBriefing.swift
+      - path: VADER/WeatherBriefingSchedulePolicy.swift
+      - path: VADER/WeatherBriefingNotificationQueue.swift
+      - path: VADER/OpenMeteoTime.swift
+      - path: VADER/RadarNowcastParser.swift
+      - path: VADER/RadarTilePosition.swift
+      - path: VADER/TilePixelRequestCoordinator.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vader.VADERTests
+        PRODUCT_NAME: VADERTests
+        GENERATE_INFOPLIST_FILE: YES
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        SDKROOT: iphoneos
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+
+  RegnvaktWatch:
+    type: application
+    platform: watchOS
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleIconName: AppIcon
+        CFBundleIconFiles:
+          - AppIcon
+    sources:
+      - path: WatchApp
+      - path: VADER/WatchWeatherPayload.swift
+    dependencies:
+      - target: RegnvaktWatchWidget
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra.watchkitapp
+        CODE_SIGN_ENTITLEMENTS: WatchApp/RegnvaktWatch.entitlements
+        # Keep bundle/executable filenames ASCII; retain the Swedish display name.
+        PRODUCT_NAME: VadervaktWatch
+        EXECUTABLE_NAME: VadervaktWatch
+        INFOPLIST_KEY_CFBundleName: Vädervakten
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        SDKROOT: watchos
+        SUPPORTED_PLATFORMS: "watchos watchsimulator"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Vädervakten
+        INFOPLIST_KEY_CFBundleIconName: AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.walnut8211.vadra
+        CODE_SIGN_STYLE: Manual
+        PROVISIONING_PROFILE_SPECIFIER: "$(VADRA_WATCH_PROFILE_UUID)"
+
+  RegnvaktWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: WatchWidget
+      - path: VADER/WatchWeatherPayload.swift
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.walnut8211.vadra.watchkitapp.widget
+        # Keep the executable and bundle metadata filename ASCII for stable signing.
+        PRODUCT_NAME: VadervaktWatchWidget
+        EXECUTABLE_NAME: VadervaktWatchWidget
+        INFOPLIST_KEY_CFBundleName: Vädervakten Widget
+        INFOPLIST_KEY_CFBundleDisplayName: Vädervakten Widget
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "1"
+        VERSIONING_SYSTEM: apple-generic
+        SWIFT_VERSION: "5.0"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        SDKROOT: watchos
+        SUPPORTED_PLATFORMS: "watchos watchsimulator"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: WatchWidget/RegnvaktWatchWidget.entitlements
+        CODE_SIGN_STYLE: Manual
+        PROVISIONING_PROFILE_SPECIFIER: "$(VADRA_WIDGET_PROFILE_UUID)"

@@ -1,0 +1,295 @@
+name: Create signed Vädervakten test IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Exact 40-character commit SHA with a successful Vädervakten CI run"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: regnvakt-signed-test-ipa
+  cancel-in-progress: false
+
+jobs:
+  signed-test-ipa:
+    name: Sign and export development IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out approved source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Verify exact commit passed unsigned CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Provide the exact 40-character lowercase commit SHA."
+            exit 1
+          fi
+          RUNS="$(gh api "repos/$REPOSITORY/actions/workflows/build.yml/runs?head_sha=$COMMIT_SHA&status=completed&per_page=100")"
+          python3 -c '
+          import json, os, sys
+          data = json.loads(sys.argv[1])
+          sha = os.environ["COMMIT_SHA"]
+          matches = [
+              run for run in data.get("workflow_runs", [])
+              if run.get("head_sha") == sha
+              and run.get("conclusion") == "success"
+              and run.get("path", "").split("@", 1)[0] == ".github/workflows/build.yml"
+          ]
+          if not matches:
+              raise SystemExit("No successful Vädervakten build.yml run exists for the exact requested commit.")
+          run = max(matches, key=lambda item: item.get("run_number", 0))
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write("CI_RUN_NUMBER={}\n".format(run.get("run_number")))
+              env_file.write("CI_RUN_ATTEMPT={}\n".format(run.get("run_attempt", 1)))
+          print("Verified successful unsigned CI run #{} for {}".format(run.get("run_number"), sha))
+          ' "$RUNS"
+
+      - name: Validate required signing secrets
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: ${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in CERTIFICATE_BASE64 CERTIFICATE_PASSWORD IOS_PROFILE_BASE64 WATCH_PROFILE_BASE64 WIDGET_PROFILE_BASE64 TEAM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: ${name}"
+              exit 1
+            fi
+          done
+          if ! [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "::error::IOS_TEAM_ID must be a 10-character Apple Team ID"
+            exit 1
+          fi
+
+      - name: Install signing certificate and target-specific provisioning profiles
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: ${{ secrets.WATCH_PROVISIONING_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/regnvakt-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          CERT_PATH="$RUNNER_TEMP/certificate.p12"
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+          test -s "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          mkdir -p "$PROFILE_DIR"
+
+          install_profile() {
+            local secret="$1"
+            local expected_app="$2"
+            local profile_name="$3"
+            local require_group="$4"
+            local profile_path="$RUNNER_TEMP/$profile_name.mobileprovision"
+            local plist_path="$RUNNER_TEMP/$profile_name.plist"
+            printf '%s' "$secret" | base64 --decode > "$profile_path"
+            test -s "$profile_path"
+            security cms -D -i "$profile_path" > "$plist_path"
+            local uuid profile_team profile_app profile_get_task profile_expiration
+            uuid=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$plist_path")
+            profile_team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$plist_path")
+            profile_app=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist_path")
+            profile_get_task=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$plist_path")
+            profile_expiration=$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$plist_path")
+            if [ "$profile_team" != "$TEAM_ID" ] || [ "$profile_app" != "$TEAM_ID.$expected_app" ] || [ "$profile_get_task" != "true" ]; then
+              echo "::error::$profile_name profile has an incorrect Team ID, app identifier, or development entitlement"
+              return 1
+            fi
+            if ! /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices:0' "$plist_path" >/dev/null 2>&1; then
+              echo "::error::$profile_name profile must include at least one registered device"
+              return 1
+            fi
+            if ! /usr/bin/python3 -c 'import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if d > datetime.datetime.now(datetime.timezone.utc) else 1)' "$profile_expiration"; then
+              echo "::error::$profile_name profile has expired"
+              return 1
+            fi
+            if [ "$require_group" = "true" ]; then
+              local groups
+              groups=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist_path")
+              if ! grep -Fq 'group.app.walnut8211.vadra' <<< "$groups"; then
+                echo "::error::$profile_name profile is missing the Vädervakten App Group entitlement"
+                return 1
+              fi
+            fi
+            cp "$profile_path" "$PROFILE_DIR/$uuid.mobileprovision"
+            printf '%s=%s\n' "$profile_name" "$uuid" >> "$GITHUB_ENV"
+          }
+
+          install_profile "$IOS_PROFILE_BASE64" "app.walnut8211.vadra" "VADRA_IOS_PROFILE_UUID" "false"
+          install_profile "$WATCH_PROFILE_BASE64" "app.walnut8211.vadra.watchkitapp" "VADRA_WATCH_PROFILE_UUID" "true"
+          install_profile "$WIDGET_PROFILE_BASE64" "app.walnut8211.vadra.watchkitapp.widget" "VADRA_WIDGET_PROFILE_UUID" "true"
+          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+      - name: Render and verify Vädervakten app icon
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=sharp-cli@5.1.0 -- sharp -i VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.svg -o "VADER/Assets.xcassets/AppIcon.appiconset/{name}.png" --format png resize 1024 1024
+          sips -g pixelWidth -g pixelHeight VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          icon = Path("VADER/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          data = icon.read_bytes()
+          if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
+              raise SystemExit("App icon is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1024, 1024) or len(data) < 20000:
+              raise SystemExit("Rendered app icon failed the 1024x1024 validation")
+          print("Verified rendered Vädervakten app icon")
+          PY
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve package dependencies
+        run: xcodebuild -resolvePackageDependencies -project VADER.xcodeproj -scheme VADER
+
+      - name: Archive signed iOS app
+        run: |
+          set -euo pipefail
+          APP_VERSION="1.0.$CI_RUN_NUMBER"
+          BUILD_VERSION="$CI_RUN_NUMBER.$CI_RUN_ATTEMPT"
+          echo "Archiving Vädervakten version $APP_VERSION ($BUILD_VERSION)"
+          xcodebuild archive \
+            -project VADER.xcodeproj \
+            -scheme VADER \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Regnvakt.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            VADRA_IOS_PROFILE_UUID="$VADRA_IOS_PROFILE_UUID" \
+            VADRA_WATCH_PROFILE_UUID="$VADRA_WATCH_PROFILE_UUID" \
+            VADRA_WIDGET_PROFILE_UUID="$VADRA_WIDGET_PROFILE_UUID" \
+            CURRENT_PROJECT_VERSION="$BUILD_VERSION" \
+            MARKETING_VERSION="$APP_VERSION"
+
+      - name: Export development IPA
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>development</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>app.walnut8211.vadra</key><string>$VADRA_IOS_PROFILE_UUID</string>
+              <key>app.walnut8211.vadra.watchkitapp</key><string>$VADRA_WATCH_PROFILE_UUID</string>
+              <key>app.walnut8211.vadra.watchkitapp.widget</key><string>$VADRA_WIDGET_PROFILE_UUID</string>
+            </dict>
+            <key>destination</key><string>export</string>
+            <key>stripSwiftSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Regnvakt.xcarchive" \
+            -exportPath "$RUNNER_TEMP/Regnvakt-IPA" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          IPA_PATH="$RUNNER_TEMP/Regnvakt-IPA/Regnvakt.ipa"
+          test -s "$IPA_PATH"
+          unzip -q "$IPA_PATH" -d "$RUNNER_TEMP/ipa-verify"
+          APP_PATH="$(find "$RUNNER_TEMP/ipa-verify/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH" && test -d "$APP_PATH"
+          codesign --verify --deep --strict "$APP_PATH"
+          python3 - "$APP_PATH" <<'PY'
+          import os
+          import plistlib
+          import subprocess
+          import sys
+
+          root = sys.argv[1]
+          expected = {
+              "app.walnut8211.vadra": os.environ["VADRA_IOS_PROFILE_UUID"],
+              "app.walnut8211.vadra.watchkitapp": os.environ["VADRA_WATCH_PROFILE_UUID"],
+              "app.walnut8211.vadra.watchkitapp.widget": os.environ["VADRA_WIDGET_PROFILE_UUID"],
+          }
+          found = {}
+          for current, dirs, files in os.walk(root):
+              if not (current.endswith(".app") or current.endswith(".appex")):
+                  continue
+              info_path = os.path.join(current, "Info.plist")
+              profile_path = os.path.join(current, "embedded.mobileprovision")
+              if not os.path.isfile(info_path):
+                  continue
+              with open(info_path, "rb") as handle:
+                  info = plistlib.load(handle)
+              bundle_id = info.get("CFBundleIdentifier")
+              if bundle_id not in expected:
+                  continue
+              if not os.path.isfile(profile_path):
+                  raise SystemExit(bundle_id + " is missing embedded.mobileprovision")
+              decoded = subprocess.run(["security", "cms", "-D", "-i", profile_path], check=True, capture_output=True).stdout
+              profile = plistlib.loads(decoded)
+              if profile.get("UUID") != expected[bundle_id]:
+                  raise SystemExit(bundle_id + " was exported with an unexpected provisioning profile")
+              found[bundle_id] = current
+          missing = sorted(set(expected) - set(found))
+          if missing:
+              raise SystemExit("IPA is missing signed bundle(s): " + ", ".join(missing))
+          print("Verified all three signed bundle IDs and their embedded provisioning profile UUIDs")
+          PY
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist" | grep -Fx 'app.walnut8211.vadra'
+          APP_VERSION_ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
+          BUILD_VERSION_ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
+          test "$APP_VERSION_ACTUAL" = "1.0.$CI_RUN_NUMBER"
+          test "$BUILD_VERSION_ACTUAL" = "$CI_RUN_NUMBER.$CI_RUN_ATTEMPT"
+          echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
+
+      - name: Upload signed test IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vädervakten-development-IPA-CI-${{ env.CI_RUN_NUMBER }}
+          path: ${{ env.IPA_PATH }}
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/regnvakt-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          for profile_uuid in "${VADRA_IOS_PROFILE_UUID:-}" "${VADRA_WATCH_PROFILE_UUID:-}" "${VADRA_WIDGET_PROFILE_UUID:-}"; do
+            if [ -n "$profile_uuid" ]; then
+              rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
+            fi
+          done
+          rm -f "$RUNNER_TEMP/VADRA_IOS_PROFILE_UUID.mobileprovision" "$RUNNER_TEMP/VADRA_IOS_PROFILE_UUID.plist"
+          rm -f "$RUNNER_TEMP/VADRA_WATCH_PROFILE_UUID.mobileprovision" "$RUNNER_TEMP/VADRA_WATCH_PROFILE_UUID.plist"
+          rm -f "$RUNNER_TEMP/VADRA_WIDGET_PROFILE_UUID.mobileprovision" "$RUNNER_TEMP/VADRA_WIDGET_PROFILE_UUID.plist"
